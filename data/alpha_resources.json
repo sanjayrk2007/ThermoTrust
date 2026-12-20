@@ -1,0 +1,76 @@
+{
+  "schema_version": "1.0",
+  "source_name": "AlphaDataCenterCooling",
+  "source_revision": "1f4a704cd8ff8c3f2679fd88b1d30bdec04275d2",
+  "source_version": "0.1.0-dev",
+  "fmi_version": "2.0",
+  "model_name": "CVODE",
+  "model_identifier": "CVODE",
+  "guid": "{d25686e7-542d-4b21-be68-f2c54355ed3e}",
+  "generation_tool": "Dymola Version 2023 (64-bit), 2022-04-13",
+  "supported_binaries": [
+    "binaries/linux64/CVODE.so",
+    "binaries/win64/CVODE.dll"
+  ],
+  "communication_interval_s": 300.0,
+  "default_window": {
+    "warmup_start_s": 0.0,
+    "start_time_s": 300.0,
+    "steps": 3
+  },
+  "required_inputs": {
+    "Resources/AlphaDataCenterCooling_FMU.fmu": {
+      "sha256": "55c7723db514fea0b53566c67ca4f03d1ff3214b9808b97e5857e16de6302554",
+      "size_bytes": 4105919
+    },
+    "Resources/Disturbance.csv": {
+      "sha256": "eda64a88a438a87ff066298195dca5855a9753b236b7fe61d91c9ab5775ed657",
+      "size_bytes": 3442276
+    },
+    "Resources/Initialization_actions.csv": {
+      "sha256": "0e31afc1acb42b4c1be5bbc3ec9f52c4e869df76d929478f1f855f22d2df0e09",
+      "size_bytes": 28906749
+    },
+    "Resources/Initialization_observation0.csv": {
+      "sha256": "b660389ce3fb19645599d04ad608dc61295f1d5272df13c4549810eb315e1d28",
+      "size_bytes": 2901
+    },
+    "Resources/version.txt": {
+      "sha256": "2331cc1987805a98637d944798d0733fa654e8d64093e1f17fc56d18ba9b4034",
+      "size_bytes": 9
+    }
+  },
+  "verified_schema": {
+    "input_count_total": 104,
+    "input_count_real": 98,
+    "input_count_boolean": 6,
+    "boolean_inputs": [
+      "CHI01",
+      "CHI02",
+      "CHI03",
+      "CHI04",
+      "CHI05",
+      "CHI06"
+    ],
+    "disturbance_inputs": {
+      "Twb_outside": "K",
+      "Mchw": "kg/s",
+      "Tchw_r": "K"
+    },
+    "head_input": {
+      "Head_required": "m"
+    },
+    "output_count_total": 86,
+    "output_count_real": 86,
+    "clean_observation_units": {
+      "Tchw_supply": "K",
+      "Tcw_supply": "K",
+      "Tcw_returnPipe": "K",
+      "VolumeFlowRate_cw": "m3/s",
+      "Twb_outside": "K",
+      "Mchw": "kg/s",
+      "Tchw_r": "K"
+    }
+  },
+  "notes": "C01 uses the recorded Head_required column from Resources/Initialization_actions.csv and does not load Resources/mlp.pth."
+}

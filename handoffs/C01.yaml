@@ -1,0 +1,203 @@
+checkpoint: C01
+previous_checkpoint: null
+branch: slot-01-sanjay
+owner: Sanjay
+validator_next_owner: Sameer
+reviewer: Mukesh
+next_task: "C02: Reproduce C01 on second machine, inventory independent sensor channels, and fit early omit-one Ridge forecasts on disjoint episodes."
+
+status:
+  technical_validation: PASS
+  second_machine_replay: PENDING
+  upstream_reuse_permission: UNCONFIRMED
+
+environment:
+  host: "Apple Silicon"
+  runtime: "Linux x86-64 Docker (linux/amd64)"
+  venv: ".venv-linux"
+  python_version: "3.12"
+  key_packages:
+    FMPy: "0.3.26"
+    numpy: "2.5.5"
+
+upstream_source:
+  name: AlphaDataCenterCooling
+  local_path: "upstream/alpha"
+  gitignored: true
+  revision: "1f4a704cd8ff8c3f2679fd88b1d30bdec04275d2"
+  version: "0.1.0-dev"
+  fmi_version: "2.0"
+  model_identifier: "CVODE"
+  guid: "{d25686e7-542d-4b21-be68-f2c54355ed3e}"
+  communication_interval_s: 300.0
+  head_required_source: "Resources/Initialization_actions.csv (recorded Head_required column; mlp.pth not loaded)"
+  required_inputs_manifest: "data/alpha_resources.json"
+  required_inputs_sha256:
+    "Resources/AlphaDataCenterCooling_FMU.fmu":
+      sha256: "55c7723db514fea0b53566c67ca4f03d1ff3214b9808b97e5857e16de6302554"
+      size_bytes: 4105919
+    "Resources/Disturbance.csv":
+      sha256: "eda64a88a438a87ff066298195dca5855a9753b236b7fe61d91c9ab5775ed657"
+      size_bytes: 3442276
+    "Resources/Initialization_actions.csv":
+      sha256: "0e31afc1acb42b4c1be5bbc3ec9f52c4e869df76d929478f1f855f22d2df0e09"
+      size_bytes: 28906749
+    "Resources/Initialization_observation0.csv":
+      sha256: "b660389ce3fb19645599d04ad608dc61295f1d5272df13c4549810eb315e1d28"
+      size_bytes: 2901
+    "Resources/version.txt":
+      sha256: "2331cc1987805a98637d944798d0733fa654e8d64093e1f17fc56d18ba9b4034"
+      size_bytes: 9
+
+commands:
+  checkout_upstream: "git -C upstream/alpha checkout 1f4a704cd8ff8c3f2679fd88b1d30bdec04275d2"
+  install:
+    - "python3 -m venv .venv-linux"
+    - "source .venv-linux/bin/activate"
+    - "python -m pip install -r requirements.txt"
+  smoke: "python -m experiments.c01_smoke --alpha upstream/alpha"
+  pilot: "python -m experiments.c01_pilot --alpha upstream/alpha --out artifacts/c01"
+
+tracked_files:
+  - "README.md"
+  - "HANDOFF.md"
+  - "handoffs/C01.yaml"
+  - "data/alpha_resources.json"
+  - "plant/__init__.py"
+  - "plant/adapter.py"
+  - "experiments/__init__.py"
+  - "experiments/c01_smoke.py"
+  - "experiments/c01_pilot.py"
+  - "requirements.txt"
+
+pilot_window:
+  warmup_start_s: 2743200.0
+  start_time_s: 2743500.0
+  end_time_s: 2829900.0
+  steps: 288
+  active_chiller_steps: 288
+  chiller_patterns:
+    "001000": 288
+  recorded_setpoint_counts_k:
+    "285.85": 1
+    "285.95": 45
+    "286.05": 139
+    "286.15": 88
+    "286.25": 14
+    "286.35": 1
+  low_setpoint_k: 285.95
+  high_setpoint_k: 286.15
+  override_windows_inclusive_0_based:
+    window_a: [60, 89]
+    window_b: [144, 173]
+
+results:
+  total_wall_clock_seconds: 41.126441
+  episodes:
+    - name: nominal_1
+      init_warmup_seconds: 0.432701
+      episode_steps_seconds: 9.658855
+      episode_total_seconds: 10.091555
+      mean_step_seconds: 0.033538
+      warmup_fmi_status: 0
+      warmup_fmi_status_label: fmi2OK
+      step_fmi_status_counts:
+        "0": 288
+      all_fmi_ok: true
+    - name: nominal_2
+      init_warmup_seconds: 0.262771
+      episode_steps_seconds: 9.748881
+      episode_total_seconds: 10.011652
+      mean_step_seconds: 0.03385
+      warmup_fmi_status: 0
+      warmup_fmi_status_label: fmi2OK
+      step_fmi_status_counts:
+        "0": 288
+      all_fmi_ok: true
+    - name: pair_low_high
+      init_warmup_seconds: 0.261815
+      episode_steps_seconds: 9.712465
+      episode_total_seconds: 9.974279
+      mean_step_seconds: 0.033724
+      warmup_fmi_status: 0
+      warmup_fmi_status_label: fmi2OK
+      step_fmi_status_counts:
+        "0": 288
+      all_fmi_ok: true
+    - name: pair_high_low
+      init_warmup_seconds: 0.262409
+      episode_steps_seconds: 9.671645
+      episode_total_seconds: 9.934054
+      mean_step_seconds: 0.033582
+      warmup_fmi_status: 0
+      warmup_fmi_status_label: fmi2OK
+      step_fmi_status_counts:
+        "0": 288
+      all_fmi_ok: true
+  nominal_replay_diff:
+    Tchw_supply_max_abs_diff_k: 0.0
+    Tchw_supply_mean_abs_diff_k: 0.0
+    raw_outputs_max_abs_diff: 0.0
+    raw_outputs_max_abs_diff_var: ""
+    exact_match: true
+  paired_response:
+    subtraction_order: "pair_high_low - pair_low_high"
+    overall_max_abs_diff_k: 0.19999860259576963
+    overall_mean_abs_diff_k: 0.041666465418972995
+    window_a_steps_60_89:
+      pair_low_high_setpoint_k: 285.95
+      pair_high_low_setpoint_k: 286.15
+      mean_pair_low_high_k: 285.9500455171434
+      mean_pair_high_low_k: 286.1500440628122
+      mean_diff_high_low_minus_low_high_k: 0.1999985456687644
+      max_abs_diff_k: 0.19999860259576963
+      final_step_diff_high_low_minus_low_high_k: 0.1999985403421647
+    window_b_steps_144_173:
+      pair_low_high_setpoint_k: 286.15
+      pair_high_low_setpoint_k: 285.95
+      mean_pair_low_high_k: 286.1500442209581
+      mean_pair_high_low_k: 285.9500456813851
+      mean_diff_high_low_minus_low_high_k: -0.19999853957299177
+      max_abs_diff_k: 0.19999858322705677
+      final_step_diff_high_low_minus_low_high_k: -0.19999854245452298
+
+local_artifacts_sha256:
+  gitignored: true
+  base_dir: "artifacts/c01"
+  reference_evidence:
+    "artifacts/c01/runtime.json":
+      sha256: "941d30bcf7838eba7e975103de7327ddc1f5eef4db4673c3c10edc716193c2e4"
+      size_bytes: 5256
+    "artifacts/c01-console.log":
+      sha256: "2d8f0e6753ad98cda03f66b332a712092189d63a38527d7dcb9d47591df3aa2d"
+      size_bytes: 716
+  outputs:
+    "observations/nominal_1.csv":
+      sha256: "4723ba329bff1181b98a6725a143a9babea7702b240ac801a3dbd7e75cec840b"
+      size_bytes: 43392
+    "evaluator/nominal_1.csv":
+      sha256: "d05d45c7364264da71ac282758f19764ad7e919d909dd0f65b3b173f2f0163af"
+      size_bytes: 419091
+    "observations/nominal_2.csv":
+      sha256: "4723ba329bff1181b98a6725a143a9babea7702b240ac801a3dbd7e75cec840b"
+      size_bytes: 43392
+    "evaluator/nominal_2.csv":
+      sha256: "d05d45c7364264da71ac282758f19764ad7e919d909dd0f65b3b173f2f0163af"
+      size_bytes: 419091
+    "observations/pair_low_high.csv":
+      sha256: "4fee5572ba48fe5ced4a83ebb36340b9d593c0cc182a804ddf4d5be61d4533dd"
+      size_bytes: 43413
+    "evaluator/pair_low_high.csv":
+      sha256: "44005ebf3795a4e5e0fb940b5bc7ceb1a57ae773101e1d31601ae13f29cf33cb"
+      size_bytes: 418937
+    "observations/pair_high_low.csv":
+      sha256: "a484646cdf596fdf7694afa54b9f9cb15b1440b05bd75e0f02b2e29d3201167b"
+      size_bytes: 43381
+    "evaluator/pair_high_low.csv":
+      sha256: "68c495def052665a0886bc3cf131985f1edbc8b9af16cf93206c925489a3ecbc"
+      size_bytes: 418740
+
+known_limitations:
+  - "Second-machine replay has not been executed yet (pending Sameer on slot 02)."
+  - "Upstream AlphaDataCenterCooling reuse/redistribution permission is unconfirmed; keep upstream files, FMU binaries, raw trajectories, and evaluator outputs local."
+  - "Runtime controllers and C02 models must read only observe()/observations/*.csv, never evaluator_snapshot()/evaluator/*.csv."
