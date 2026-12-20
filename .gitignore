@@ -1,6 +1,5 @@
-.venv-linux/
+.venv/
 __pycache__/
 *.pyc
 upstream/
 artifacts/
-
