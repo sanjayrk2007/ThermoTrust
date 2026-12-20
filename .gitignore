@@ -3,3 +3,8 @@ __pycache__/
 *.pyc
 upstream/
 artifacts/
+.venv-linux/
+__pycache__/
+*.pyc
+upstream/
+artifacts/
