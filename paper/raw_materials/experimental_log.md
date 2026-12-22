@@ -86,12 +86,21 @@
 
 | Gate | Status |
 |---|---|
-| Generator CLI (`experiments/generate.py`), manifest (`data/episode_manifest.yaml`), tests (`tests/test_c04.py`) | **IMPLEMENTED** |
-| Synthetic software validation (`12/12` episodes in `0.104 s`) | **PASS (synthetic only)** |
-| Full pytest suite (`13` baseline + `10` new C04 tests) | **PASS (`23 passed`)** |
-| Alpha FMU C04 execution | **PENDING** (Docker + `--authorize-alpha-dev`) |
+| C04 infrastructure (`experiments/generate.py`, `data/episode_manifest.yaml`, `tests/test_c04.py`) | **PASS** |
+| C04 real Alpha FMU pilot (`c04_smoke_01/02`, `c04_real_01/02`, commit `dbcb46f`) | **PASS (exploratory dev data)** |
+| C04 same-environment reproducibility | **PASS** (exact SHA-256 match on all `obs` & `eval` CSVs) |
+| C04 expanded collection (`data/episode_manifest_expanded.yaml`) | **PLANNED** (not executed) |
+| Full pytest suite (`13` baseline + `17` C04 tests) | **PASS (`30 passed`)** |
 | Gate A approval | **BLOCKED** |
 | Upstream reuse permission (`AlphaDataCenterCooling`) | **UNCONFIRMED** |
+
+### Real FMU Pilot Summary (`dbcb46f`, Linux amd64 Docker)
+
+- `c04_smoke_01` / `c04_smoke_02`: `1/1` ep (`288` `fmi2OK` steps, `0` warn/err), `11.937803 s` / `11.786732 s`, exact SHA-256 match.
+- `c04_real_01` / `c04_real_02`: `12/12` ep (`3,456` `fmi2OK` steps, `0` warn/err), `126.563028 s` / `126.347962 s` (`~10.54 s`/ep), exact SHA-256 match. Total batch size: `5.42 MB` (`645,823` B obs + `5,032,556` B eval).
+- Flow support: `5/6` full-range pairs overlap, `1/6` disjoint (`dev_chi3_5594700` vs `dev_chi5_3693900`); `3/6` action-conditional `q05–q95` pairs are disjoint under both `285.95 K` and `286.15 K`. C03 blocker remains unresolved.
+- Exploratory `Tcw_returnPipe` sensitivity (NOT safety limits): `30°C` `93.14%`, `33°C` `78.76%`, `35°C` `24.97%`, `37°C` `1.39%` (episode-weighted).
+- Expanded plan: `71` max mutually non-overlapping single-active-chiller windows (warm-up inclusive); `48`-window stratified manifest proposed (`96` episodes, `~16.9 min`, `~43.3 MB`).
 
 ### Key Findings (Read-Only Upstream CSV Scan & QA Audit)
 

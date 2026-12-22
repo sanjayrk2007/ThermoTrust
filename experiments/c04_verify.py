@@ -1,0 +1,431 @@
+"""Independent verification, temperature sensitivity, and flow-support audit for C04 real FMU runs.
+
+Reads observations/*.csv for all runtime/sensitivity/flow diagnostics. Computes SHA-256
+checksums on both observations/*.csv and evaluator/*.csv strictly for reproducibility
+verification without leaking evaluator-only columns into any diagnostic or model.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+from collections import defaultdict
+from pathlib import Path
+from typing import Any, Mapping, Sequence
+
+import numpy as np
+import pandas as pd
+
+from experiments.c01_pilot import SETPOINT_HIGH_K, SETPOINT_LOW_K
+from experiments.generate import (
+    DEFAULT_EPISODE_MANIFEST,
+    load_episode_manifest,
+    validate_episode_manifest,
+)
+from plant.adapter import (
+    CLEAN_OUTPUT_VARS,
+    COMMUNICATION_INTERVAL_S,
+    DISTURBANCE_VARS,
+    sha256_file,
+)
+
+SENSITIVITY_THRESHOLDS_C: tuple[float, ...] = (30.0, 33.0, 35.0, 37.0)
+PROTECTED_TAGS: frozenset[str] = frozenset({"historical_reference", "fresh_reserved"})
+
+
+def _longest_consecutive_run(mask: np.ndarray) -> int:
+    best = 0
+    cur = 0
+    for flag in mask:
+        if bool(flag):
+            cur += 1
+            if cur > best:
+                best = cur
+        else:
+            cur = 0
+    return best
+
+
+def _interval_overlap(a: tuple[float, float], b: tuple[float, float]) -> dict[str, Any]:
+    lo_a, hi_a = a
+    lo_b, hi_b = b
+    overlap = max(0.0, min(hi_a, hi_b) - max(lo_a, lo_b))
+    union = max(hi_a, hi_b) - min(lo_a, lo_b)
+    return {
+        "overlap_width": float(overlap),
+        "iou": float(overlap / union) if union > 0.0 else 0.0,
+        "is_disjoint": overlap == 0.0,
+    }
+
+
+def verify_batch_artifacts(
+    batch_dir: Path,
+    expected_episodes: int,
+    protected_window_ids: set[str],
+    steps_per_episode: int = 288,
+) -> dict[str, Any]:
+    rt = json.loads((batch_dir / "runtime.json").read_text(encoding="utf-8"))
+    errors: list[str] = []
+    episodes = rt.get("episodes", [])
+    if rt.get("status") != "COMPLETED":
+        errors.append(f"Unexpected status: {rt.get('status')}")
+    if not rt.get("batch_all_fmi_ok", False):
+        errors.append("batch_all_fmi_ok is not True")
+    if rt.get("batch_has_fmi_warnings", True) or rt.get("batch_total_warning_steps", 1) != 0:
+        errors.append("Non-zero FMI warnings detected")
+    if len(episodes) != expected_episodes or rt.get("completed_episodes") != expected_episodes:
+        errors.append(f"Expected {expected_episodes} episodes, found {len(episodes)}")
+
+    seen_ids: set[str] = set()
+    total_steps = 0
+    obs_hashes: dict[str, str] = {}
+    eval_hashes: dict[str, str] = {}
+    sched_hashes: dict[str, str] = {}
+    source_windows: dict[str, str] = {}
+
+    for ep in episodes:
+        eid = ep["episode_id"]
+        wid = ep["source_window_id"]
+        if eid in seen_ids:
+            errors.append(f"Duplicate episode_id: {eid}")
+        seen_ids.add(eid)
+        if wid in protected_window_ids:
+            errors.append(f"Protected window contamination: {eid} -> {wid}")
+        if ep.get("steps") != steps_per_episode:
+            errors.append(f"{eid}: expected {steps_per_episode} steps, got {ep.get('steps')}")
+        if not ep.get("all_fmi_ok", False) or ep.get("fmi2_warning_steps", 1) != 0 or ep.get("fmi2_error_or_other_steps", 1) != 0:
+            errors.append(f"{eid}: non-OK FMI status recorded")
+
+        obs_path = batch_dir / ep["observation_file"]
+        eval_path = batch_dir / ep["evaluator_file"]
+        if not obs_path.is_file() or not eval_path.is_file():
+            errors.append(f"{eid}: missing observation or evaluator CSV")
+            continue
+
+        actual_obs_sha = sha256_file(obs_path)
+        actual_eval_sha = sha256_file(eval_path)
+        if actual_obs_sha != ep["observation_sha256"]:
+            errors.append(f"{eid}: observation SHA-256 mismatch")
+        if actual_eval_sha != ep["evaluator_sha256"]:
+            errors.append(f"{eid}: evaluator SHA-256 mismatch")
+
+        obs_hashes[eid] = actual_obs_sha
+        eval_hashes[eid] = actual_eval_sha
+        sched_hashes[eid] = ep["schedule_sha256"]
+        source_windows[eid] = wid
+
+        df = pd.read_csv(obs_path)
+        if len(df) != steps_per_episode:
+            errors.append(f"{eid}: CSV row count {len(df)} != {steps_per_episode}")
+        total_steps += len(df)
+        if not np.allclose(df["obs_time_s"] - df["action_time_s"], COMMUNICATION_INTERVAL_S):
+            errors.append(f"{eid}: obs_time_s - action_time_s != 300s")
+        if not np.allclose(np.diff(df["action_time_s"]), COMMUNICATION_INTERVAL_S):
+            errors.append(f"{eid}: non-300s action_time_s step")
+        for col in (*CLEAN_OUTPUT_VARS, *DISTURBANCE_VARS):
+            if col not in df.columns or not np.isfinite(df[col].to_numpy(dtype=float)).all():
+                errors.append(f"{eid}: missing or non-finite values in {col}")
+
+        # Verify evaluator CSV row count & FMI status column strictly without exposing raw outputs
+        ev_df = pd.read_csv(eval_path, usecols=["step_idx", "fmi_status"])
+        if len(ev_df) != steps_per_episode:
+            errors.append(f"{eid}: evaluator row count {len(ev_df)} != {steps_per_episode}")
+        if not (ev_df["fmi_status"] == 0).all():
+            errors.append(f"{eid}: evaluator CSV contains non-zero fmi_status")
+
+    return {
+        "batch_dir": str(batch_dir),
+        "execution_mode": rt.get("execution_mode"),
+        "alpha_revision": rt.get("alpha_revision"),
+        "alpha_resources_manifest_sha256": rt.get("alpha_resources_manifest_sha256"),
+        "episode_manifest_sha256": rt.get("episode_manifest_sha256"),
+        "total_wall_clock_seconds": rt.get("total_wall_clock_seconds"),
+        "episode_count": len(episodes),
+        "total_measured_steps": total_steps,
+        "mean_seconds_per_episode": round(rt["total_wall_clock_seconds"] / len(episodes), 6) if episodes else None,
+        "mean_seconds_per_step": round(rt["total_wall_clock_seconds"] / total_steps, 6) if total_steps else None,
+        "obs_hashes": obs_hashes,
+        "eval_hashes": eval_hashes,
+        "sched_hashes": sched_hashes,
+        "source_windows": source_windows,
+        "total_obs_bytes": sum(ep["observation_bytes"] for ep in episodes),
+        "total_eval_bytes": sum(ep["evaluator_bytes"] for ep in episodes),
+        "errors": errors,
+        "passed": len(errors) == 0,
+    }
+
+
+def temperature_sensitivity_audit(
+    batch_dir: Path,
+    episode_meta: Sequence[Mapping[str, Any]],
+    thresholds_c: Sequence[float] = SENSITIVITY_THRESHOLDS_C,
+) -> dict[str, Any]:
+    """Compute exploratory Tcw_returnPipe sensitivity stats from observations/*.csv only.
+
+    Never concatenates exceedance sequences across separate episodes. Reports both
+    episode-weighted and source-window-balanced summaries separately.
+    """
+    ep_dfs: list[tuple[str, str, pd.DataFrame]] = []
+    for ep in episode_meta:
+        df = pd.read_csv(batch_dir / ep["observation_file"])
+        ep_dfs.append((ep["episode_id"], ep["source_window_id"], df))
+
+    results: dict[str, Any] = {}
+    for thr_c in thresholds_c:
+        thr_k = thr_c + 273.15
+        ep_exceed_steps = 0
+        ep_total_steps = 0
+        ep_deg_min = 0.0
+        ep_max_excess = 0.0
+        ep_longest_steps = 0
+
+        by_win: dict[str, list[dict[str, float]]] = defaultdict(list)
+        for eid, wid, df in ep_dfs:
+            temps = df["Tcw_returnPipe"].to_numpy(dtype=float)
+            excess = np.maximum(temps - thr_k, 0.0)
+            above = excess > 0.0
+            n_above = int(above.sum())
+            n_tot = int(len(temps))
+            dm = float(excess.sum() * 5.0)
+            mx = float(excess.max())
+            longest = _longest_consecutive_run(above)
+
+            ep_exceed_steps += n_above
+            ep_total_steps += n_tot
+            ep_deg_min += dm
+            if mx > ep_max_excess:
+                ep_max_excess = mx
+            if longest > ep_longest_steps:
+                ep_longest_steps = longest
+
+            by_win[wid].append(
+                {
+                    "exceed_steps": n_above,
+                    "total_steps": n_tot,
+                    "rate_pct": 100.0 * n_above / n_tot,
+                    "degree_minutes": dm,
+                    "max_excess_c": mx,
+                    "longest_steps": longest,
+                }
+            )
+
+        per_window = {}
+        for wid, items in sorted(by_win.items()):
+            per_window[wid] = {
+                "episode_count": len(items),
+                "mean_exceed_rate_pct": float(np.mean([i["rate_pct"] for i in items])),
+                "mean_exceed_steps_per_ep": float(np.mean([i["exceed_steps"] for i in items])),
+                "mean_degree_minutes_per_ep": float(np.mean([i["degree_minutes"] for i in items])),
+                "max_excess_c": float(max(i["max_excess_c"] for i in items)),
+                "longest_consecutive_minutes": int(max(i["longest_steps"] for i in items) * 5),
+            }
+
+        results[f"{thr_c:.0f}C"] = {
+            "threshold_c": thr_c,
+            "threshold_k": thr_k,
+            "episode_weighted": {
+                "exceeded_steps": ep_exceed_steps,
+                "total_steps": ep_total_steps,
+                "exceeded_pct": 100.0 * ep_exceed_steps / ep_total_steps,
+                "total_degree_minutes": ep_deg_min,
+                "mean_degree_minutes_per_episode": ep_deg_min / len(ep_dfs),
+                "max_excess_c": ep_max_excess,
+                "longest_consecutive_steps_single_episode": ep_longest_steps,
+                "longest_consecutive_minutes_single_episode": ep_longest_steps * 5,
+            },
+            "source_window_balanced": {
+                "n_source_windows": len(per_window),
+                "mean_exceed_rate_pct": float(np.mean([w["mean_exceed_rate_pct"] for w in per_window.values()])),
+                "mean_degree_minutes_per_episode": float(
+                    np.mean([w["mean_degree_minutes_per_ep"] for w in per_window.values()])
+                ),
+                "max_excess_c": float(max(w["max_excess_c"] for w in per_window.values())),
+                "longest_consecutive_minutes_single_episode": int(
+                    max(w["longest_consecutive_minutes"] for w in per_window.values())
+                ),
+            },
+            "per_source_window": per_window,
+        }
+    return results
+
+
+def enhanced_flow_support_audit(
+    batch_dir: Path,
+    episode_meta: Sequence[Mapping[str, Any]],
+    source_windows_meta: Mapping[str, Mapping[str, Any]],
+) -> dict[str, Any]:
+    """Compute central 5-95% overlap, action-conditional flow overlap, and chiller distributions."""
+    by_win: dict[str, list[pd.DataFrame]] = defaultdict(list)
+    for ep in episode_meta:
+        df = pd.read_csv(batch_dir / ep["observation_file"])
+        by_win[ep["source_window_id"]].append(df)
+
+    win_dfs = {wid: pd.concat(dfs, ignore_index=True) for wid, dfs in sorted(by_win.items())}
+    wids = sorted(win_dfs.keys())
+
+    # Central 5th-95th percentile pairwise overlap
+    q_ranges = {
+        wid: (
+            float(np.quantile(df["VolumeFlowRate_cw"], 0.05)),
+            float(np.quantile(df["VolumeFlowRate_cw"], 0.95)),
+        )
+        for wid, df in win_dfs.items()
+    }
+    pairwise_q05_q95 = []
+    disjoint_q05_q95 = 0
+    for i in range(len(wids)):
+        for j in range(i + 1, len(wids)):
+            wa, wb = wids[i], wids[j]
+            ov = _interval_overlap(q_ranges[wa], q_ranges[wb])
+            if ov["is_disjoint"]:
+                disjoint_q05_q95 += 1
+            pairwise_q05_q95.append({"window_a": wa, "window_b": wb, **ov})
+
+    # Action-conditional flow overlap per candidate setpoint
+    action_conditional: dict[str, Any] = {}
+    for sp_k in (SETPOINT_LOW_K, SETPOINT_HIGH_K):
+        act_ranges = {}
+        for wid, df in win_dfs.items():
+            sub = df[np.isclose(df["Tchws_set_CHI_applied"], sp_k, atol=1e-6)]["VolumeFlowRate_cw"]
+            if len(sub) > 0:
+                act_ranges[wid] = {
+                    "n": int(len(sub)),
+                    "min": float(sub.min()),
+                    "q05": float(np.quantile(sub, 0.05)),
+                    "q95": float(np.quantile(sub, 0.95)),
+                    "max": float(sub.max()),
+                }
+        pairs = []
+        disjoint_full = 0
+        disjoint_q = 0
+        for i in range(len(wids)):
+            for j in range(i + 1, len(wids)):
+                wa, wb = wids[i], wids[j]
+                if wa in act_ranges and wb in act_ranges:
+                    ov_f = _interval_overlap((act_ranges[wa]["min"], act_ranges[wa]["max"]), (act_ranges[wb]["min"], act_ranges[wb]["max"]))
+                    ov_q = _interval_overlap((act_ranges[wa]["q05"], act_ranges[wa]["q95"]), (act_ranges[wb]["q05"], act_ranges[wb]["q95"]))
+                    if ov_f["is_disjoint"]:
+                        disjoint_full += 1
+                    if ov_q["is_disjoint"]:
+                        disjoint_q += 1
+                    pairs.append({"window_a": wa, "window_b": wb, "full": ov_f, "q05_q95": ov_q})
+        action_conditional[f"{sp_k:.2f}K"] = {
+            "per_window": act_ranges,
+            "disjoint_pairs_full_range": disjoint_full,
+            "disjoint_pairs_q05_q95": disjoint_q,
+            "pairs": pairs,
+        }
+
+    # Chiller-specific flow & temperature distributions (distinct source windows only)
+    chiller_dist = {}
+    for wid, df in win_dfs.items():
+        pat = source_windows_meta.get(wid, {}).get("chiller_pattern", "unknown")
+        chiller_dist[wid] = {
+            "chiller_pattern": pat,
+            "n_episodes": len(by_win[wid]),
+            "n_rows_total": int(len(df)),
+            "flow_m3s": {
+                "min": float(df["VolumeFlowRate_cw"].min()),
+                "q05": float(np.quantile(df["VolumeFlowRate_cw"], 0.05)),
+                "q50": float(np.quantile(df["VolumeFlowRate_cw"], 0.50)),
+                "q95": float(np.quantile(df["VolumeFlowRate_cw"], 0.95)),
+                "max": float(df["VolumeFlowRate_cw"].max()),
+            },
+            "Tcw_returnPipe_c": {
+                "min": float(df["Tcw_returnPipe"].min() - 273.15),
+                "mean": float(df["Tcw_returnPipe"].mean() - 273.15),
+                "max": float(df["Tcw_returnPipe"].max() - 273.15),
+            },
+            "Tcw_supply_c": {
+                "min": float(df["Tcw_supply"].min() - 273.15),
+                "mean": float(df["Tcw_supply"].mean() - 273.15),
+                "max": float(df["Tcw_supply"].max() - 273.15),
+            },
+            "Tchw_supply_c": {
+                "min": float(df["Tchw_supply"].min() - 273.15),
+                "mean": float(df["Tchw_supply"].mean() - 273.15),
+                "max": float(df["Tchw_supply"].max() - 273.15),
+            },
+        }
+
+    return {
+        "effective_distinct_source_windows": len(wids),
+        "total_episodes": len(episode_meta),
+        "pairwise_q05_q95_overlap": pairwise_q05_q95,
+        "disjoint_pairs_q05_q95": disjoint_q05_q95,
+        "action_conditional_flow_overlap": action_conditional,
+        "chiller_specific_distributions": chiller_dist,
+        "range_overlap_implies_multivariate_support": False,
+        "c03_blocker_resolved": False,
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Independently verify C04 real FMU artifacts.")
+    parser.add_argument("--manifest", type=Path, default=DEFAULT_EPISODE_MANIFEST)
+    parser.add_argument("--artifacts-root", type=Path, default=Path("artifacts"))
+    parser.add_argument("--out", type=Path, default=None)
+    args = parser.parse_args()
+
+    manifest = load_episode_manifest(args.manifest)
+    validated = validate_episode_manifest(manifest)
+    sw = validated["source_windows"]
+    protected_ids = {wid for wid, w in sw.items() if w.get("provenance_tag") in PROTECTED_TAGS}
+
+    smoke1 = verify_batch_artifacts(args.artifacts_root / "c04_smoke_01", 1, protected_ids)
+    smoke2 = verify_batch_artifacts(args.artifacts_root / "c04_smoke_02", 1, protected_ids)
+    real1 = verify_batch_artifacts(args.artifacts_root / "c04_real_01", 12, protected_ids)
+    real2 = verify_batch_artifacts(args.artifacts_root / "c04_real_02", 12, protected_ids)
+
+    def _compare(a: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]:
+        same_ids = list(a["obs_hashes"].keys()) == list(b["obs_hashes"].keys())
+        same_windows = a["source_windows"] == b["source_windows"]
+        same_sched = a["sched_hashes"] == b["sched_hashes"]
+        same_obs = a["obs_hashes"] == b["obs_hashes"]
+        same_eval = a["eval_hashes"] == b["eval_hashes"]
+        same_rev = a["alpha_revision"] == b["alpha_revision"]
+        same_manifest = (
+            a["alpha_resources_manifest_sha256"] == b["alpha_resources_manifest_sha256"]
+            and a["episode_manifest_sha256"] == b["episode_manifest_sha256"]
+        )
+        return {
+            "same_episode_ids": same_ids,
+            "same_source_windows": same_windows,
+            "same_schedules": same_sched,
+            "same_observation_hashes": same_obs,
+            "same_evaluator_hashes": same_eval,
+            "same_alpha_revision": same_rev,
+            "same_input_manifests": same_manifest,
+            "exact_reproducibility": all([same_ids, same_windows, same_sched, same_obs, same_eval, same_rev, same_manifest]),
+        }
+
+    rt_real1 = json.loads((args.artifacts_root / "c04_real_01" / "runtime.json").read_text(encoding="utf-8"))
+    temp_sens = temperature_sensitivity_audit(args.artifacts_root / "c04_real_01", rt_real1["episodes"])
+    flow_audit = enhanced_flow_support_audit(args.artifacts_root / "c04_real_01", rt_real1["episodes"], sw)
+
+    report = {
+        "batches": {
+            "c04_smoke_01": {k: v for k, v in smoke1.items() if k not in ("obs_hashes", "eval_hashes", "sched_hashes", "source_windows")},
+            "c04_smoke_02": {k: v for k, v in smoke2.items() if k not in ("obs_hashes", "eval_hashes", "sched_hashes", "source_windows")},
+            "c04_real_01": {k: v for k, v in real1.items() if k not in ("obs_hashes", "eval_hashes", "sched_hashes", "source_windows")},
+            "c04_real_02": {k: v for k, v in real2.items() if k not in ("obs_hashes", "eval_hashes", "sched_hashes", "source_windows")},
+        },
+        "reproducibility": {
+            "smoke_01_vs_smoke_02": _compare(smoke1, smoke2),
+            "real_01_vs_real_02": _compare(real1, real2),
+        },
+        "temperature_sensitivity_Tcw_returnPipe": temp_sens,
+        "enhanced_flow_support": flow_audit,
+        "all_checks_passed": all([smoke1["passed"], smoke2["passed"], real1["passed"], real2["passed"]]),
+    }
+    text = json.dumps(report, indent=2, allow_nan=False) + "\n"
+    if args.out is not None:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(text, encoding="utf-8")
+    print(text)
+    return 0 if report["all_checks_passed"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

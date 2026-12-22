@@ -97,7 +97,8 @@ Real Alpha FMU execution inside Linux amd64 Docker additionally requires explici
 | Second-machine replay (Mukesh covering slot 02 on Windows 11 x64 `win64/CVODE.dll`) | **PASS** (`5.4e-11 K` agreement) |
 | Sensor inventory (`data/sensors.yaml`) & omit-one Ridge pilot (`C02`) | **PASS** (exploratory; weak subsets flagged) |
 | Gate A (`C03`) | **BLOCKED** (`0/285` Day 9 common actions; flow shift; insufficient calibration) |
-| C04 generator infrastructure & synthetic validation (`23` pytest passed) | **IN_PROGRESS** (Alpha FMU execution pending) |
+| C04 infrastructure & real pilot (`12/12` ep, `3,456` `fmi2OK` steps, exact repeat match) | **PASS** (exploratory; `IN_PROGRESS` overall) |
+| C04 expanded collection (`data/episode_manifest_expanded.yaml`, `48` windows / `96` ep) | **PLANNED** (not executed) |
 | Upstream `AlphaDataCenterCooling` reuse/redistribution permission | **UNCONFIRMED** (no `LICENSE` file in upstream) |
 
 See [HANDOFF.md](HANDOFF.md), [handoffs/C01.yaml](handoffs/C01.yaml), and [handoffs/C02.yaml](handoffs/C02.yaml) for full timings, signed window responses, forecasting metrics, and SHA-256 checksums.

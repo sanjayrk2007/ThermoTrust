@@ -1,115 +1,147 @@
 checkpoint: C04
 previous_checkpoint: C03
 branch: slot-01-sanjay
+execution_commit: dbcb46f
 owner: Sanjay
 status: IN_PROGRESS
 gate_a_status: BLOCKED
 upstream_permission: UNCONFIRMED
 
-implementation_status:
-  generator_cli: IMPLEMENTED
-  episode_manifest: IMPLEMENTED
-  support_diagnostics: IMPLEMENTED
-  synthetic_validation: PASS
-  alpha_fmu_execution: PENDING_AUTHORIZATION_AND_DOCKER
+component_status:
+  c04_infrastructure: PASS
+  c04_real_pilot: PASS
+  c04_same_environment_reproducibility: PASS
+  c04_expanded_collection: PLANNED
   unit_tests: PASS
+  gate_a: BLOCKED
+  upstream_reuse_permission: UNCONFIRMED
   final_split_assignment: DEFERRED_TO_C05
 
 upstream_source:
   name: AlphaDataCenterCooling
   revision: "1f4a704cd8ff8c3f2679fd88b1d30bdec04275d2"
+  alpha_resources_manifest_sha256: "1de7a6e30c9d76d1f552921e6f97b3860da05d6bea715e7181ea7b2947f2259b"
+  episode_manifest: "data/episode_manifest.yaml"
+  episode_manifest_sha256: "ded5df68853fc21c0127156a9ee1bb1274acf5eb9d90638b519b5c6c898c99e8"
+  expanded_manifest_planned: "data/episode_manifest_expanded.yaml"
   communication_interval_s: 300.0
   required_inputs_verified: 5
   license_file_present: false
   reuse_permission: UNCONFIRMED
 
-targets:
-  primary_forecasting_target: Tcw_returnPipe
-  secondary_forecasting_target: Tcw_supply
-  control_tracking_target: Tchw_supply
-  provisional_threshold_c: 30.0
-  provisional_threshold_note: "Team-selected exploratory sensitivity check on Tcw_returnPipe only; NOT used to filter trajectories or claim safety."
-
-tracked_files:
-  - "experiments/generate.py"
-  - "data/episode_manifest.yaml"
-  - "tests/test_c04.py"
-  - "handoffs/C04.yaml"
-  - "paper/evidence/C04.md"
-  - "HANDOFF.md"
-  - "README.md"
-  - "paper/README.md"
-  - "paper/raw_materials/experimental_log.md"
-  - "paper/raw_materials/idea_sparse.md"
+environment:
+  host: "Apple Silicon MacBook Air, 16 GB RAM"
+  runtime: "Linux x86-64 Docker (linux/amd64, python:3.12-bookworm)"
+  venv_fmu: ".venv-linux"
+  venv_tests: ".venv"
 
 commands:
+  verify: ".venv/bin/python -m experiments.c04_verify --out artifacts/c04_verify_report.json"
   preflight: ".venv/bin/python -m experiments.generate --alpha upstream/alpha --manifest data/episode_manifest.yaml --preflight"
-  dry_run: ".venv/bin/python -m experiments.generate --manifest data/episode_manifest.yaml --dry-run --seed 42"
-  synthetic: ".venv/bin/python -m experiments.generate --manifest data/episode_manifest.yaml --out artifacts/c04_synthetic --synthetic --seed 42 --overwrite"
+  dry_run_pilot: ".venv/bin/python -m experiments.generate --manifest data/episode_manifest.yaml --dry-run --seed 42"
+  dry_run_expanded: ".venv/bin/python -m experiments.generate --manifest data/episode_manifest_expanded.yaml --dry-run --seed 42"
   tests: ".venv/bin/python -m pytest -q"
-  alpha_dev_conditional: ".venv-linux/bin/python -m experiments.generate --alpha upstream/alpha --manifest data/episode_manifest.yaml --out artifacts/c04 --seed 42 --authorize-alpha-dev"
+
+real_fmu_results:
+  evidence_tier: exploratory_dev_data
+  executed_commit: dbcb46f
+  batches:
+    c04_smoke_01:
+      episodes: 1
+      measured_steps: 288
+      wall_clock_seconds: 11.937803
+      fmi2_ok_steps: 288
+      warnings: 0
+      errors: 0
+      obs_bytes: 52375
+      eval_bytes: 418771
+    c04_smoke_02:
+      episodes: 1
+      measured_steps: 288
+      wall_clock_seconds: 11.786732
+      fmi2_ok_steps: 288
+      warnings: 0
+      errors: 0
+      obs_bytes: 52375
+      eval_bytes: 418771
+    c04_real_01:
+      episodes: 12
+      measured_steps: 3456
+      wall_clock_seconds: 126.563028
+      mean_seconds_per_episode: 10.546919
+      mean_seconds_per_step: 0.036621
+      fmi2_ok_steps: 3456
+      warnings: 0
+      errors: 0
+      obs_bytes: 645823
+      eval_bytes: 5032556
+    c04_real_02:
+      episodes: 12
+      measured_steps: 3456
+      wall_clock_seconds: 126.347962
+      mean_seconds_per_episode: 10.528997
+      mean_seconds_per_step: 0.036559
+      fmi2_ok_steps: 3456
+      warnings: 0
+      errors: 0
+      obs_bytes: 645823
+      eval_bytes: 5032556
+  reproducibility:
+    smoke_01_vs_smoke_02_exact_match: true
+    real_01_vs_real_02_exact_match: true
+    all_obs_sha256_identical: true
+    all_eval_sha256_identical: true
+    all_schedule_sha256_identical: true
+  action_sample_counts:
+    "285.95": 782
+    "286.15": 1289
+    other: 1385
+  independent_source_windows: 4
+  repeated_seed_episodes: 8
+  operating_regime_episode_counts:
+    "000001": 2
+    "000010": 2
+    "000100": 3
+    "001000": 5
+  flow_support:
+    full_range_pairs_overlapping: 5
+    full_range_pairs_disjoint: 1
+    disjoint_pair: ["dev_chi3_5594700", "dev_chi5_3693900"]
+    q05_q95_pairs_disjoint: 1
+    action_conditional_285_95_q05_q95_disjoint_pairs: 3
+    action_conditional_286_15_q05_q95_disjoint_pairs: 3
+    range_overlap_implies_multivariate_support: false
+    c03_blocker_resolved: false
+  calibration_feasibility_pilot:
+    coverage: 0.95
+    minimum_independent_episodes_per_group: 40
+    available_independent_clean_windows: 4
+    available_independent_degraded_windows: 0
+    clean_shortfall: 36
+    degraded_shortfall: 40
+    achievable_from_current_run: false
+
+expanded_dataset_plan:
+  manifest: "data/episode_manifest_expanded.yaml"
+  status: PLANNED_NOT_EXECUTED
+  candidate_pool_single_active_chiller: 131
+  max_mutually_non_overlapping_with_warmup: 71
+  proposed_source_windows: 48
+  episodes_per_window: 2
+  total_planned_episodes: 96
+  estimated_wall_clock_minutes: 16.9
+  estimated_storage_mb: 43.3
+  final_splits_assigned: false
 
 validation_summary:
   pytest_passed: 30
   pytest_baseline: 13
   new_c04_tests: 17
-  synthetic_episodes_completed: "12/12"
-  synthetic_wall_clock_seconds: 0.104
-  synthetic_independent_source_windows: 4
-  synthetic_repeated_seed_episodes: 8
-  synthetic_duplicate_ids: 0
-  synthetic_overlapping_windows: 0
-  synthetic_disjoint_flow_pairs: 0
-  warmup_overlaps_among_active_windows: 0
-  manifest_sha256: "ded5df68853fc21c0127156a9ee1bb1274acf5eb9d90638b519b5c6c898c99e8"
-
-qa_fixes_applied:
-  - "Added provenance guard preventing historical_reference (incl. Day 9) and fresh_reserved windows from entering C04 dev generation."
-  - "Added warm-up step ([start - 300, end)) overlap diagnostics in preflight and verified zero warm-up overlap among the 4 active dev windows."
-  - "Added finite-positive validation for nominal recorded setpoints."
-  - "Added range_overlap_implies_multivariate_support=false and head_required_is_correlated_proxy=true flags to support_diagnostics.json."
-
-calibration_feasibility_summary:
-  note: "Corrected to exclude fresh_reserved + warm-up-overlapping neighbors and separate single- vs multi-active-chiller patterns (010010 has 2 active chillers)."
-  total_24h_const_pattern_offset_65100: 175
-  single_chiller_total: 142
-  single_chiller_excl_historical: 4
-  single_chiller_excl_reserved_warmup: 7
-  single_chiller_dev_eligible: 131
-  single_chiller_dev_in_band_15p35_16p15: 39
-  single_chiller_dev_min19: 25
-  single_chiller_dev_in_band_min19: 22
-  single_chiller_dev_in_band_min19_span: "days 42..83 (Q1 only)"
-  multi_chiller_total: 33
-  multi_chiller_dev_eligible: 33
-  multi_chiller_dev_in_band_15p35_16p15: 0
-  multi_chiller_dev_min19: 0
-  all_const_pattern_dev_eligible: 164
-  superseded_previous_estimate: 171
-  seeded_override_values_verified: [285.95, 286.15]
-  calibration_contract_min_per_group: 40
-  row_level_rank_min_c03: 19
-  contract_relaxed: false
-
-source_window_scan:
-  alignment_offset_s_mod_86400: 65100.0
-  total_disjoint_24h_windows: 347
-  all_step_mechanical_cooling_windows: 195
-  constant_single_chiller_pattern_windows: 175
-  both_candidates_any_active_pattern: 48
-  both_candidates_constant_pattern: 45
-  min_19_each_candidate_constant_pattern: 34
-  overlapping_head_band_m: [15.35, 16.15]
-  overlapping_head_band_non_historical: 27
-  historical_windows_preserved: ["ref_c01_day", "ref_c03_day7", "ref_c03_day8", "ref_c03_day9"]
-  fresh_reserved_windows: ["fresh_chi6_7581900", "fresh_chi6_7668300", "fresh_chi1_7927500", "fresh_chi1_8013900"]
-  calibration_minimum_per_group: 40
-  can_meet_40_per_group_from_recorded_days: false
+  c04_verify_all_passed: true
 
 remaining_blockers:
-  - "Gate A remains BLOCKED pending mentor sign-off, approved operating limits, and validated fallback."
+  - "Gate A remains BLOCKED pending mentor sign-off, approved operating limits, and validated independent fallback."
   - "Upstream AlphaDataCenterCooling reuse/redistribution permission remains UNCONFIRMED (no LICENSE file)."
-  - "Zero supported common actions across 285 Day 9 decisions (C03 finding preserved; Day 9 is NOT trained on)."
-  - "Natural recorded disjoint 24h windows cannot meet 40 independent calibration episodes per reliability group (only 45 constant-pattern windows have both 285.95 K and 286.15 K; 34 have >=19 steps each; 27 non-historical in the overlapping 15.35-16.15 m Head_required band)."
-  - "Zero degraded calibration episodes exist."
-  - "Real Alpha FMU execution of C04 manifest has not been run yet (Docker socket unavailable in sandbox; execution remains gated by --authorize-alpha-dev)."
+  - "C03 blocker remains unresolved: marginal flow overlap does not establish multivariate support or common-action feasibility; 1/6 full-range pairs and 3/6 action-conditional q05-q95 pairs are disjoint in the C04 real pilot."
+  - "Calibration shortfall: current pilot has only 4 clean / 0 degraded source windows; even the max 71 mutually non-overlapping single-chiller windows cannot independently support 40 clean + 40 degraded plus separate fit/tune/test splits."
+  - "Expanded C04 collection (data/episode_manifest_expanded.yaml) has NOT been executed yet."

@@ -30,7 +30,7 @@ This directory holds tracked, lightweight research documentation and run-level e
 |---|---|
 | `C02` evidence tier | **Exploratory** |
 | `C03` / Gate A | **BLOCKED** (`0/285` Day 9 common actions; see `paper/gate_A.md`) |
-| `C04` generator infrastructure & synthetic tests | **IN_PROGRESS** (`23` pytest passed; Alpha FMU run pending) |
+| `C04` real pilot & same-env reproducibility (`30` pytest passed) | **PASS** (exploratory; `C04` `IN_PROGRESS`; expanded collection `PLANNED`) |
 | Independent second-machine replay (`Windows x64`, `win64/CVODE.dll`) | **PASS** (matched C01 within `5.5e-11 K`; `core.autocrlf=false` required on Windows) |
 | Sensor inventory & omit-one Ridge pilot (`C02`) | **PASS** (`data/sensors.yaml`, `72` runs across `3` splits, `4` unit tests pass) |
 | Upstream reuse permission | **UNCONFIRMED** (verified no `LICENSE` file in `upstream/alpha`) |

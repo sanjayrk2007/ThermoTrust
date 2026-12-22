@@ -1,0 +1,1322 @@
+schema_version: '1.0'
+checkpoint: C04_expanded_plan
+status: PLANNED_NOT_EXECUTED
+owner: Sanjay
+branch: slot-01-sanjay
+gate_a_status: BLOCKED
+upstream_permission: UNCONFIRMED
+alpha_revision: 1f4a704cd8ff8c3f2679fd88b1d30bdec04275d2
+alpha_resources_manifest: data/alpha_resources.json
+sensors_inventory: data/sensors.yaml
+split_policy:
+  assign_final_splits: false
+  owner_checkpoint: C05
+  note: Expanded manifest is a PLANNED candidate pool only. Final train/tune/calibration/test
+    splits belong to C05.
+sampling_strategy:
+  candidate_pool: 131 eligible single-active-chiller 24h windows (offset 65100s, excluding
+    4 historical + 4 fresh_reserved with warm-up overlap)
+  max_mutually_non_overlapping_with_warmup: 71
+  selected_source_windows: 48
+  episodes_per_source_window: 2
+  total_planned_episodes: 96
+  notes:
+  - All 6 single-chiller patterns and Q1-Q3 seasonal quarters represented.
+  - Zero warm-up overlap among all 48 selected windows.
+  - Repeated trajectories (nominal + seeded_0) share source_window_id and DO NOT count
+    as independent calibration episodes.
+  - Not executed yet; pending Gate A/mentor review and authorization.
+simulation:
+  communication_interval_s: 300.0
+  default_steps: 288
+  warmup_steps: 1
+  action_variable: Tchws_set_CHI
+  candidate_setpoints_k:
+  - 285.95
+  - 286.15
+  override_windows_inclusive_0_based:
+    window_a:
+    - 60
+    - 89
+    window_b:
+    - 144
+    - 173
+  seeded_schedule:
+    default_block_length_steps: 12
+    override_fraction: 0.35
+    warmup_guard_steps: 3
+targets:
+  primary_forecasting_target: Tcw_returnPipe
+  secondary_forecasting_target: Tcw_supply
+  control_tracking_target: Tchw_supply
+provisional_threshold:
+  channel: Tcw_returnPipe
+  upper_c: 30.0
+  source: ThermoTrust team-selected exploratory sensitivity check
+  filter_trajectories: false
+  safety_claim: false
+calibration_contract:
+  coverage: 0.95
+  minimum_independent_episodes_per_group: 40
+  note: 'Source scan of Initialization_actions.csv (347 disjoint 24h windows aligned
+    to 65100 s mod 86400) yields 45 constant-pattern mechanical-cooling windows with
+    both 285.95 K and 286.15 K present (34 with >=19 steps of each). Meeting 40 independent
+    calibration episodes per reliability group (clean AND degraded) is NOT achievable
+    from natural disjoint recorded windows alone once fit, tune, and fresh evaluation
+    windows are held out.
+
+    '
+source_windows:
+- source_window_id: ref_c01_day
+  start_time_s: 2743500.0
+  steps: 288
+  chiller_pattern: '001000'
+  recorded_setpoint_counts:
+    '285.95': 45
+    '286.15': 88
+  head_required_range_m:
+  - 15.6568
+  - 17.6789
+  regime_group: head_15p4_16p1_and_transition
+  provenance_tag: historical_reference
+  note: Used in C01 and C02 pilot folds.
+- source_window_id: ref_c03_day7
+  start_time_s: 3348300.0
+  steps: 288
+  chiller_pattern: '000100'
+  recorded_setpoint_counts:
+    '285.95': 70
+    '286.15': 67
+  head_required_range_m:
+  - 20.8829
+  - 21.1173
+  regime_group: head_20p5_21p1
+  provenance_tag: historical_reference
+  note: C03 fit day; flow disjoint from Day 9.
+- source_window_id: ref_c03_day8
+  start_time_s: 3434700.0
+  steps: 288
+  chiller_pattern: '000100'
+  recorded_setpoint_counts:
+    '285.95': 47
+    '286.15': 83
+  head_required_range_m:
+  - 20.5063
+  - 21.1062
+  regime_group: head_20p5_21p1
+  provenance_tag: historical_reference
+  note: C03 calibration day.
+- source_window_id: ref_c03_day9
+  start_time_s: 3521100.0
+  steps: 288
+  chiller_pattern: '000100'
+  recorded_setpoint_counts:
+    '285.95': 49
+    '286.15': 86
+  head_required_range_m:
+  - 20.4973
+  - 20.6242
+  regime_group: head_20p5_21p1
+  provenance_tag: historical_reference
+  note: C03 evaluation day; preserved and NEVER trained on to reverse C03.
+- source_window_id: fresh_chi6_7581900
+  start_time_s: 7581900.0
+  steps: 288
+  chiller_pattern: '000001'
+  recorded_setpoint_counts:
+    '285.95': 29
+    '286.15': 122
+  head_required_range_m:
+  - 16.0064
+  - 16.074
+  regime_group: head_15p4_16p1
+  provenance_tag: fresh_reserved
+- source_window_id: fresh_chi6_7668300
+  start_time_s: 7668300.0
+  steps: 288
+  chiller_pattern: '000001'
+  recorded_setpoint_counts:
+    '285.95': 37
+    '286.15': 104
+  head_required_range_m:
+  - 15.9241
+  - 16.0687
+  regime_group: head_15p4_16p1
+  provenance_tag: fresh_reserved
+- source_window_id: fresh_chi1_7927500
+  start_time_s: 7927500.0
+  steps: 288
+  chiller_pattern: '100000'
+  recorded_setpoint_counts:
+    '285.95': 33
+    '286.15': 118
+  head_required_range_m:
+  - 15.8082
+  - 15.892
+  regime_group: head_15p4_16p1
+  provenance_tag: fresh_reserved
+- source_window_id: fresh_chi1_8013900
+  start_time_s: 8013900.0
+  steps: 288
+  chiller_pattern: '100000'
+  recorded_setpoint_counts:
+    '285.95': 21
+    '286.15': 132
+  head_required_range_m:
+  - 15.799
+  - 15.872
+  regime_group: head_15p4_16p1
+  provenance_tag: fresh_reserved
+- source_window_id: exp_chi5_3693900
+  start_time_s: 3693900.0
+  steps: 288
+  chiller_pattern: '000010'
+  recorded_setpoint_counts:
+    '285.95': 39
+    '286.15': 99
+  head_required_range_m:
+  - 15.7449
+  - 15.8912
+  regime_group: Q1_000010
+  provenance_tag: development_pool
+- source_window_id: exp_chi6_4212300
+  start_time_s: 4212300.0
+  steps: 288
+  chiller_pattern: '000001'
+  recorded_setpoint_counts:
+    '285.95': 23
+    '286.15': 123
+  head_required_range_m:
+  - 15.9386
+  - 16.0138
+  regime_group: Q1_000001
+  provenance_tag: development_pool
+- source_window_id: exp_chi1_4644300
+  start_time_s: 4644300.0
+  steps: 288
+  chiller_pattern: '100000'
+  recorded_setpoint_counts:
+    '285.95': 14
+    '286.15': 143
+  head_required_range_m:
+  - 15.4863
+  - 15.8367
+  regime_group: Q1_100000
+  provenance_tag: development_pool
+- source_window_id: exp_chi1_4817100
+  start_time_s: 4817100.0
+  steps: 288
+  chiller_pattern: '100000'
+  recorded_setpoint_counts:
+    '285.95': 42
+    '286.15': 105
+  head_required_range_m:
+  - 15.381
+  - 15.8179
+  regime_group: Q1_100000
+  provenance_tag: development_pool
+- source_window_id: exp_chi2_5076300
+  start_time_s: 5076300.0
+  steps: 288
+  chiller_pattern: '010000'
+  recorded_setpoint_counts:
+    '285.95': 34
+    '286.15': 98
+  head_required_range_m:
+  - 15.4221
+  - 15.8926
+  regime_group: Q1_010000
+  provenance_tag: development_pool
+- source_window_id: exp_chi2_5421900
+  start_time_s: 5421900.0
+  steps: 288
+  chiller_pattern: '010000'
+  recorded_setpoint_counts:
+    '285.95': 18
+    '286.15': 122
+  head_required_range_m:
+  - 15.545
+  - 15.942
+  regime_group: Q1_010000
+  provenance_tag: development_pool
+- source_window_id: exp_chi3_5594700
+  start_time_s: 5594700.0
+  steps: 288
+  chiller_pattern: '001000'
+  recorded_setpoint_counts:
+    '285.95': 44
+    '286.15': 99
+  head_required_range_m:
+  - 15.6303
+  - 15.7294
+  regime_group: Q1_001000
+  provenance_tag: development_pool
+- source_window_id: exp_chi3_5767500
+  start_time_s: 5767500.0
+  steps: 288
+  chiller_pattern: '001000'
+  recorded_setpoint_counts:
+    '285.95': 22
+    '286.15': 124
+  head_required_range_m:
+  - 15.6719
+  - 15.7541
+  regime_group: Q1_001000
+  provenance_tag: development_pool
+- source_window_id: exp_chi4_6199500
+  start_time_s: 6199500.0
+  steps: 288
+  chiller_pattern: '000100'
+  recorded_setpoint_counts:
+    '285.95': 25
+    '286.15': 131
+  head_required_range_m:
+  - 15.5179
+  - 27.0555
+  regime_group: Q1_000100
+  provenance_tag: development_pool
+- source_window_id: exp_chi4_6545100
+  start_time_s: 6545100.0
+  steps: 288
+  chiller_pattern: '000100'
+  recorded_setpoint_counts:
+    '285.95': 47
+    '286.15': 96
+  head_required_range_m:
+  - 15.4878
+  - 15.9651
+  regime_group: Q1_000100
+  provenance_tag: development_pool
+- source_window_id: exp_chi5_6804300
+  start_time_s: 6804300.0
+  steps: 288
+  chiller_pattern: '000010'
+  recorded_setpoint_counts:
+    '285.95': 15
+    '286.15': 151
+  head_required_range_m:
+  - 15.5732
+  - 15.8698
+  regime_group: Q1_000010
+  provenance_tag: development_pool
+- source_window_id: exp_chi5_6977100
+  start_time_s: 6977100.0
+  steps: 288
+  chiller_pattern: '000010'
+  recorded_setpoint_counts:
+    '285.95': 26
+    '286.15': 102
+  head_required_range_m:
+  - 15.7428
+  - 15.8269
+  regime_group: Q1_000010
+  provenance_tag: development_pool
+- source_window_id: exp_chi5_7149900
+  start_time_s: 7149900.0
+  steps: 288
+  chiller_pattern: '000010'
+  recorded_setpoint_counts:
+    '285.95': 22
+    '286.15': 126
+  head_required_range_m:
+  - 15.4805
+  - 15.5761
+  regime_group: Q1_000010
+  provenance_tag: development_pool
+- source_window_id: exp_chi6_7409100
+  start_time_s: 7409100.0
+  steps: 288
+  chiller_pattern: '000001'
+  recorded_setpoint_counts:
+    '285.95': 12
+    '286.15': 138
+  head_required_range_m:
+  - 15.6605
+  - 15.9569
+  regime_group: Q1_000001
+  provenance_tag: development_pool
+- source_window_id: exp_chi1_8186700
+  start_time_s: 8186700.0
+  steps: 288
+  chiller_pattern: '100000'
+  recorded_setpoint_counts:
+    '285.95': 0
+    '286.15': 0
+  head_required_range_m:
+  - 15.4183
+  - 15.8137
+  regime_group: Q2_100000
+  provenance_tag: development_pool
+- source_window_id: exp_chi2_8618700
+  start_time_s: 8618700.0
+  steps: 288
+  chiller_pattern: '010000'
+  recorded_setpoint_counts:
+    '285.95': 0
+    '286.15': 0
+  head_required_range_m:
+  - 18.3346
+  - 18.9459
+  regime_group: Q2_010000
+  provenance_tag: development_pool
+- source_window_id: exp_chi2_8964300
+  start_time_s: 8964300.0
+  steps: 288
+  chiller_pattern: '010000'
+  recorded_setpoint_counts:
+    '285.95': 0
+    '286.15': 0
+  head_required_range_m:
+  - 18.8357
+  - 18.9475
+  regime_group: Q2_010000
+  provenance_tag: development_pool
+- source_window_id: exp_chi3_9137100
+  start_time_s: 9137100.0
+  steps: 288
+  chiller_pattern: '001000'
+  recorded_setpoint_counts:
+    '285.95': 0
+    '286.15': 0
+  head_required_range_m:
+  - 15.9036
+  - 15.9996
+  regime_group: Q2_001000
+  provenance_tag: development_pool
+- source_window_id: exp_chi3_9309900
+  start_time_s: 9309900.0
+  steps: 288
+  chiller_pattern: '001000'
+  recorded_setpoint_counts:
+    '285.95': 0
+    '286.15': 0
+  head_required_range_m:
+  - 15.9159
+  - 15.9962
+  regime_group: Q2_001000
+  provenance_tag: development_pool
+- source_window_id: exp_chi3_9482700
+  start_time_s: 9482700.0
+  steps: 288
+  chiller_pattern: '001000'
+  recorded_setpoint_counts:
+    '285.95': 0
+    '286.15': 0
+  head_required_range_m:
+  - 15.6932
+  - 15.9834
+  regime_group: Q2_001000
+  provenance_tag: development_pool
+- source_window_id: exp_chi4_9741900
+  start_time_s: 9741900.0
+  steps: 288
+  chiller_pattern: '000100'
+  recorded_setpoint_counts:
+    '285.95': 0
+    '286.15': 0
+  head_required_range_m:
+  - 15.728
+  - 15.8199
+  regime_group: Q2_000100
+  provenance_tag: development_pool
+- source_window_id: exp_chi2_10692300
+  start_time_s: 10692300.0
+  steps: 288
+  chiller_pattern: '010000'
+  recorded_setpoint_counts:
+    '285.95': 3
+    '286.15': 17
+  head_required_range_m:
+  - 15.836
+  - 17.3657
+  regime_group: Q2_010000
+  provenance_tag: development_pool
+- source_window_id: exp_chi1_12333900
+  start_time_s: 12333900.0
+  steps: 288
+  chiller_pattern: '100000'
+  recorded_setpoint_counts:
+    '285.95': 0
+    '286.15': 0
+  head_required_range_m:
+  - 17.3456
+  - 26.1771
+  regime_group: Q2_100000
+  provenance_tag: development_pool
+- source_window_id: exp_chi6_14148300
+  start_time_s: 14148300.0
+  steps: 288
+  chiller_pattern: '000001'
+  recorded_setpoint_counts:
+    '285.95': 0
+    '286.15': 0
+  head_required_range_m:
+  - 26.545
+  - 26.585
+  regime_group: Q2_000001
+  provenance_tag: development_pool
+- source_window_id: exp_chi6_14493900
+  start_time_s: 14493900.0
+  steps: 288
+  chiller_pattern: '000001'
+  recorded_setpoint_counts:
+    '285.95': 0
+    '286.15': 0
+  head_required_range_m:
+  - 26.277
+  - 26.5301
+  regime_group: Q2_000001
+  provenance_tag: development_pool
+- source_window_id: exp_chi6_15012300
+  start_time_s: 15012300.0
+  steps: 288
+  chiller_pattern: '000001'
+  recorded_setpoint_counts:
+    '285.95': 0
+    '286.15': 0
+  head_required_range_m:
+  - 18.8242
+  - 26.5867
+  regime_group: Q2_000001
+  provenance_tag: development_pool
+- source_window_id: exp_chi6_15357900
+  start_time_s: 15357900.0
+  steps: 288
+  chiller_pattern: '000001'
+  recorded_setpoint_counts:
+    '285.95': 0
+    '286.15': 0
+  head_required_range_m:
+  - 17.5097
+  - 22.5308
+  regime_group: Q2_000001
+  provenance_tag: development_pool
+- source_window_id: exp_chi4_15962700
+  start_time_s: 15962700.0
+  steps: 288
+  chiller_pattern: '000100'
+  recorded_setpoint_counts:
+    '285.95': 0
+    '286.15': 0
+  head_required_range_m:
+  - 17.5617
+  - 23.7274
+  regime_group: Q3_000100
+  provenance_tag: development_pool
+- source_window_id: exp_chi4_16135500
+  start_time_s: 16135500.0
+  steps: 288
+  chiller_pattern: '000100'
+  recorded_setpoint_counts:
+    '285.95': 0
+    '286.15': 0
+  head_required_range_m:
+  - 17.5619
+  - 23.7399
+  regime_group: Q3_000100
+  provenance_tag: development_pool
+- source_window_id: exp_chi1_16394700
+  start_time_s: 16394700.0
+  steps: 288
+  chiller_pattern: '100000'
+  recorded_setpoint_counts:
+    '285.95': 0
+    '286.15': 0
+  head_required_range_m:
+  - 17.4822
+  - 19.8311
+  regime_group: Q3_100000
+  provenance_tag: development_pool
+- source_window_id: exp_chi1_16567500
+  start_time_s: 16567500.0
+  steps: 288
+  chiller_pattern: '100000'
+  recorded_setpoint_counts:
+    '285.95': 0
+    '286.15': 0
+  head_required_range_m:
+  - 17.484
+  - 19.8417
+  regime_group: Q3_100000
+  provenance_tag: development_pool
+- source_window_id: exp_chi1_16740300
+  start_time_s: 16740300.0
+  steps: 288
+  chiller_pattern: '100000'
+  recorded_setpoint_counts:
+    '285.95': 0
+    '286.15': 0
+  head_required_range_m:
+  - 17.4261
+  - 20.918
+  regime_group: Q3_100000
+  provenance_tag: development_pool
+- source_window_id: exp_chi5_17172300
+  start_time_s: 17172300.0
+  steps: 288
+  chiller_pattern: '000010'
+  recorded_setpoint_counts:
+    '285.95': 0
+    '286.15': 0
+  head_required_range_m:
+  - 17.4102
+  - 22.5328
+  regime_group: Q3_000010
+  provenance_tag: development_pool
+- source_window_id: exp_chi5_17345100
+  start_time_s: 17345100.0
+  steps: 288
+  chiller_pattern: '000010'
+  recorded_setpoint_counts:
+    '285.95': 0
+    '286.15': 0
+  head_required_range_m:
+  - 19.9802
+  - 31.4121
+  regime_group: Q3_000010
+  provenance_tag: development_pool
+- source_window_id: exp_chi5_17517900
+  start_time_s: 17517900.0
+  steps: 288
+  chiller_pattern: '000010'
+  recorded_setpoint_counts:
+    '285.95': 0
+    '286.15': 0
+  head_required_range_m:
+  - 17.388
+  - 22.8476
+  regime_group: Q3_000010
+  provenance_tag: development_pool
+- source_window_id: exp_chi5_17690700
+  start_time_s: 17690700.0
+  steps: 288
+  chiller_pattern: '000010'
+  recorded_setpoint_counts:
+    '285.95': 0
+    '286.15': 0
+  head_required_range_m:
+  - 17.8263
+  - 21.5234
+  regime_group: Q3_000010
+  provenance_tag: development_pool
+- source_window_id: exp_chi3_17863500
+  start_time_s: 17863500.0
+  steps: 288
+  chiller_pattern: '001000'
+  recorded_setpoint_counts:
+    '285.95': 0
+    '286.15': 0
+  head_required_range_m:
+  - 17.8586
+  - 19.0852
+  regime_group: Q3_001000
+  provenance_tag: development_pool
+- source_window_id: exp_chi3_18209100
+  start_time_s: 18209100.0
+  steps: 288
+  chiller_pattern: '001000'
+  recorded_setpoint_counts:
+    '285.95': 0
+    '286.15': 0
+  head_required_range_m:
+  - 20.3655
+  - 28.5859
+  regime_group: Q3_001000
+  provenance_tag: development_pool
+- source_window_id: exp_chi3_18381900
+  start_time_s: 18381900.0
+  steps: 288
+  chiller_pattern: '001000'
+  recorded_setpoint_counts:
+    '285.95': 0
+    '286.15': 0
+  head_required_range_m:
+  - 28.364
+  - 28.599
+  regime_group: Q3_001000
+  provenance_tag: development_pool
+- source_window_id: exp_chi2_18727500
+  start_time_s: 18727500.0
+  steps: 288
+  chiller_pattern: '010000'
+  recorded_setpoint_counts:
+    '285.95': 0
+    '286.15': 0
+  head_required_range_m:
+  - 28.4503
+  - 28.6858
+  regime_group: Q3_010000
+  provenance_tag: development_pool
+- source_window_id: exp_chi2_19073100
+  start_time_s: 19073100.0
+  steps: 288
+  chiller_pattern: '010000'
+  recorded_setpoint_counts:
+    '285.95': 0
+    '286.15': 0
+  head_required_range_m:
+  - 28.5168
+  - 28.5481
+  regime_group: Q3_010000
+  provenance_tag: development_pool
+- source_window_id: exp_chi6_19505100
+  start_time_s: 19505100.0
+  steps: 288
+  chiller_pattern: '000001'
+  recorded_setpoint_counts:
+    '285.95': 0
+    '286.15': 0
+  head_required_range_m:
+  - 28.625
+  - 28.6763
+  regime_group: Q3_000001
+  provenance_tag: development_pool
+- source_window_id: exp_chi6_19850700
+  start_time_s: 19850700.0
+  steps: 288
+  chiller_pattern: '000001'
+  recorded_setpoint_counts:
+    '285.95': 0
+    '286.15': 0
+  head_required_range_m:
+  - 27.1991
+  - 28.6873
+  regime_group: Q3_000001
+  provenance_tag: development_pool
+- source_window_id: exp_chi1_20196300
+  start_time_s: 20196300.0
+  steps: 288
+  chiller_pattern: '100000'
+  recorded_setpoint_counts:
+    '285.95': 0
+    '286.15': 0
+  head_required_range_m:
+  - 23.4135
+  - 24.9398
+  regime_group: Q3_100000
+  provenance_tag: development_pool
+- source_window_id: exp_chi4_20714700
+  start_time_s: 20714700.0
+  steps: 288
+  chiller_pattern: '000100'
+  recorded_setpoint_counts:
+    '285.95': 0
+    '286.15': 0
+  head_required_range_m:
+  - 28.5275
+  - 28.5628
+  regime_group: Q3_000100
+  provenance_tag: development_pool
+- source_window_id: exp_chi4_20887500
+  start_time_s: 20887500.0
+  steps: 288
+  chiller_pattern: '000100'
+  recorded_setpoint_counts:
+    '285.95': 0
+    '286.15': 0
+  head_required_range_m:
+  - 28.3794
+  - 28.4105
+  regime_group: Q3_000100
+  provenance_tag: development_pool
+- source_window_id: exp_chi4_21233100
+  start_time_s: 21233100.0
+  steps: 288
+  chiller_pattern: '000100'
+  recorded_setpoint_counts:
+    '285.95': 0
+    '286.15': 0
+  head_required_range_m:
+  - 25.6081
+  - 28.5133
+  regime_group: Q3_000100
+  provenance_tag: development_pool
+- source_window_id: exp_chi2_21578700
+  start_time_s: 21578700.0
+  steps: 288
+  chiller_pattern: '010000'
+  recorded_setpoint_counts:
+    '285.95': 0
+    '286.15': 0
+  head_required_range_m:
+  - 28.3395
+  - 28.5138
+  regime_group: Q3_010000
+  provenance_tag: development_pool
+episodes:
+- episode_id: exp_chi5_3693900__nominal
+  source_window_id: exp_chi5_3693900
+  schedule_mode: nominal
+  seed_offset: 0
+  description: Nominal recorded replay on Q1 000010 day 42.
+- episode_id: exp_chi5_3693900__seeded_0
+  source_window_id: exp_chi5_3693900
+  schedule_mode: seeded_bounded
+  seed_offset: 1
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q1 000010 day 42.
+- episode_id: exp_chi6_4212300__nominal
+  source_window_id: exp_chi6_4212300
+  schedule_mode: nominal
+  seed_offset: 10
+  description: Nominal recorded replay on Q1 000001 day 48.
+- episode_id: exp_chi6_4212300__seeded_0
+  source_window_id: exp_chi6_4212300
+  schedule_mode: seeded_bounded
+  seed_offset: 11
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q1 000001 day 48.
+- episode_id: exp_chi1_4644300__nominal
+  source_window_id: exp_chi1_4644300
+  schedule_mode: nominal
+  seed_offset: 20
+  description: Nominal recorded replay on Q1 100000 day 53.
+- episode_id: exp_chi1_4644300__seeded_0
+  source_window_id: exp_chi1_4644300
+  schedule_mode: seeded_bounded
+  seed_offset: 21
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q1 100000 day 53.
+- episode_id: exp_chi1_4817100__nominal
+  source_window_id: exp_chi1_4817100
+  schedule_mode: nominal
+  seed_offset: 30
+  description: Nominal recorded replay on Q1 100000 day 55.
+- episode_id: exp_chi1_4817100__seeded_0
+  source_window_id: exp_chi1_4817100
+  schedule_mode: seeded_bounded
+  seed_offset: 31
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q1 100000 day 55.
+- episode_id: exp_chi2_5076300__nominal
+  source_window_id: exp_chi2_5076300
+  schedule_mode: nominal
+  seed_offset: 40
+  description: Nominal recorded replay on Q1 010000 day 58.
+- episode_id: exp_chi2_5076300__seeded_0
+  source_window_id: exp_chi2_5076300
+  schedule_mode: seeded_bounded
+  seed_offset: 41
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q1 010000 day 58.
+- episode_id: exp_chi2_5421900__nominal
+  source_window_id: exp_chi2_5421900
+  schedule_mode: nominal
+  seed_offset: 50
+  description: Nominal recorded replay on Q1 010000 day 62.
+- episode_id: exp_chi2_5421900__seeded_0
+  source_window_id: exp_chi2_5421900
+  schedule_mode: seeded_bounded
+  seed_offset: 51
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q1 010000 day 62.
+- episode_id: exp_chi3_5594700__nominal
+  source_window_id: exp_chi3_5594700
+  schedule_mode: nominal
+  seed_offset: 60
+  description: Nominal recorded replay on Q1 001000 day 64.
+- episode_id: exp_chi3_5594700__seeded_0
+  source_window_id: exp_chi3_5594700
+  schedule_mode: seeded_bounded
+  seed_offset: 61
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q1 001000 day 64.
+- episode_id: exp_chi3_5767500__nominal
+  source_window_id: exp_chi3_5767500
+  schedule_mode: nominal
+  seed_offset: 70
+  description: Nominal recorded replay on Q1 001000 day 66.
+- episode_id: exp_chi3_5767500__seeded_0
+  source_window_id: exp_chi3_5767500
+  schedule_mode: seeded_bounded
+  seed_offset: 71
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q1 001000 day 66.
+- episode_id: exp_chi4_6199500__nominal
+  source_window_id: exp_chi4_6199500
+  schedule_mode: nominal
+  seed_offset: 80
+  description: Nominal recorded replay on Q1 000100 day 71.
+- episode_id: exp_chi4_6199500__seeded_0
+  source_window_id: exp_chi4_6199500
+  schedule_mode: seeded_bounded
+  seed_offset: 81
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q1 000100 day 71.
+- episode_id: exp_chi4_6545100__nominal
+  source_window_id: exp_chi4_6545100
+  schedule_mode: nominal
+  seed_offset: 90
+  description: Nominal recorded replay on Q1 000100 day 75.
+- episode_id: exp_chi4_6545100__seeded_0
+  source_window_id: exp_chi4_6545100
+  schedule_mode: seeded_bounded
+  seed_offset: 91
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q1 000100 day 75.
+- episode_id: exp_chi5_6804300__nominal
+  source_window_id: exp_chi5_6804300
+  schedule_mode: nominal
+  seed_offset: 100
+  description: Nominal recorded replay on Q1 000010 day 78.
+- episode_id: exp_chi5_6804300__seeded_0
+  source_window_id: exp_chi5_6804300
+  schedule_mode: seeded_bounded
+  seed_offset: 101
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q1 000010 day 78.
+- episode_id: exp_chi5_6977100__nominal
+  source_window_id: exp_chi5_6977100
+  schedule_mode: nominal
+  seed_offset: 110
+  description: Nominal recorded replay on Q1 000010 day 80.
+- episode_id: exp_chi5_6977100__seeded_0
+  source_window_id: exp_chi5_6977100
+  schedule_mode: seeded_bounded
+  seed_offset: 111
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q1 000010 day 80.
+- episode_id: exp_chi5_7149900__nominal
+  source_window_id: exp_chi5_7149900
+  schedule_mode: nominal
+  seed_offset: 120
+  description: Nominal recorded replay on Q1 000010 day 82.
+- episode_id: exp_chi5_7149900__seeded_0
+  source_window_id: exp_chi5_7149900
+  schedule_mode: seeded_bounded
+  seed_offset: 121
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q1 000010 day 82.
+- episode_id: exp_chi6_7409100__nominal
+  source_window_id: exp_chi6_7409100
+  schedule_mode: nominal
+  seed_offset: 130
+  description: Nominal recorded replay on Q1 000001 day 85.
+- episode_id: exp_chi6_7409100__seeded_0
+  source_window_id: exp_chi6_7409100
+  schedule_mode: seeded_bounded
+  seed_offset: 131
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q1 000001 day 85.
+- episode_id: exp_chi1_8186700__nominal
+  source_window_id: exp_chi1_8186700
+  schedule_mode: nominal
+  seed_offset: 140
+  description: Nominal recorded replay on Q2 100000 day 94.
+- episode_id: exp_chi1_8186700__seeded_0
+  source_window_id: exp_chi1_8186700
+  schedule_mode: seeded_bounded
+  seed_offset: 141
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q2 100000 day 94.
+- episode_id: exp_chi2_8618700__nominal
+  source_window_id: exp_chi2_8618700
+  schedule_mode: nominal
+  seed_offset: 150
+  description: Nominal recorded replay on Q2 010000 day 99.
+- episode_id: exp_chi2_8618700__seeded_0
+  source_window_id: exp_chi2_8618700
+  schedule_mode: seeded_bounded
+  seed_offset: 151
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q2 010000 day 99.
+- episode_id: exp_chi2_8964300__nominal
+  source_window_id: exp_chi2_8964300
+  schedule_mode: nominal
+  seed_offset: 160
+  description: Nominal recorded replay on Q2 010000 day 103.
+- episode_id: exp_chi2_8964300__seeded_0
+  source_window_id: exp_chi2_8964300
+  schedule_mode: seeded_bounded
+  seed_offset: 161
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q2 010000 day 103.
+- episode_id: exp_chi3_9137100__nominal
+  source_window_id: exp_chi3_9137100
+  schedule_mode: nominal
+  seed_offset: 170
+  description: Nominal recorded replay on Q2 001000 day 105.
+- episode_id: exp_chi3_9137100__seeded_0
+  source_window_id: exp_chi3_9137100
+  schedule_mode: seeded_bounded
+  seed_offset: 171
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q2 001000 day 105.
+- episode_id: exp_chi3_9309900__nominal
+  source_window_id: exp_chi3_9309900
+  schedule_mode: nominal
+  seed_offset: 180
+  description: Nominal recorded replay on Q2 001000 day 107.
+- episode_id: exp_chi3_9309900__seeded_0
+  source_window_id: exp_chi3_9309900
+  schedule_mode: seeded_bounded
+  seed_offset: 181
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q2 001000 day 107.
+- episode_id: exp_chi3_9482700__nominal
+  source_window_id: exp_chi3_9482700
+  schedule_mode: nominal
+  seed_offset: 190
+  description: Nominal recorded replay on Q2 001000 day 109.
+- episode_id: exp_chi3_9482700__seeded_0
+  source_window_id: exp_chi3_9482700
+  schedule_mode: seeded_bounded
+  seed_offset: 191
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q2 001000 day 109.
+- episode_id: exp_chi4_9741900__nominal
+  source_window_id: exp_chi4_9741900
+  schedule_mode: nominal
+  seed_offset: 200
+  description: Nominal recorded replay on Q2 000100 day 112.
+- episode_id: exp_chi4_9741900__seeded_0
+  source_window_id: exp_chi4_9741900
+  schedule_mode: seeded_bounded
+  seed_offset: 201
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q2 000100 day 112.
+- episode_id: exp_chi2_10692300__nominal
+  source_window_id: exp_chi2_10692300
+  schedule_mode: nominal
+  seed_offset: 210
+  description: Nominal recorded replay on Q2 010000 day 123.
+- episode_id: exp_chi2_10692300__seeded_0
+  source_window_id: exp_chi2_10692300
+  schedule_mode: seeded_bounded
+  seed_offset: 211
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q2 010000 day 123.
+- episode_id: exp_chi1_12333900__nominal
+  source_window_id: exp_chi1_12333900
+  schedule_mode: nominal
+  seed_offset: 220
+  description: Nominal recorded replay on Q2 100000 day 142.
+- episode_id: exp_chi1_12333900__seeded_0
+  source_window_id: exp_chi1_12333900
+  schedule_mode: seeded_bounded
+  seed_offset: 221
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q2 100000 day 142.
+- episode_id: exp_chi6_14148300__nominal
+  source_window_id: exp_chi6_14148300
+  schedule_mode: nominal
+  seed_offset: 230
+  description: Nominal recorded replay on Q2 000001 day 163.
+- episode_id: exp_chi6_14148300__seeded_0
+  source_window_id: exp_chi6_14148300
+  schedule_mode: seeded_bounded
+  seed_offset: 231
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q2 000001 day 163.
+- episode_id: exp_chi6_14493900__nominal
+  source_window_id: exp_chi6_14493900
+  schedule_mode: nominal
+  seed_offset: 240
+  description: Nominal recorded replay on Q2 000001 day 167.
+- episode_id: exp_chi6_14493900__seeded_0
+  source_window_id: exp_chi6_14493900
+  schedule_mode: seeded_bounded
+  seed_offset: 241
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q2 000001 day 167.
+- episode_id: exp_chi6_15012300__nominal
+  source_window_id: exp_chi6_15012300
+  schedule_mode: nominal
+  seed_offset: 250
+  description: Nominal recorded replay on Q2 000001 day 173.
+- episode_id: exp_chi6_15012300__seeded_0
+  source_window_id: exp_chi6_15012300
+  schedule_mode: seeded_bounded
+  seed_offset: 251
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q2 000001 day 173.
+- episode_id: exp_chi6_15357900__nominal
+  source_window_id: exp_chi6_15357900
+  schedule_mode: nominal
+  seed_offset: 260
+  description: Nominal recorded replay on Q2 000001 day 177.
+- episode_id: exp_chi6_15357900__seeded_0
+  source_window_id: exp_chi6_15357900
+  schedule_mode: seeded_bounded
+  seed_offset: 261
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q2 000001 day 177.
+- episode_id: exp_chi4_15962700__nominal
+  source_window_id: exp_chi4_15962700
+  schedule_mode: nominal
+  seed_offset: 270
+  description: Nominal recorded replay on Q3 000100 day 184.
+- episode_id: exp_chi4_15962700__seeded_0
+  source_window_id: exp_chi4_15962700
+  schedule_mode: seeded_bounded
+  seed_offset: 271
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q3 000100 day 184.
+- episode_id: exp_chi4_16135500__nominal
+  source_window_id: exp_chi4_16135500
+  schedule_mode: nominal
+  seed_offset: 280
+  description: Nominal recorded replay on Q3 000100 day 186.
+- episode_id: exp_chi4_16135500__seeded_0
+  source_window_id: exp_chi4_16135500
+  schedule_mode: seeded_bounded
+  seed_offset: 281
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q3 000100 day 186.
+- episode_id: exp_chi1_16394700__nominal
+  source_window_id: exp_chi1_16394700
+  schedule_mode: nominal
+  seed_offset: 290
+  description: Nominal recorded replay on Q3 100000 day 189.
+- episode_id: exp_chi1_16394700__seeded_0
+  source_window_id: exp_chi1_16394700
+  schedule_mode: seeded_bounded
+  seed_offset: 291
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q3 100000 day 189.
+- episode_id: exp_chi1_16567500__nominal
+  source_window_id: exp_chi1_16567500
+  schedule_mode: nominal
+  seed_offset: 300
+  description: Nominal recorded replay on Q3 100000 day 191.
+- episode_id: exp_chi1_16567500__seeded_0
+  source_window_id: exp_chi1_16567500
+  schedule_mode: seeded_bounded
+  seed_offset: 301
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q3 100000 day 191.
+- episode_id: exp_chi1_16740300__nominal
+  source_window_id: exp_chi1_16740300
+  schedule_mode: nominal
+  seed_offset: 310
+  description: Nominal recorded replay on Q3 100000 day 193.
+- episode_id: exp_chi1_16740300__seeded_0
+  source_window_id: exp_chi1_16740300
+  schedule_mode: seeded_bounded
+  seed_offset: 311
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q3 100000 day 193.
+- episode_id: exp_chi5_17172300__nominal
+  source_window_id: exp_chi5_17172300
+  schedule_mode: nominal
+  seed_offset: 320
+  description: Nominal recorded replay on Q3 000010 day 198.
+- episode_id: exp_chi5_17172300__seeded_0
+  source_window_id: exp_chi5_17172300
+  schedule_mode: seeded_bounded
+  seed_offset: 321
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q3 000010 day 198.
+- episode_id: exp_chi5_17345100__nominal
+  source_window_id: exp_chi5_17345100
+  schedule_mode: nominal
+  seed_offset: 330
+  description: Nominal recorded replay on Q3 000010 day 200.
+- episode_id: exp_chi5_17345100__seeded_0
+  source_window_id: exp_chi5_17345100
+  schedule_mode: seeded_bounded
+  seed_offset: 331
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q3 000010 day 200.
+- episode_id: exp_chi5_17517900__nominal
+  source_window_id: exp_chi5_17517900
+  schedule_mode: nominal
+  seed_offset: 340
+  description: Nominal recorded replay on Q3 000010 day 202.
+- episode_id: exp_chi5_17517900__seeded_0
+  source_window_id: exp_chi5_17517900
+  schedule_mode: seeded_bounded
+  seed_offset: 341
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q3 000010 day 202.
+- episode_id: exp_chi5_17690700__nominal
+  source_window_id: exp_chi5_17690700
+  schedule_mode: nominal
+  seed_offset: 350
+  description: Nominal recorded replay on Q3 000010 day 204.
+- episode_id: exp_chi5_17690700__seeded_0
+  source_window_id: exp_chi5_17690700
+  schedule_mode: seeded_bounded
+  seed_offset: 351
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q3 000010 day 204.
+- episode_id: exp_chi3_17863500__nominal
+  source_window_id: exp_chi3_17863500
+  schedule_mode: nominal
+  seed_offset: 360
+  description: Nominal recorded replay on Q3 001000 day 206.
+- episode_id: exp_chi3_17863500__seeded_0
+  source_window_id: exp_chi3_17863500
+  schedule_mode: seeded_bounded
+  seed_offset: 361
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q3 001000 day 206.
+- episode_id: exp_chi3_18209100__nominal
+  source_window_id: exp_chi3_18209100
+  schedule_mode: nominal
+  seed_offset: 370
+  description: Nominal recorded replay on Q3 001000 day 210.
+- episode_id: exp_chi3_18209100__seeded_0
+  source_window_id: exp_chi3_18209100
+  schedule_mode: seeded_bounded
+  seed_offset: 371
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q3 001000 day 210.
+- episode_id: exp_chi3_18381900__nominal
+  source_window_id: exp_chi3_18381900
+  schedule_mode: nominal
+  seed_offset: 380
+  description: Nominal recorded replay on Q3 001000 day 212.
+- episode_id: exp_chi3_18381900__seeded_0
+  source_window_id: exp_chi3_18381900
+  schedule_mode: seeded_bounded
+  seed_offset: 381
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q3 001000 day 212.
+- episode_id: exp_chi2_18727500__nominal
+  source_window_id: exp_chi2_18727500
+  schedule_mode: nominal
+  seed_offset: 390
+  description: Nominal recorded replay on Q3 010000 day 216.
+- episode_id: exp_chi2_18727500__seeded_0
+  source_window_id: exp_chi2_18727500
+  schedule_mode: seeded_bounded
+  seed_offset: 391
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q3 010000 day 216.
+- episode_id: exp_chi2_19073100__nominal
+  source_window_id: exp_chi2_19073100
+  schedule_mode: nominal
+  seed_offset: 400
+  description: Nominal recorded replay on Q3 010000 day 220.
+- episode_id: exp_chi2_19073100__seeded_0
+  source_window_id: exp_chi2_19073100
+  schedule_mode: seeded_bounded
+  seed_offset: 401
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q3 010000 day 220.
+- episode_id: exp_chi6_19505100__nominal
+  source_window_id: exp_chi6_19505100
+  schedule_mode: nominal
+  seed_offset: 410
+  description: Nominal recorded replay on Q3 000001 day 225.
+- episode_id: exp_chi6_19505100__seeded_0
+  source_window_id: exp_chi6_19505100
+  schedule_mode: seeded_bounded
+  seed_offset: 411
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q3 000001 day 225.
+- episode_id: exp_chi6_19850700__nominal
+  source_window_id: exp_chi6_19850700
+  schedule_mode: nominal
+  seed_offset: 420
+  description: Nominal recorded replay on Q3 000001 day 229.
+- episode_id: exp_chi6_19850700__seeded_0
+  source_window_id: exp_chi6_19850700
+  schedule_mode: seeded_bounded
+  seed_offset: 421
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q3 000001 day 229.
+- episode_id: exp_chi1_20196300__nominal
+  source_window_id: exp_chi1_20196300
+  schedule_mode: nominal
+  seed_offset: 430
+  description: Nominal recorded replay on Q3 100000 day 233.
+- episode_id: exp_chi1_20196300__seeded_0
+  source_window_id: exp_chi1_20196300
+  schedule_mode: seeded_bounded
+  seed_offset: 431
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q3 100000 day 233.
+- episode_id: exp_chi4_20714700__nominal
+  source_window_id: exp_chi4_20714700
+  schedule_mode: nominal
+  seed_offset: 440
+  description: Nominal recorded replay on Q3 000100 day 239.
+- episode_id: exp_chi4_20714700__seeded_0
+  source_window_id: exp_chi4_20714700
+  schedule_mode: seeded_bounded
+  seed_offset: 441
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q3 000100 day 239.
+- episode_id: exp_chi4_20887500__nominal
+  source_window_id: exp_chi4_20887500
+  schedule_mode: nominal
+  seed_offset: 450
+  description: Nominal recorded replay on Q3 000100 day 241.
+- episode_id: exp_chi4_20887500__seeded_0
+  source_window_id: exp_chi4_20887500
+  schedule_mode: seeded_bounded
+  seed_offset: 451
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q3 000100 day 241.
+- episode_id: exp_chi4_21233100__nominal
+  source_window_id: exp_chi4_21233100
+  schedule_mode: nominal
+  seed_offset: 460
+  description: Nominal recorded replay on Q3 000100 day 245.
+- episode_id: exp_chi4_21233100__seeded_0
+  source_window_id: exp_chi4_21233100
+  schedule_mode: seeded_bounded
+  seed_offset: 461
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q3 000100 day 245.
+- episode_id: exp_chi2_21578700__nominal
+  source_window_id: exp_chi2_21578700
+  schedule_mode: nominal
+  seed_offset: 470
+  description: Nominal recorded replay on Q3 010000 day 249.
+- episode_id: exp_chi2_21578700__seeded_0
+  source_window_id: exp_chi2_21578700
+  schedule_mode: seeded_bounded
+  seed_offset: 471
+  block_length_steps: 12
+  override_fraction: 0.35
+  description: Seeded bounded override [285.95, 286.15] K on Q3 010000 day 249.
