@@ -29,8 +29,8 @@ python -m experiments.c03_limits
 The 22 December replay found no supported intersection in 285 day-9
 decisions. Day-9 condenser flow exceeded the day-7 maximum throughout.
 See [measured results](paper/evidence/C03.md) before designing another run.
-Retain all vetoes. Confirm the provisional 30°C return limit, fallback criteria
-and calibration plan (one clean day, no degraded days)
+Retain all vetoes. Obtain an approved operating limit and fallback criteria. Confirm the
+calibration plan (one clean day, no degraded days)
 and preselect new, disjoint mechanical days with overlapping flow regimes.
 
 Review local `artifacts/c03/metrics.csv` and `shadow.json` for all 48 rows,

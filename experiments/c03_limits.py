@@ -70,7 +70,7 @@ def main():
     parser.add_argument('--root', type=Path, default=Path('artifacts'))
     root = parser.parse_args().root
     config = yaml.safe_load(Path('configs/plant.yaml').read_text())
-    threshold = config['mentor_threshold']
+    threshold = config['provisional_threshold']
     if threshold['channel'] not in DEFAULT_TARGETS:
         raise ValueError('Unknown channel')
     result = {'threshold': threshold, 'observations': {}, 'calibration': {}}

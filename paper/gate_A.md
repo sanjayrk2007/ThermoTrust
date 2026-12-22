@@ -47,9 +47,9 @@ defines observation boxes 282.15–295.15 K chilled and 273.15–318.15 K
 condenser. Lines 353–355 give a nonnegative setpoint with infinite upper
 bound. FMU modelDescription.xml has no finite setpoint bounds. None
 establishes a thermal safety limit. Do not use observed extrema as limits.
-Sameer relayed a mentor upper limit of **30°C (303.15 K)** after the run.
-Sameer selected Tcw_returnPipe provisionally for the simulator. The mentor
-did not name a channel. Neither candidate met the 303.15 K return
+The team selected **30°C (303.15 K)** on Tcw_returnPipe for a provisional
+post-replay simulator sensitivity check. The official limit and mentor
+approval are pending. Neither candidate met the 303.15 K return
 upper-interval test at any of 285 origins, even before the range veto. [Post-replay audit](evidence/C03.md#threshold-audit)
 reports each sensor separately. Only condenser return exceeded 30°C.
 Return exceeded 30°C on 275/288 steps and the fallback sample was 30.713°C. The original

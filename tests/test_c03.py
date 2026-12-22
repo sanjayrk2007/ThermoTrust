@@ -132,10 +132,10 @@ def test_episode_rank_and_sparse_groups():
     assert episode_radius({i: np.nan for i in range(40)}) is None
 
 
-def test_mentor_upper_limit_units():
+def test_provisional_upper_limit_units():
     from experiments.c03_limits import thermal_metrics
 
-    limit = CONFIG["mentor_threshold"]["upper_c"]
+    limit = CONFIG["provisional_threshold"]["upper_c"]
     assert limit == 30
     assert thermal_metrics([303.15, 304.15, 302.15], limit) == dict(
         above_steps=1, minutes=5, degree_minutes=5, peak_excess_c=1)
@@ -148,7 +148,7 @@ def test_return_only_diagnostic_never_overrides_missing_support():
 
     days = fixture()
     models, _ = audit(days)
-    channel = CONFIG["mentor_threshold"]["channel"]
+    channel = CONFIG["provisional_threshold"]["channel"]
     assert channel == "Tcw_returnPipe"
     assert upper_screen(days[2], models, channel, 30)["285.95"]["upper_and_range"] == 0
     assert upper_screen(days[2], models, channel, 31)["285.95"]["upper_and_range"] == 77

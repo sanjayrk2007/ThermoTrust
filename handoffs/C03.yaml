@@ -22,7 +22,7 @@ status:
   historical_two_machine_replay: PASS
   local_fmi_replay: PASS
   simulator_common_action: BLOCKED
-  simulator_fallback: PASS  # One recorded step only
+  recorded_fallback_step: EXECUTED
   recovery_validation: BLOCKED
   approved_limits: BLOCKED
   tests: PASS
@@ -52,7 +52,7 @@ results:
   fallback_response_wall_s: 1.321197
   reason: Day 9 condenser flow outside day 7 range and insufficient calibration
   upper_temperature_c: 30.0
-  threshold_source: Mentor via Sameer, post-replay, mentor did not specify loop
+  threshold_source: Team-selected post-replay simulator sensitivity check
   provisional_channel: Tcw_returnPipe
   return_steps_over_limit: 275
   origins_passing_upper_envelope: 0
@@ -62,6 +62,7 @@ input_manifest: data/alpha_resources.json
 input_hashes:
   data/alpha_resources.json: 1de7a6e30c9d76d1f552921e6f97b3860da05d6bea715e7181ea7b2947f2259b
   data/sensors.yaml: 4e8c82f593a804b2c7e267ea01ead51a0f3ebc0d3021b2fb794ad828846a3070
+  # Hash of the config used in the recorded run, before the provenance correction.
   configs/plant.yaml: 0f7412c1bda2a1a8ef51fac3dfe1692a905920f87dabfc83fd2bd25c557eee0b
 output_hashes:
   artifacts/environment.txt: edc510a8be6aea441ad8e9beaecc33a704bad83d06c81daf052a9888d537e9fc
