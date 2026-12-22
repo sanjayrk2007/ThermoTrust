@@ -25,8 +25,8 @@ This directory holds tracked, lightweight research documentation and run-level e
 
 | Item | Status |
 |---|---|
-| `C01` evidence tier | **Exploratory** |
-| Local `C01` artifact verification (`runtime.json`, `c01-console.log`, 8 CSVs) | **PASS** (matched `HANDOFF.md` & `handoffs/C01.yaml`) |
-| Independent second-machine replay | **PENDING** (Sameer, slot 02) |
-| Upstream reuse permission | **UNCONFIRMED** |
-| V3.1 handbook | Not present in repository; reconcile when available |
+| `C02` evidence tier | **Exploratory** |
+| Independent second-machine replay (`Windows x64`, `win64/CVODE.dll`) | **PASS** (matched C01 within `5.5e-11 K`; `core.autocrlf=false` required on Windows) |
+| Sensor inventory & omit-one Ridge pilot (`C02`) | **PASS** (`data/sensors.yaml`, `72` runs across `3` splits, `4` unit tests pass) |
+| Upstream reuse permission | **UNCONFIRMED** (verified no `LICENSE` file in `upstream/alpha`) |
+| V3.1 handbook | Reconciled locally via `Trust_Beyond_Authentication_Sequential_Handbook_V3_1.docx` (not committed to Git) |

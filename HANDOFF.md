@@ -1,138 +1,93 @@
-# HANDOFF — C01 (Slot 01, Sanjay)
+# HANDOFF — C02 (Slot 02, Mukesh covering for Sameer)
 
-- **Checkpoint**: `C01` (branch `slot-01-sanjay`, base commit `c0daa24aa19a5c93f1a3762c62c7021a6baff68e`)
-- **Owner**: Sanjay (slot 01)
-- **Next validator / owner**: Sameer (slot 02)
-- **Reviewer**: Mukesh
+- **Checkpoint**: `C02` (branch `slot-02-mukesh`, base `main` commit `622ec035d79651a7d1cbfd67bd12585dfc0cb0d0`)
+- **Owner**: Mukesh (covering Slot 02 for Sameer)
+- **Next validator / owner**: Sameer (Slot 03 / Gate A, covering C03 while Mukesh completed C02)
+- **Reviewer**: Sanjay
 - **Reference evidence (local, gitignored)**:
-  - `artifacts/c01/runtime.json` (`sha256: 941d30bcf7838eba7e975103de7327ddc1f5eef4db4673c3c10edc716193c2e4`, `5256` bytes)
-  - `artifacts/c01-console.log` (`sha256: 2d8f0e6753ad98cda03f66b332a712092189d63a38527d7dcb9d47591df3aa2d`, `716` bytes)
+  - `artifacts/c02/c02_results.json` (`sha256: 01191b676a415e472ca186cbf1f17378ac975648fca9368487c9d70497780e68`, `13261` bytes)
+  - `artifacts/c02/per_subset_errors.csv` (`sha256: 84eaa5732e78f2e3bc4cfe6c5632f00fdf9aec23ff49b45af1378230505535aa`, `15389` bytes)
+  - `artifacts/c02/per_action_errors.csv` (`sha256: b5ea4139f106c5bbeb184719261d9af34f079c9b8d7512f272984212f02f94e0`, `58399` bytes)
+  - `artifacts/c02/c02_console.log` (`sha256: e3168ad93f3c738d054b73aed3115d4c860d72718f8b6cad8535184ec8439aab`, `3498` bytes)
+  - `artifacts/c02/c01_smoke_replay.log` (`sha256: c13814a88c45fb614e23a9170633d128e58ebf1682b2a1297cbd69e287137b94`, `596` bytes)
+  - `artifacts/c02/c01_pilot_replay.log` (`sha256: e18bad6c125a41e1382d123e7ea92f4eeccca0b01155eed5af6d28cd25429ee8`, `1450` bytes)
+  - `artifacts/c01/runtime.json` (`sha256: 487933dd4df0a9471f070808f0c79086164f6640d69001a6f393150116a9261d`, `5421` bytes)
 
 ## Status
 
 | Gate / Item | Status |
 |---|---|
-| Technical validation | **PASS** |
-| Second-machine replay | **PENDING** |
-| Upstream reuse permission | **UNCONFIRMED** |
+| C01 second-machine replay (Windows x64 native `win64/CVODE.dll`) | **PASS** |
+| Sensor & independence inventory (`data/sensors.yaml`) | **PASS** |
+| Omit-one Ridge vs persistence pilot (`models/c02_pilot.py`, `experiments/c02_pilot.py`) | **PASS (exploratory; key Gate A caveats flagged)** |
+| Unit tests (`tests/test_c02.py`, `python -m pytest -q`) | **PASS (4 passed)** |
+| Upstream reuse/redistribution permission | **UNCONFIRMED** (verified no `LICENSE` file in `upstream/alpha`) |
 
-## Pinned Upstream Source & Environment
+## Execution Environment & Windows Replay Finding
 
-- **Source**: `AlphaDataCenterCooling` (kept local at `upstream/alpha`, gitignored)
-- **Commit revision**: `1f4a704cd8ff8c3f2679fd88b1d30bdec04275d2` (`Resources/version.txt`: `0.1.0-dev`)
-- **FMU**: `Resources/AlphaDataCenterCooling_FMU.fmu` (FMI `2.0` Co-Simulation, `CVODE`, `guid: {d25686e7-542d-4b21-be68-f2c54355ed3e}`, Dymola 2023)
-- **Communication interval**: `300.0 s`
-- **Inputs / outputs verified from `modelDescription.xml`**:
-  - `104` inputs (`98` `Real` + `6` `Boolean`: `CHI01`–`CHI06`)
-  - `86` outputs (all `Real`)
-  - Recorded `Head_required` (`m`) is read directly from `Resources/Initialization_actions.csv`; `Resources/mlp.pth` is not loaded.
-- **Required upstream input SHA-256 checksums** (verified automatically before loading the FMU via `data/alpha_resources.json`):
-  - `Resources/AlphaDataCenterCooling_FMU.fmu`: `55c7723db514fea0b53566c67ca4f03d1ff3214b9808b97e5857e16de6302554` (`4105919` bytes)
-  - `Resources/Disturbance.csv`: `eda64a88a438a87ff066298195dca5855a9753b236b7fe61d91c9ab5775ed657` (`3442276` bytes)
-  - `Resources/Initialization_actions.csv`: `0e31afc1acb42b4c1be5bbc3ec9f52c4e869df76d929478f1f855f22d2df0e09` (`28906749` bytes)
-  - `Resources/Initialization_observation0.csv`: `b660389ce3fb19645599d04ad608dc61295f1d5272df13c4549810eb315e1d28` (`2901` bytes)
-  - `Resources/version.txt`: `2331cc1987805a98637d944798d0733fa654e8d64093e1f17fc56d18ba9b4034` (`9` bytes)
-- **Execution environment**:
-  - Apple Silicon host running Linux x86-64 Docker (`linux/amd64`)
-  - Virtual environment: `.venv-linux` (Python `3.12`)
-  - Key packages (`requirements.txt`): `FMPy==0.3.26`, `numpy==2.5.5`
+- **Second machine**: Windows 11 x86-64 (`win64/CVODE.dll` inside `AlphaDataCenterCooling_FMU.fmu`), Python `3.12.5`, `.venv`
+- **Installed packages**: `FMPy==0.3.26`, `numpy==2.5.5`, `pandas==3.1.2`, `scipy==1.18.1`, `scikit-learn==1.10.0`, `pyyaml==6.0.5`, `pytest==9.2.0`
+- **Important Windows line-ending caveat**: Cloning `AlphaDataCenterCooling` on Windows with default `git config core.autocrlf=true` converts `Resources/Disturbance.csv`, `Initialization_actions.csv`, `Initialization_observation0.csv`, and `version.txt` to CRLF, triggering `ValueError: SHA-256 mismatch` in `verify_resource_hashes()`. Cloning/resetting `upstream/alpha` with `core.autocrlf=false` resolves this cleanly and all 5 pinned input SHA-256 digests match `data/alpha_resources.json`.
 
 ## Exact Setup & Replay Commands
 
-```bash
-# 1. Place the pinned AlphaDataCenterCooling clone locally (do NOT commit upstream/)
+```powershell
+# 1. Clone pinned AlphaDataCenterCooling locally with LF preserved (do NOT commit upstream/)
+git clone -c core.autocrlf=false https://github.com/wfzheng/AlphaDataCenterCooling upstream/alpha
 git -C upstream/alpha checkout 1f4a704cd8ff8c3f2679fd88b1d30bdec04275d2
 
-# 2. Set up the Linux x86-64 Python environment
-python3 -m venv .venv-linux
-source .venv-linux/bin/activate
-python -m pip install -r requirements.txt
+# 2. Create venv and install dependencies
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install FMPy==0.3.26 numpy pandas scipy scikit-learn pyyaml pytest
 
-# 3. Minimal smoke test (300 s warm-up + 3 x 300 s steps)
-python -m experiments.c01_smoke --alpha upstream/alpha
+# 3. Replay C01 smoke & pilot
+.\.venv\Scripts\python.exe -m experiments.c01_smoke --alpha upstream/alpha
+.\.venv\Scripts\python.exe -m experiments.c01_pilot --alpha upstream/alpha --out artifacts/c01
 
-# 4. Full C01 pilot (4 fresh-reset episodes x 288 x 300 s steps)
-python -m experiments.c01_pilot --alpha upstream/alpha --out artifacts/c01
+# 4. Run unit tests and C02 sensor/forecasting audit (reuses C01 + disjoint-day obs)
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m experiments.c02_pilot --c01-dir artifacts/c01 --alpha upstream/alpha --out artifacts/c02
 ```
 
-## Pilot Window Verification
+*(Note: when `artifacts/c02/disjoint_obs/*.csv` already exist locally, `--alpha` can be omitted.)*
 
-- **Warm-up start**: `2743200.0 s` (`300.0 s` warm-up step to `2743500.0 s`)
-- **Measured window**: `2743500.0 s` → `2829900.0 s` (`288` steps × `300.0 s`)
-- **Mechanical cooling mode**: `288/288` steps active (`CHI01..CHI06` pattern `"001000"`)
-- **Recorded `Tchws_set_CHI` counts (K)**: `285.85`: `1`, `285.95`: `45`, `286.05`: `139`, `286.15`: `88`, `286.25`: `14`, `286.35`: `1`
-- Both pilot setpoints (`285.95 K` and `286.15 K`) are present in the source window.
-- Override windows (0-based, inclusive):
-  - Window A: steps `60–89` (`30` steps)
-  - Window B: steps `144–173` (`30` steps)
+## C01 Second-Machine Replay Summary (`win64/CVODE.dll` vs C01 `linux64/CVODE.so`)
 
-## Episode Timings & FMI Statuses
+- **Wall-clock time**: `38.890241 s` (vs C01 `41.126441 s`) across 4 episodes (`nominal_1`, `nominal_2`, `pair_low_high`, `pair_high_low`).
+- **Solver statuses**: All 4 warm-ups and all `1152` measured steps (`4 x 288`) returned `0` (`fmi2OK`).
+- **Local determinism (`nominal_1` vs `nominal_2`)**: `Tchw_supply_max_abs_diff_k = 0.0`, `raw_outputs_max_abs_diff = 0.0`, `exact_match = true`.
+- **Cross-OS numerical difference (`pair_high_low - pair_low_high` on `Tchw_supply`)**:
+  - Window A (`steps 60–89`): `5.432e-12 K` absolute difference from C01 Linux Docker result (`+0.19999854567419675 K` vs `+0.1999985456687644 K`).
+  - Window B (`steps 144–173`): `5.461e-11 K` absolute difference from C01 Linux Docker result (`-0.19999853951838606 K` vs `-0.19999853957299177 K`).
+- **CSV SHA-256 note**: Replayed CSV SHA-256 digests differ from C01 Linux Docker due to `win64/CVODE.dll` floating-point tail digits (`~1e-12`) and Windows CSV newline formatting (`\r\n` vs `\n`), while all physical metrics agree within `5.5e-11 K`.
 
-Total wall-clock time: **`41.126441 s`** (across all 4 episodes with fresh `reset()` + `300 s` warm-up each).
+## Channel Independence & Energy-Balance Audit (`data/sensors.yaml`)
 
-| Episode | Warm-up (s) | Steps run (s) | Total (s) | Mean/step (s) | Warm-up FMI status | Step FMI statuses | All OK |
-|---|---:|---:|---:|---:|---|---|---|
-| `nominal_1` | `0.432701` | `9.658855` | `10.091555` | `0.033538` | `0` (`fmi2OK`) | `{0: 288}` | `true` |
-| `nominal_2` | `0.262771` | `9.748881` | `10.011652` | `0.03385` | `0` (`fmi2OK`) | `{0: 288}` | `true` |
-| `pair_low_high` | `0.261815` | `9.712465` | `9.974279` | `0.033724` | `0` (`fmi2OK`) | `{0: 288}` | `true` |
-| `pair_high_low` | `0.262409` | `9.671645` | `9.934054` | `0.033582` | `0` (`fmi2OK`) | `{0: 288}` | `true` |
+- **Runtime observation boundary maintained**: C02 reads only `observations/*.csv` (`AlphaFMUAdapter.observe()`), never `evaluator/*.csv`.
+- **Key dependencies verified on `nominal_1.csv`**:
+  - `Tchw_supply` is tightly regulated to `Tchws_set_CHI_applied` (`mean |diff| = 5.32e-5 K`, `max = 2.42e-3 K`, Pearson `r = 0.999998`).
+  - `VolumeFlowRate_cw` and `Head_required` are near-collinear (`r = 0.997347`). `models/c02_pilot.py` explicitly removes `Head_required` when omitting `VolumeFlowRate_cw`.
+  - Cross-loop thermodynamic energy balance holds strongly: `corr(Q_chw, Q_cw) = 0.9857` with `Q_cw / Q_chw = 1.1290 ± 0.0070` (implied chiller COP `~7.75`).
+- **Upstream license check**: No `LICENSE` file is present in `upstream/alpha` (`1f4a704cd8ff8c3f2679fd88b1d30bdec04275d2`); `README.md` requests academic citation only (`upstream_reuse_permission` remains `UNCONFIRMED`).
 
-Console log (`artifacts/c01-console.log`) confirms all 4 warm-ups and all `1152` measured steps (`4 × 288`) returned `fmi2OK` (`0`).
+## Omit-One Ridge Forecasts vs Persistence (`lags=2`, `alpha=10.0`)
 
-## Nominal Replay Difference (`nominal_1` vs `nominal_2`)
+Evaluated across 3 disjoint splits (2 C01 cross-episode folds + 1 zero-timestamp-overlap cross-day split `day9_chi4` with Chiller 4 `"000100"`), across 3 targets (`Tchw_supply`, `Tcw_returnPipe`, `Tcw_supply`) and per-action regimes (`285.95K_low`, `286.05K_mid`, `286.15K_high`, `other`):
 
-- `Tchw_supply_max_abs_diff_k`: **`0.0`**
-- `Tchw_supply_mean_abs_diff_k`: **`0.0`**
-- `raw_outputs_max_abs_diff` (all `86` raw outputs): **`0.0`**
-- `exact_match`: **`true`**
+1. **`Tchw_supply` (primary target)**:
+   - `H0_full` and all omit-one subsets achieve **`MAE = 0.00131–0.00133 K`** on C01 folds (vs persistence `0.0502–0.0509 K`, ratio `~0.026`) and **`0.00059–0.00061 K`** on `day9_chi4` (vs persistence `0.0551 K`, ratio `~0.011`).
+   - **Critical Gate A caveat**: Because `Tchws_set_CHI_applied` is given as the candidate action and the FMU tracks that setpoint within `5e-5 K`, all `H_omit_*` subsets perform almost identically on `Tchw_supply`—it tests action tracking rather than multi-sensor state redundancy.
+2. **`Tcw_returnPipe` (dynamic condenser return temp, `std ~ 1.12 K`)**:
+   - `H0_full` beats persistence on C01 folds (`MAE = 0.348–0.352 K` vs `0.425 K`, ratio `0.819–0.826`) and on `day9_chi4` (`0.292 K` vs `0.359 K`, ratio `0.813`).
+   - **Weak subset flagged**: `H_omit_Mchw` on `c01_fold_test_pair_low_high` degrades by `+5.5%` vs `H0` (`MAE = 0.367 K` vs `0.348 K`; also degrades on `other` transient actions to ratio `1.019`).
+3. **`Tcw_supply` (dynamic condenser supply temp, `std ~ 1.03 K`)**:
+   - `H0_full` achieves ratio `0.889–0.896` on C01 folds (`MAE = 0.244–0.247 K` vs `0.275 K`) and `0.835` on `day9_chi4` (`0.190 K` vs `0.227 K`).
+   - **9 weak subset runs flagged** on C01 folds (`ratio >= 0.90` or `>= 5%` degradation vs `H0`), worst being **`H_omit_Mchw`** (`ratio = 0.945–0.948`, `+5.7% to +6.3%` worse than `H0`), plus `H_omit_VolumeFlowRate_cw` (`0.908–0.914`), `H_omit_Tcw_supply` (`0.903–0.909`), `H_omit_Tcw_returnPipe` (`0.902–0.909`), and `H_omit_Tchw_r` (`0.905` on `pair_high_low`). Under `285.95K_low`, `Tcw_supply` predictions slightly trail persistence (`ratio ~ 1.01–1.07`) due to short-window linear approximation.
 
-## Paired Setpoint Response (`Tchw_supply`, K)
+## Instructions for Next Owner (`C03` / Gate A — Sameer)
 
-In `experiments/c01_pilot.py` (`_window_response`), the subtraction order is explicitly:
-
-```python
-diffs_hl_minus_lh = [b - a for a, b in zip(lh, hl)]  # pair_high_low - pair_low_high
-```
-
-| Window (0-based, inclusive) | `pair_low_high` setpoint | `pair_high_low` setpoint | Mean `pair_low_high` (K) | Mean `pair_high_low` (K) | Signed mean diff (`pair_high_low - pair_low_high`, K) | Max abs diff (K) | Final step diff (`high_low - low_high`, K) |
-|---|---|---|---:|---:|---:|---:|---:|
-| Window A (`60–89`) | `285.95 K` | `286.15 K` | `285.9500455171434` | `286.1500440628122` | **`+0.1999985456687644`** | `0.19999860259576963` | `+0.1999985403421647` |
-| Window B (`144–173`) | `286.15 K` | `285.95 K` | `286.1500442209581` | `285.9500456813851` | **`-0.19999853957299177`** | `0.19999858322705677` | `-0.19999854245452298` |
-
-Overall across all 288 steps: `overall_max_abs_diff_k = 0.19999860259576963`, `overall_mean_abs_diff_k = 0.041666465418972995`.
-
-## Output Artifact Checksums (`artifacts/c01/`, local & gitignored)
-
-| Relative path | Size (bytes) | SHA-256 |
-|---|---:|---|
-| `observations/nominal_1.csv` | `43392` | `4723ba329bff1181b98a6725a143a9babea7702b240ac801a3dbd7e75cec840b` |
-| `evaluator/nominal_1.csv` | `419091` | `d05d45c7364264da71ac282758f19764ad7e919d909dd0f65b3b173f2f0163af` |
-| `observations/nominal_2.csv` | `43392` | `4723ba329bff1181b98a6725a143a9babea7702b240ac801a3dbd7e75cec840b` |
-| `evaluator/nominal_2.csv` | `419091` | `d05d45c7364264da71ac282758f19764ad7e919d909dd0f65b3b173f2f0163af` |
-| `observations/pair_low_high.csv` | `43413` | `4fee5572ba48fe5ced4a83ebb36340b9d593c0cc182a804ddf4d5be61d4533dd` |
-| `evaluator/pair_low_high.csv` | `418937` | `44005ebf3795a4e5e0fb940b5bc7ceb1a57ae773101e1d31601ae13f29cf33cb` |
-| `observations/pair_high_low.csv` | `43381` | `a484646cdf596fdf7694afa54b9f9cb15b1440b05bd75e0f02b2e29d3201167b` |
-| `evaluator/pair_high_low.csv` | `418740` | `68c495def052665a0886bc3cf131985f1edbc8b9af16cf93206c925489a3ecbc` |
-
-Note: `observations/nominal_1.csv` and `observations/nominal_2.csv` have identical SHA-256 digests, as do `evaluator/nominal_1.csv` and `evaluator/nominal_2.csv`.
-
-## Instructions for Sameer (Slot 02 — Local Regeneration & Second-Machine Replay)
-
-1. Pull the merged C01 commit on a Linux x86-64 environment (native or Docker).
-2. Obtain `AlphaDataCenterCooling` independently, place it at `upstream/alpha` (gitignored), and check out `1f4a704cd8ff8c3f2679fd88b1d30bdec04275d2`.
-3. Create `.venv-linux` and install `requirements.txt`.
-4. Run the smoke test and pilot:
-   ```bash
-   python -m experiments.c01_smoke --alpha upstream/alpha
-   python -m experiments.c01_pilot --alpha upstream/alpha --out artifacts/c01
-   ```
-   `AlphaFMUAdapter` automatically verifies all 5 SHA-256 hashes in `data/alpha_resources.json` before extracting or loading the FMU.
-5. Compare your regenerated `artifacts/c01/runtime.json` and `artifacts_sha256` against the table above (record numerical tolerance if minor cross-CPU floating-point differences appear; do **not** commit `upstream/` or `artifacts/`).
-6. Proceed with C02 sensor inventory and early omit-one forecasting using the clean `observations/*.csv` files only (keep `evaluator/*.csv` strictly out of runtime/model inputs).
-
-## Known Limitations & Open Items
-
-- **Second-machine replay**: `PENDING` (to be executed by Sameer on a second machine for Gate A criterion 1).
-- **Upstream reuse/redistribution permission**: `UNCONFIRMED` (keep `upstream/alpha`, FMU binary, raw trajectories, and private evaluator outputs local and out of Git).
-- **Observation/evaluator separation**: Runtime controllers and C02 models consume only `observe()` / `observations/*.csv`; `evaluator_snapshot()` / `evaluator/*.csv` are evaluator-only.
-- **Note on `.gitgnore`**: An existing untracked typo file `.gitgnore` is present locally alongside `.gitignore`; keep `.gitignore` authoritative and do not commit `upstream/` or `artifacts/`.
+1. Pull `main` after `slot-02-mukesh` is reviewed and merged (or review `slot-02-mukesh` directly).
+2. Read [data/sensors.yaml](data/sensors.yaml), [handoffs/C02.yaml](handoffs/C02.yaml), and [paper/evidence/C02.md](paper/evidence/C02.md).
+3. In `C03` (`paper/gate_A.md`, `configs/plant.yaml`, `handoffs/C03.yaml`):
+   - Address the **Gate A central design choice** uncovered by C02: `Tchw_supply` tracks `Tchws_set_CHI_applied` within `5e-5 K` in steady mechanical cooling (so `H_omit_*` subsets look nearly indistinguishable when the setpoint is known), whereas condenser-loop temperatures (`Tcw_returnPipe`, `Tcw_supply`) exhibit genuine multi-channel thermal dynamics and reveal weak subsets (`H_omit_Mchw`, `H_omit_VolumeFlowRate_cw`).
+   - Also check whether exposing `P_Chillers_sum` / `Tlvg_CT*` from the 86 FMU outputs or expanding action regimes (`Tchws_set_CHI` wider range / cooling tower fans `Ffan_CT*`) is warranted for C04, and record the final Gate A decision with Prof. T. S. Pradeep Kumar.

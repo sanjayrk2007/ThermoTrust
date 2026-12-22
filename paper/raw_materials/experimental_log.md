@@ -37,3 +37,38 @@
 - **Cross-platform replay pending**: Runs were executed under Linux x86-64 Docker (`linux/amd64`) on Apple Silicon; independent replay on a second machine is **PENDING**.
 - **Licensing unconfirmed**: `AlphaDataCenterCooling` reuse/redistribution permission is **UNCONFIRMED**; raw upstream files, FMU binary, and output CSVs must remain local and gitignored.
 - **No V3.1 handbook in repo**: Check against the V3.1 handbook once available if additional PaperOrchestra fields or conventions are required.
+
+---
+
+## C02 — Second-Machine Replay, Channel Independence Audit & Omit-One Ridge Pilot
+
+- **Classification**: **Exploratory** (second-machine Windows x64 replay + disjoint-episode omit-one forecasting)
+- **Checkpoint / Branch**: `C02` (`slot-02-mukesh`, base `622ec035d79651a7d1cbfd67bd12585dfc0cb0d0`)
+- **Owner / Next Validator / Reviewer**: Mukesh (covering Slot 02 for Sameer) / Sameer (Slot 03 / Gate A) / Sanjay
+- **Evidence record**: [paper/evidence/C02.md](../evidence/C02.md)
+
+### Status Gates
+
+| Gate | Status |
+|---|---|
+| Independent second-machine replay (`Windows 11 x64`, `win64/CVODE.dll`) | **PASS** |
+| Channel-independence inventory (`data/sensors.yaml`) | **PASS** |
+| Omit-one Ridge vs persistence pilot (`72` runs across `3` splits) | **PASS (exploratory; weak subsets & target degeneracy flagged)** |
+| Upstream reuse permission (`AlphaDataCenterCooling`) | **UNCONFIRMED** (verified no `LICENSE` file in `upstream/alpha`) |
+
+### Key Results
+
+- **Second-machine replay (`win64/CVODE.dll`)**: `38.890241 s` total wall-clock across all `4 × 288` steps, `fmi2OK` (`0`) on all steps, exact `0.0` local nominal determinism, and `5.43e-12 K` (Window A) / `5.46e-11 K` (Window B) absolute agreement with C01 Linux Docker. Requires `git -c core.autocrlf=false` when cloning `upstream/alpha` on Windows so CSV SHA-256 checksums match.
+- **Physical channel coupling (`nominal_1.csv`)**:
+  - `|Tchw_supply - Tchws_set_CHI_applied|` = `5.32e-5 K` mean (`2.42e-3 K` max, `r = 0.999998`).
+  - `corr(Head_required, VolumeFlowRate_cw)` = `0.9973` (correlated proxy excluded when omitting flow).
+  - Cross-loop energy balance: `corr(Q_chw, Q_cw) = 0.9857`, `Q_cw / Q_chw = 1.1290 ± 0.0070`.
+- **Omit-one Ridge vs persistence (`lags=2`, `alpha=10.0`)**:
+  - `Tchw_supply`: `MAE = 0.00131–0.00133 K` on C01 folds (`0.00059–0.00061 K` on unseen `day9_chi4`), ratio `0.011–0.026` vs persistence; identical across all subsets because `Tchws_set_CHI_applied` directly determines `Tchw_supply` in steady mode `"001000"`.
+  - `Tcw_returnPipe`: `H0_full` achieves `MAE = 0.348–0.352 K` on C01 folds (ratio `0.819–0.826`) and `0.292 K` on `day9_chi4` (ratio `0.813`); `H_omit_Mchw` flagged weak (`+5.5%` MAE vs `H0` on `pair_low_high` fold).
+  - `Tcw_supply`: `H0_full` achieves ratio `0.835–0.896`, with `9` omit-one runs flagged weak on C01 folds (`ratio >= 0.90`), led by `H_omit_Mchw` (`ratio = 0.945–0.948`, `+5.7% to +6.3%` vs `H0`).
+
+### Limits & Caveats
+
+- `Tchw_supply` does not differentiate sensor subsets when candidate `Tchws_set_CHI_applied` is provided and chiller capacity is unsaturated; Gate A (`C03`) must confirm whether condenser-loop outputs or unexposed FMU power channels are needed for sensor-ambiguity tests.
+- Unit tests (`tests/test_c02.py`) verify strict exclusion of omitted-channel histories, correlated `Head_required` proxy when omitting flow, and zero access to `evaluator/*.csv`.

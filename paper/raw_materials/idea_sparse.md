@@ -1,11 +1,11 @@
 # ThermoTrust — Idea Summary (Sparse Draft)
 
 - **Branch**: `docs/paperorchestra-setup` (base `fb62ece`, merged from `slot-01-sanjay`)
-- **Latest checkpoint**: `C01` (**exploratory**)
-- **Independent replay**: **PENDING** (Sameer, slot 02)
-- **Upstream reuse permission**: **UNCONFIRMED** (`AlphaDataCenterCooling`)
+- **Latest checkpoint**: `C02` (**exploratory**, branch `slot-02-mukesh`)
+- **Independent replay**: **PASS** (Mukesh covering Slot 02 on Windows 11 x64 native `win64/CVODE.dll`)
+- **Upstream reuse permission**: **UNCONFIRMED** (`AlphaDataCenterCooling`; verified no `LICENSE` file in upstream repo)
 
-> Note: The V3.1 handbook referenced during setup is not present in this repository. All details below are grounded strictly in `README.md`, `HANDOFF.md`, `handoffs/C01.yaml`, `data/alpha_resources.json`, `plant/adapter.py`, `experiments/c01_*.py`, and locally verified `artifacts/c01/` evidence.
+> Note: Aligned with `Trust_Beyond_Authentication_Sequential_Handbook_V3_1.docx` (kept local outside Git). All numbers below are grounded strictly in verified repo runs and `artifacts/c01/` + `artifacts/c02/` evidence.
 
 ## Research Question
 
@@ -17,9 +17,9 @@ How can an autonomous controller safely and reliably recover a data centre chill
    - `observe()` — exposes only the clean runtime observation subset (`time_s`, `Tchw_supply`, `Tcw_supply`, `Tcw_returnPipe`, `VolumeFlowRate_cw`, `Twb_outside`, `Mchw`, `Tchw_r`).
    - `evaluator_snapshot()` — exposes all `86` raw FMU `Real` outputs and the FMI status strictly for offline verification and evaluation.
 2. **Deterministic, hash-verified simulation harness**: Verify SHA-256 checksums of all 5 required upstream inputs (`data/alpha_resources.json`) before extracting or instantiating the FMU, ensuring reproducible baseline replay and traceable counterfactual setpoint sweeps.
-3. **Planned next stages (not yet implemented in this repo)**:
-   - `C02` (Sameer, slot 02): Reproduce `C01` on a second machine, inventory independent sensor channels, and fit early omit-one Ridge forecasts on disjoint episodes using only `observations/*.csv`.
-   - Later ambiguity-aware recovery controllers and fault/attack evaluation remain unimplemented.
+3. **Completed & next stages**:
+   - `C02` (Mukesh covering slot 02): Completed second-machine Windows x64 replay, sensor/independence inventory (`data/sensors.yaml`), and full vs omit-one Ridge pilot (`models/c02_pilot.py`, `experiments/c02_pilot.py`) using `observations/*.csv` only.
+   - `C03` (Sameer, slot 03 / Gate A) and later ambiguity-aware recovery controllers remain unimplemented.
 
 ## Assumptions
 
@@ -38,8 +38,9 @@ How can an autonomous controller safely and reliably recover a data centre chill
 | `data/alpha_resources.json` | Implemented | Pinned revision, GUID, schema counts (`104` inputs, `86` outputs), and 5 input SHA-256 checksums |
 | `experiments/c01_smoke.py` | Implemented | 300 s warm-up + 3 × 300 s smoke test |
 | `experiments/c01_pilot.py` | Implemented | 4 fresh-reset episodes × 288 steps (`nominal_1`, `nominal_2`, `pair_low_high`, `pair_high_low`) |
+| `data/sensors.yaml`, `models/c02_pilot.py`, `experiments/c02_pilot.py` | Implemented | C02 channel independence inventory and disjoint omit-one Ridge pilot (`tests/test_c02.py`, `4 passed`) |
 | `C01` technical validation | **PASS (exploratory)** | Single-machine run; `fmi2OK` (`0`) on all 4 warm-ups and all `1152` steps; exact nominal replay match |
-| Independent second-machine replay | **PENDING** | Assigned to Sameer (slot 02) |
-| Upstream reuse/redistribution permission | **UNCONFIRMED** | Keep `upstream/`, FMU binary, raw trajectories, and evaluator CSVs out of Git |
-| Sensor inventory / omit-one forecasting (`C02`) | Not started | Planned for slot 02 using `observations/*.csv` only |
-| Ambiguity-aware recovery controller & evaluation | Not started | Pending later checkpoints |
+| Independent second-machine replay | **PASS** | Mukesh covering slot 02 on Windows 11 x64 (`win64/CVODE.dll`, matched C01 within `5.5e-11 K`) |
+| Upstream reuse/redistribution permission | **UNCONFIRMED** | Verified no `LICENSE` file in `upstream/alpha`; keep upstream and raw data out of Git |
+| Sensor inventory / omit-one forecasting (`C02`) | **PASS (exploratory)** | `Tchw_supply` setpoint-locked (`~5e-5 K`); condenser targets (`Tcw_returnPipe`, `Tcw_supply`) expose weak subsets (`H_omit_Mchw`, `H_omit_VolumeFlowRate_cw`) |
+| Gate A (`C03`) & ambiguity-aware recovery controller | Not started | Pending `C03` (Sameer) |
