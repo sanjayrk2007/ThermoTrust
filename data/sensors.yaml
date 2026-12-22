@@ -1,0 +1,136 @@
+schema_version: "1.0"
+checkpoint: C02
+upstream_source:
+  name: AlphaDataCenterCooling
+  revision: "1f4a704cd8ff8c3f2679fd88b1d30bdec04275d2"
+  communication_interval_s: 300.0
+  total_fmu_inputs: 104
+  total_fmu_outputs: 86
+  license_file_present: false
+  reuse_permission: UNCONFIRMED
+
+runtime_boundary_rule: >
+  Runtime forecasting and control modules must consume only AlphaFMUAdapter.observe()
+  and artifacts/*/observations/*.csv. evaluator_snapshot() and artifacts/*/evaluator/*.csv
+  are strictly offline evaluator-only.
+
+channels:
+  - name: Tchw_supply
+    role: primary_target_and_sensor
+    loop: chilled_water
+    unit: K
+    observed_range_c01: [285.8500, 286.3500]
+    independently_measured: false_when_setpoint_known
+    notes: >
+      Chilled-water supply main pipe temperature. In C01 mechanical cooling mode ("001000"),
+      Tchw_supply tracks Tchws_set_CHI_applied within ~5.3e-5 K mean (max 2.4e-3 K, Pearson r=1.0000).
+      Therefore, when candidate Tchws_set_CHI_applied is passed to the predictor, Tchw_supply is
+      command-determined and insensitive to sensor omission.
+
+  - name: Tcw_supply
+    role: sensor_and_secondary_target
+    loop: condenser_water
+    unit: K
+    observed_range_c01: [295.8414, 300.6626]
+    independently_measured: true
+    notes: >
+      Condenser-water supply main pipe temperature leaving cooling towers. Exhibits genuine
+      dynamic thermal variation (std ~1.03 K in C01) driven by wet-bulb temperature, cooling tower
+      fans, and rejected condenser heat.
+
+  - name: Tcw_returnPipe
+    role: sensor_and_secondary_target
+    loop: condenser_water
+    unit: K
+    observed_range_c01: [301.0375, 306.4745]
+    independently_measured: true
+    notes: >
+      Condenser-water return main pipe temperature entering cooling towers (std ~1.12 K in C01).
+      Responds dynamically to chilled-water setpoint overrides (up to ~0.51 K shift in C01 paired
+      runs) and couples to the chilled-water loop via condenser heat rejection.
+
+  - name: VolumeFlowRate_cw
+    role: sensor
+    loop: condenser_water
+    unit: m3/s
+    observed_range_c01: [0.1341, 0.1502]
+    independently_measured: partially_coupled_to_Head_required
+    correlated_with:
+      - variable: Head_required
+        pearson_r_c01: 0.9973
+    notes: >
+      Condenser-water volumetric flow rate. Strongly correlated with recorded Head_required input
+      (r=0.9973 in C01), so Head_required must be treated as a correlated hydraulic proxy if
+      testing strict VolumeFlowRate_cw omission.
+
+  - name: Twb_outside
+    role: disturbance_sensor
+    loop: ambient
+    unit: K
+    observed_range_c01: [288.9000, 292.8000]
+    independently_measured: true
+    notes: Outdoor wet-bulb temperature from Disturbance.csv.
+
+  - name: Mchw
+    role: disturbance_sensor
+    loop: chilled_water
+    unit: kg/s
+    observed_range_c01: [115.2056, 129.9112]
+    independently_measured: true
+    notes: Chilled-water mass flow rate from Disturbance.csv.
+
+  - name: Tchw_r
+    role: disturbance_sensor
+    loop: chilled_water
+    unit: K
+    observed_range_c01: [290.9400, 291.8000]
+    independently_measured: true
+    notes: Return chilled-water main pipe temperature from Disturbance.csv.
+
+controls_and_inputs:
+  - name: Tchws_set_CHI_applied
+    role: candidate_control_action
+    unit: K
+    observed_range_c01: [285.85, 286.35]
+    notes: >
+      Chiller chilled-water supply setpoint applied to step t -> t+1. In C01 observations/*.csv,
+      row t+1 holds the action applied during (action_time_s[t+1] -> obs_time_s[t+1]) and the
+      resulting plant outputs at obs_time_s[t+1].
+
+  - name: Head_required
+    role: recorded_pump_head_input
+    unit: m
+    observed_range_c01: [15.6568, 17.6789]
+    notes: >
+      Recorded pump head from Initialization_actions.csv (mlp.pth not loaded). Highly correlated
+      with VolumeFlowRate_cw (r=0.9973).
+
+physical_invariants:
+  - name: cross_loop_energy_balance
+    equation: "Q_cw ~= Q_chw + P_chillers, where Q_chw = Mchw * 4184 * (Tchw_r - Tchw_supply) and Q_cw = VolumeFlowRate_cw * 997 * 4184 * (Tcw_returnPipe - Tcw_supply)"
+    c01_nominal_pearson_r: 0.9857
+    c01_ratio_q_cw_over_q_chw_mean: 1.1290
+    c01_ratio_q_cw_over_q_chw_std: 0.0070
+    notes: >
+      Confirms clean observations obey physical thermodynamic conservation across the chilled-water
+      and condenser-water loops (implied chiller COP ~ 7.75).
+
+omission_rules:
+  - rule: >
+      When omitting channel c in hypothesis H_omit_c, exclude c(t), all lags c(t-1..t-L), and
+      any derived feature computed from c.
+  - rule: >
+      If omitting VolumeFlowRate_cw in strict hydraulic-proxy-free mode, also audit sensitivity
+      with and without Head_required(t).
+
+unexposed_fmu_outputs_summary:
+  total_count: 86
+  exposed_in_observe: 4
+  notable_unexposed_categories:
+    - "Chiller electrical powers: P_Chillers_sum, Pchi1..Pchi6 [W]"
+    - "Pump and fan powers: P_CDWPs_sum, P_CHWPs_sum, P_CTfans_sum, Pfan_CT1_01..6_02 [W]"
+    - "Per-unit temperatures: Tlvg_CT1_01..6_02, Tchws_CHI1..6, Tcwr_CHI1..6, Tchws_HEX1..6, Tcwr_HEX1..6 [K]"
+    - "Pump heads & efficiencies: H_CDWP1..6, eta_CDWP1..6, H_CHWP1..6, eta_CHWP1..6"
+  note: >
+    Unexposed outputs are recorded strictly from modelDescription.xml schema metadata for Gate A
+    planning; C02 models never read evaluator/*.csv.

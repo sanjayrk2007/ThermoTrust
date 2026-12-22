@@ -1,0 +1,135 @@
+checkpoint: C02
+previous_checkpoint: C01
+branch: slot-02-mukesh
+base_commit: "622ec035d79651a7d1cbfd67bd12585dfc0cb0d0"
+owner: "Mukesh (covering Slot 02 for Sameer)"
+validator_next_owner: "Sameer (Slot 03 / Gate A)"
+reviewer: Sanjay
+next_task: "C03: Test preliminary intervals/common actions on C02 pilot results, verify limits/fallback/runtime, and record Gate A assessment in paper/gate_A.md."
+
+status:
+  c01_second_machine_replay: PASS
+  sensor_independence_inventory: PASS
+  omit_one_ridge_pilot: PASS
+  unit_tests: PASS
+  upstream_reuse_permission: UNCONFIRMED
+
+environment:
+  host: "Windows 11 x86-64"
+  runtime: "Native Windows win64 (binaries/win64/CVODE.dll)"
+  venv: ".venv"
+  python_version: "3.12.5"
+  key_packages:
+    FMPy: "0.3.26"
+    numpy: "2.5.5"
+    pandas: "3.1.2"
+    scipy: "1.18.1"
+    scikit-learn: "1.10.0"
+    pyyaml: "6.0.5"
+    pytest: "9.2.0"
+
+upstream_source:
+  name: AlphaDataCenterCooling
+  local_path: "upstream/alpha"
+  gitignored: true
+  revision: "1f4a704cd8ff8c3f2679fd88b1d30bdec04275d2"
+  windows_clone_note: "Must clone/reset with core.autocrlf=false so CSV/text LF checksums match data/alpha_resources.json."
+  license_file_present: false
+  reuse_permission: UNCONFIRMED
+
+commands:
+  clone_upstream:
+    - "git clone -c core.autocrlf=false https://github.com/wfzheng/AlphaDataCenterCooling upstream/alpha"
+    - "git -C upstream/alpha checkout 1f4a704cd8ff8c3f2679fd88b1d30bdec04275d2"
+  replay_c01:
+    - ".\\.venv\\Scripts\\python.exe -m experiments.c01_smoke --alpha upstream/alpha"
+    - ".\\.venv\\Scripts\\python.exe -m experiments.c01_pilot --alpha upstream/alpha --out artifacts/c01"
+  tests: ".\\.venv\\Scripts\\python.exe -m pytest -q"
+  c02_pilot: ".\\.venv\\Scripts\\python.exe -m experiments.c02_pilot --c01-dir artifacts/c01 --alpha upstream/alpha --out artifacts/c02"
+
+tracked_files:
+  - "README.md"
+  - "HANDOFF.md"
+  - "handoffs/C02.yaml"
+  - "data/sensors.yaml"
+  - "models/__init__.py"
+  - "models/c02_pilot.py"
+  - "experiments/c02_pilot.py"
+  - "tests/test_c02.py"
+  - "paper/README.md"
+  - "paper/evidence/C02.md"
+  - "paper/raw_materials/experimental_log.md"
+  - "paper/raw_materials/idea_sparse.md"
+
+c01_replay_results:
+  total_wall_clock_seconds: 38.890241
+  c01_reference_wall_clock_seconds: 41.126441
+  all_fmi_ok: true
+  nominal_exact_match: true
+  window_a_mean_diff_abs_delta_k: 5.4323490150665066e-12
+  window_b_mean_diff_abs_delta_k: 5.460570884352478e-11
+  csv_sha256_exact_match: false
+  csv_sha256_diff_reason: "Cross-OS win64/CVODE.dll vs linux64/CVODE.so float tail (~1e-12) and Windows CRLF CSV newlines."
+
+channel_independence:
+  inventory_file: "data/sensors.yaml"
+  tchw_supply_minus_setpoint_mean_abs_k: 5.323355811389282e-05
+  tchw_supply_minus_setpoint_max_abs_k: 0.002419302380019417
+  head_required_vs_volumeflow_cw_r: 0.9973470163157222
+  cross_loop_energy_balance_r: 0.985715310099361
+  q_cw_over_q_chw_mean: 1.1290156361298809
+  q_cw_over_q_chw_std: 0.006978112980494203
+
+forecast_pilot:
+  lags: 2
+  ridge_alpha: 10.0
+  targets: ["Tchw_supply", "Tcw_returnPipe", "Tcw_supply"]
+  splits:
+    - "c01_fold_test_pair_high_low"
+    - "c01_fold_test_pair_low_high"
+    - "disjoint_days_test_day9_chi4"
+  total_subset_runs: 72
+  weak_flagged_count: 10
+  key_findings:
+    - "Tchw_supply (MAE 0.00061-0.00133 K vs persistence 0.050-0.055 K, ratio 0.011-0.026) is command-determined when candidate Tchws_set_CHI_applied is known."
+    - "Tcw_returnPipe beats persistence across all splits (MAE 0.292-0.352 K vs 0.359-0.425 K, ratio 0.813-0.826 for H0); H_omit_Mchw flagged weak on c01_fold_test_pair_low_high (+5.5% MAE vs H0)."
+    - "Tcw_supply H0 beats persistence (ratio 0.835-0.896), but 9 omit-one runs on C01 folds are flagged weak (ratio >= 0.90), led by H_omit_Mchw (ratio 0.945-0.948, +5.7% to +6.3% vs H0) and H_omit_VolumeFlowRate_cw (0.908-0.914)."
+
+local_artifacts_sha256:
+  gitignored: true
+  files:
+    "artifacts/c02/c02_results.json":
+      sha256: "01191b676a415e472ca186cbf1f17378ac975648fca9368487c9d70497780e68"
+      size_bytes: 13261
+    "artifacts/c02/per_subset_errors.csv":
+      sha256: "84eaa5732e78f2e3bc4cfe6c5632f00fdf9aec23ff49b45af1378230505535aa"
+      size_bytes: 15389
+    "artifacts/c02/per_action_errors.csv":
+      sha256: "b5ea4139f106c5bbeb184719261d9af34f079c9b8d7512f272984212f02f94e0"
+      size_bytes: 58399
+    "artifacts/c02/c02_console.log":
+      sha256: "e3168ad93f3c738d054b73aed3115d4c860d72718f8b6cad8535184ec8439aab"
+      size_bytes: 3498
+    "artifacts/c02/c01_smoke_replay.log":
+      sha256: "c13814a88c45fb614e23a9170633d128e58ebf1682b2a1297cbd69e287137b94"
+      size_bytes: 596
+    "artifacts/c02/c01_pilot_replay.log":
+      sha256: "e18bad6c125a41e1382d123e7ea92f4eeccca0b01155eed5af6d28cd25429ee8"
+      size_bytes: 1450
+    "artifacts/c01/runtime.json":
+      sha256: "487933dd4df0a9471f070808f0c79086164f6640d69001a6f393150116a9261d"
+      size_bytes: 5421
+    "artifacts/c02/disjoint_obs/day7_chi4.csv":
+      sha256: "6d8ff72ac1d0752595d81ae0a030d31ad2590abaa5669b4dda89e77e87718840"
+      size_bytes: 42788
+    "artifacts/c02/disjoint_obs/day8_chi4.csv":
+      sha256: "b8ecd9008049b478d8954a6126c87a88a326768241a8e078e83e86e3be7e0f0a"
+      size_bytes: 42803
+    "artifacts/c02/disjoint_obs/day9_chi4.csv":
+      sha256: "bec8ec699fb654b992213747bc75ff114db6b0315672debe1a11b89d89f7821f"
+      size_bytes: 42834
+
+known_limitations:
+  - "Tchw_supply is setpoint-locked in mechanical mode '001000' (~5e-5 K), so omit-one subset distinctions appear primarily on condenser-loop targets (Tcw_returnPipe, Tcw_supply) unless chiller saturation/wider actions or unexposed outputs (e.g. P_Chillers_sum) are added."
+  - "Upstream AlphaDataCenterCooling has no LICENSE file; reuse/redistribution permission remains UNCONFIRMED."
+  - "Runtime C02 code consumes only observations/*.csv / observe(); evaluator/*.csv is strictly excluded."
