@@ -26,6 +26,13 @@ sampling_strategy:
   - Repeated trajectories (nominal + seeded_0) share source_window_id and DO NOT count
     as independent calibration episodes.
   - Not executed yet; pending Gate A/mentor review and authorization.
+  - 3 of 48 windows overlap previously explored C04 pilot intervals (['dev_chi3_5594700',
+    'dev_chi4_6545100', 'dev_chi5_3693900']) and are restricted to training/exploratory
+    development in C05; 45 are previously unexplored relative to the C04 pilot. Statistical
+    independence remains unverified.
+  previously_explored_c04_pilot_windows: 3
+  previously_unexplored_relative_to_c04_pilot: 45
+  statistical_independence_verified: false
 simulation:
   communication_interval_s: 300.0
   default_steps: 288
@@ -179,6 +186,9 @@ source_windows:
   - 15.8912
   regime_group: Q1_000010
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: true
+  matched_c04_pilot_window: dev_chi5_3693900
+  c05_split_restriction: training_or_exploratory_dev_only
 - source_window_id: exp_chi6_4212300
   start_time_s: 4212300.0
   steps: 288
@@ -191,6 +201,7 @@ source_windows:
   - 16.0138
   regime_group: Q1_000001
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi1_4644300
   start_time_s: 4644300.0
   steps: 288
@@ -203,6 +214,7 @@ source_windows:
   - 15.8367
   regime_group: Q1_100000
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi1_4817100
   start_time_s: 4817100.0
   steps: 288
@@ -215,6 +227,7 @@ source_windows:
   - 15.8179
   regime_group: Q1_100000
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi2_5076300
   start_time_s: 5076300.0
   steps: 288
@@ -227,6 +240,7 @@ source_windows:
   - 15.8926
   regime_group: Q1_010000
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi2_5421900
   start_time_s: 5421900.0
   steps: 288
@@ -239,6 +253,7 @@ source_windows:
   - 15.942
   regime_group: Q1_010000
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi3_5594700
   start_time_s: 5594700.0
   steps: 288
@@ -251,6 +266,9 @@ source_windows:
   - 15.7294
   regime_group: Q1_001000
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: true
+  matched_c04_pilot_window: dev_chi3_5594700
+  c05_split_restriction: training_or_exploratory_dev_only
 - source_window_id: exp_chi3_5767500
   start_time_s: 5767500.0
   steps: 288
@@ -263,6 +281,7 @@ source_windows:
   - 15.7541
   regime_group: Q1_001000
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi4_6199500
   start_time_s: 6199500.0
   steps: 288
@@ -275,6 +294,7 @@ source_windows:
   - 27.0555
   regime_group: Q1_000100
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi4_6545100
   start_time_s: 6545100.0
   steps: 288
@@ -287,6 +307,9 @@ source_windows:
   - 15.9651
   regime_group: Q1_000100
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: true
+  matched_c04_pilot_window: dev_chi4_6545100
+  c05_split_restriction: training_or_exploratory_dev_only
 - source_window_id: exp_chi5_6804300
   start_time_s: 6804300.0
   steps: 288
@@ -299,6 +322,7 @@ source_windows:
   - 15.8698
   regime_group: Q1_000010
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi5_6977100
   start_time_s: 6977100.0
   steps: 288
@@ -311,6 +335,7 @@ source_windows:
   - 15.8269
   regime_group: Q1_000010
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi5_7149900
   start_time_s: 7149900.0
   steps: 288
@@ -323,6 +348,7 @@ source_windows:
   - 15.5761
   regime_group: Q1_000010
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi6_7409100
   start_time_s: 7409100.0
   steps: 288
@@ -335,6 +361,7 @@ source_windows:
   - 15.9569
   regime_group: Q1_000001
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi1_8186700
   start_time_s: 8186700.0
   steps: 288
@@ -347,6 +374,7 @@ source_windows:
   - 15.8137
   regime_group: Q2_100000
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi2_8618700
   start_time_s: 8618700.0
   steps: 288
@@ -359,6 +387,7 @@ source_windows:
   - 18.9459
   regime_group: Q2_010000
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi2_8964300
   start_time_s: 8964300.0
   steps: 288
@@ -371,6 +400,7 @@ source_windows:
   - 18.9475
   regime_group: Q2_010000
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi3_9137100
   start_time_s: 9137100.0
   steps: 288
@@ -383,6 +413,7 @@ source_windows:
   - 15.9996
   regime_group: Q2_001000
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi3_9309900
   start_time_s: 9309900.0
   steps: 288
@@ -395,6 +426,7 @@ source_windows:
   - 15.9962
   regime_group: Q2_001000
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi3_9482700
   start_time_s: 9482700.0
   steps: 288
@@ -407,6 +439,7 @@ source_windows:
   - 15.9834
   regime_group: Q2_001000
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi4_9741900
   start_time_s: 9741900.0
   steps: 288
@@ -419,6 +452,7 @@ source_windows:
   - 15.8199
   regime_group: Q2_000100
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi2_10692300
   start_time_s: 10692300.0
   steps: 288
@@ -431,6 +465,7 @@ source_windows:
   - 17.3657
   regime_group: Q2_010000
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi1_12333900
   start_time_s: 12333900.0
   steps: 288
@@ -443,6 +478,7 @@ source_windows:
   - 26.1771
   regime_group: Q2_100000
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi6_14148300
   start_time_s: 14148300.0
   steps: 288
@@ -455,6 +491,7 @@ source_windows:
   - 26.585
   regime_group: Q2_000001
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi6_14493900
   start_time_s: 14493900.0
   steps: 288
@@ -467,6 +504,7 @@ source_windows:
   - 26.5301
   regime_group: Q2_000001
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi6_15012300
   start_time_s: 15012300.0
   steps: 288
@@ -479,6 +517,7 @@ source_windows:
   - 26.5867
   regime_group: Q2_000001
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi6_15357900
   start_time_s: 15357900.0
   steps: 288
@@ -491,6 +530,7 @@ source_windows:
   - 22.5308
   regime_group: Q2_000001
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi4_15962700
   start_time_s: 15962700.0
   steps: 288
@@ -503,6 +543,7 @@ source_windows:
   - 23.7274
   regime_group: Q3_000100
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi4_16135500
   start_time_s: 16135500.0
   steps: 288
@@ -515,6 +556,7 @@ source_windows:
   - 23.7399
   regime_group: Q3_000100
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi1_16394700
   start_time_s: 16394700.0
   steps: 288
@@ -527,6 +569,7 @@ source_windows:
   - 19.8311
   regime_group: Q3_100000
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi1_16567500
   start_time_s: 16567500.0
   steps: 288
@@ -539,6 +582,7 @@ source_windows:
   - 19.8417
   regime_group: Q3_100000
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi1_16740300
   start_time_s: 16740300.0
   steps: 288
@@ -551,6 +595,7 @@ source_windows:
   - 20.918
   regime_group: Q3_100000
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi5_17172300
   start_time_s: 17172300.0
   steps: 288
@@ -563,6 +608,7 @@ source_windows:
   - 22.5328
   regime_group: Q3_000010
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi5_17345100
   start_time_s: 17345100.0
   steps: 288
@@ -575,6 +621,7 @@ source_windows:
   - 31.4121
   regime_group: Q3_000010
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi5_17517900
   start_time_s: 17517900.0
   steps: 288
@@ -587,6 +634,7 @@ source_windows:
   - 22.8476
   regime_group: Q3_000010
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi5_17690700
   start_time_s: 17690700.0
   steps: 288
@@ -599,6 +647,7 @@ source_windows:
   - 21.5234
   regime_group: Q3_000010
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi3_17863500
   start_time_s: 17863500.0
   steps: 288
@@ -611,6 +660,7 @@ source_windows:
   - 19.0852
   regime_group: Q3_001000
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi3_18209100
   start_time_s: 18209100.0
   steps: 288
@@ -623,6 +673,7 @@ source_windows:
   - 28.5859
   regime_group: Q3_001000
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi3_18381900
   start_time_s: 18381900.0
   steps: 288
@@ -635,6 +686,7 @@ source_windows:
   - 28.599
   regime_group: Q3_001000
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi2_18727500
   start_time_s: 18727500.0
   steps: 288
@@ -647,6 +699,7 @@ source_windows:
   - 28.6858
   regime_group: Q3_010000
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi2_19073100
   start_time_s: 19073100.0
   steps: 288
@@ -659,6 +712,7 @@ source_windows:
   - 28.5481
   regime_group: Q3_010000
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi6_19505100
   start_time_s: 19505100.0
   steps: 288
@@ -671,6 +725,7 @@ source_windows:
   - 28.6763
   regime_group: Q3_000001
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi6_19850700
   start_time_s: 19850700.0
   steps: 288
@@ -683,6 +738,7 @@ source_windows:
   - 28.6873
   regime_group: Q3_000001
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi1_20196300
   start_time_s: 20196300.0
   steps: 288
@@ -695,6 +751,7 @@ source_windows:
   - 24.9398
   regime_group: Q3_100000
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi4_20714700
   start_time_s: 20714700.0
   steps: 288
@@ -707,6 +764,7 @@ source_windows:
   - 28.5628
   regime_group: Q3_000100
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi4_20887500
   start_time_s: 20887500.0
   steps: 288
@@ -719,6 +777,7 @@ source_windows:
   - 28.4105
   regime_group: Q3_000100
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi4_21233100
   start_time_s: 21233100.0
   steps: 288
@@ -731,6 +790,7 @@ source_windows:
   - 28.5133
   regime_group: Q3_000100
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 - source_window_id: exp_chi2_21578700
   start_time_s: 21578700.0
   steps: 288
@@ -743,6 +803,7 @@ source_windows:
   - 28.5138
   regime_group: Q3_010000
   provenance_tag: development_pool
+  previously_explored_in_c04_pilot: false
 episodes:
 - episode_id: exp_chi5_3693900__nominal
   source_window_id: exp_chi5_3693900

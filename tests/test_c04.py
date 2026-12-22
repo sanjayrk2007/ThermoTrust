@@ -463,3 +463,91 @@ def test_invalid_max_episodes_rejected(tmp_path: Path) -> None:
         rc = generate_main(["--manifest", str(m_path), "--out", str(tmp_path / f"bad_{bad}"), "--synthetic", "--max-episodes", bad])
         assert rc == 2
 
+
+def test_verifier_fails_on_mismatched_repeat_hashes(tmp_path: Path) -> None:
+    from experiments.c04_verify import main as verify_main
+
+    m_path = _mini_manifest(tmp_path)
+    out1 = tmp_path / "b1"
+    out2 = tmp_path / "b2"
+    assert generate_main(["--manifest", str(m_path), "--out", str(out1), "--synthetic", "--seed", "42"]) == 0
+    assert generate_main(["--manifest", str(m_path), "--out", str(out2), "--synthetic", "--seed", "99"]) == 0
+    # Both batches individually valid, but different seeds -> MUST fail repeat comparison
+    rc = verify_main([
+        "--manifest", str(m_path),
+        "--run-dir", str(out1),
+        "--compare-dir", str(out2),
+        "--out", str(tmp_path / "rep_fail.json"),
+    ])
+    assert rc == 1
+    rep = json.loads((tmp_path / "rep_fail.json").read_text(encoding="utf-8"))
+    assert rep["batches"]["run_dir"]["passed"] is True
+    assert rep["batches"]["compare_dir"]["passed"] is True
+    assert rep["reproducibility"]["exact_reproducibility"] is False
+    assert rep["all_checks_passed"] is False
+
+
+def test_verifier_single_batch_vs_repeat_and_manifest_digest(tmp_path: Path) -> None:
+    from experiments.c04_verify import main as verify_main
+
+    m_path = _mini_manifest(tmp_path)
+    out1 = tmp_path / "s1"
+    assert generate_main(["--manifest", str(m_path), "--out", str(out1), "--synthetic", "--seed", "42"]) == 0
+    # Single-batch succeeds and MUST NOT claim repeatability
+    rc = verify_main(["--manifest", str(m_path), "--run-dir", str(out1), "--out", str(tmp_path / "single.json")])
+    assert rc == 0
+    rep = json.loads((tmp_path / "single.json").read_text(encoding="utf-8"))
+    assert rep["mode"] == "single_batch"
+    assert rep["reproducibility"]["compared"] is False
+    assert rep["reproducibility"]["exact_reproducibility"] is None
+
+    # Tampered manifest digest must fail
+    other_dir = tmp_path / "other"
+    other_dir.mkdir()
+    m_bad = _mini_manifest(other_dir, description="different digest")
+    rc_bad = verify_main(["--manifest", str(m_bad), "--run-dir", str(out1), "--out", str(tmp_path / "bad_digest.json")])
+    assert rc_bad == 1
+    rep_bad = json.loads((tmp_path / "bad_digest.json").read_text(encoding="utf-8"))
+    assert any("episode_manifest_sha256 mismatch" in e for e in rep_bad["batches"]["run_dir"]["errors"])
+
+
+def test_verifier_detects_duplicate_and_missing_episode_ids(tmp_path: Path) -> None:
+    from experiments.c04_verify import verify_batch_artifacts
+
+    m_path = _mini_manifest(tmp_path)
+    out1 = tmp_path / "d1"
+    assert generate_main(["--manifest", str(m_path), "--out", str(out1), "--synthetic", "--seed", "42"]) == 0
+    rt_path = out1 / "runtime.json"
+    rt = json.loads(rt_path.read_text(encoding="utf-8"))
+    # Duplicate first episode and drop last
+    rt["episodes"][-1] = dict(rt["episodes"][0])
+    rt_path.write_text(json.dumps(rt), encoding="utf-8")
+
+    manifest = load_episode_manifest(m_path)
+    validated = validate_episode_manifest(manifest)
+    ep_map = {e["episode_id"]: e for e in validated["episodes"]}
+    res = verify_batch_artifacts(out1, len(ep_map), set(), expected_episode_map=ep_map)
+    assert res["passed"] is False
+    assert any("Duplicate episode_id" in e for e in res["errors"])
+    assert any("Missing expected episode_ids" in e for e in res["errors"])
+
+
+def test_expanded_manifest_previously_explored_detection() -> None:
+    from experiments.c04_verify import find_previously_explored_windows
+
+    exp_path = Path("data/episode_manifest_expanded.yaml")
+    manifest = load_episode_manifest(exp_path)
+    validated = validate_episode_manifest(manifest)
+    sw = validated["source_windows"]
+    dev_windows = [w for w in sw.values() if w.get("provenance_tag") == "development_pool"]
+    assert len(dev_windows) == 48
+    assert len(validated["episodes"]) == 96
+
+    hits = find_previously_explored_windows(sw)
+    hit_ids = {h["source_window_id"] for h in hits}
+    assert hit_ids == {"exp_chi3_5594700", "exp_chi4_6545100", "exp_chi5_3693900"}
+    assert sum(1 for w in dev_windows if w.get("previously_explored_in_c04_pilot")) == 3
+    assert sum(1 for w in dev_windows if not w.get("previously_explored_in_c04_pilot")) == 45
+    assert manifest["sampling_strategy"]["statistical_independence_verified"] is False
+    assert manifest["split_policy"]["assign_final_splits"] is False
+

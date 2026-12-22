@@ -127,6 +127,11 @@ expanded_dataset_plan:
   candidate_pool_single_active_chiller: 131
   max_mutually_non_overlapping_with_warmup: 71
   proposed_source_windows: 48
+  previously_explored_c04_pilot_windows: 3
+  previously_unexplored_relative_to_c04_pilot: 45
+  previously_explored_window_ids: ["exp_chi3_5594700", "exp_chi4_6545100", "exp_chi5_3693900"]
+  previously_explored_c05_restriction: "training_or_exploratory_dev_only"
+  statistical_independence_verified: false
   episodes_per_window: 2
   total_planned_episodes: 96
   estimated_wall_clock_minutes: 16.9
@@ -134,9 +139,9 @@ expanded_dataset_plan:
   final_splits_assigned: false
 
 validation_summary:
-  pytest_passed: 30
+  pytest_passed: 34
   pytest_baseline: 13
-  new_c04_tests: 17
+  new_c04_tests: 21
   c04_verify_all_passed: true
 
 remaining_blockers:
