@@ -50,9 +50,9 @@ commands:
   alpha_dev_conditional: ".venv-linux/bin/python -m experiments.generate --alpha upstream/alpha --manifest data/episode_manifest.yaml --out artifacts/c04 --seed 42 --authorize-alpha-dev"
 
 validation_summary:
-  pytest_passed: 26
+  pytest_passed: 30
   pytest_baseline: 13
-  new_c04_tests: 13
+  new_c04_tests: 17
   synthetic_episodes_completed: "12/12"
   synthetic_wall_clock_seconds: 0.104
   synthetic_independent_source_windows: 4

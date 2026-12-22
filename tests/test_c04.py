@@ -265,12 +265,15 @@ def test_incomplete_execution_and_alpha_auth_guard(tmp_path: Path) -> None:
     out = tmp_path / "partial"
     # First run creates win_a__nom only
     assert generate_main(["--manifest", str(m_path), "--out", str(out), "--synthetic", "--max-episodes", "1"]) == 0
-    # Second run without --overwrite fails on existing win_a__nom
+    prev_runtime = json.loads((out / "runtime.json").read_text(encoding="utf-8"))
+    assert prev_runtime["status"] == "COMPLETED"
+    # Second run without --overwrite fails on existing win_a__nom WITHOUT overwriting runtime.json
     rc = generate_main(["--manifest", str(m_path), "--out", str(out), "--synthetic"])
     assert rc == 1
-    rt = json.loads((out / "runtime.json").read_text(encoding="utf-8"))
-    assert rt["status"] == "FAILED"
-    assert rt["failure"]["type"] == "FileExistsError"
+    assert json.loads((out / "runtime.json").read_text(encoding="utf-8")) == prev_runtime
+    failed = json.loads((out / "last_failed_retry.json").read_text(encoding="utf-8"))
+    assert failed["status"] == "FAILED"
+    assert failed["failure"]["type"] == "FileExistsError"
 
     # Real Alpha execution refused without explicit acknowledgement flag
     rc_alpha = generate_main(["--manifest", str(m_path), "--alpha", "upstream/alpha", "--out", str(tmp_path / "alpha_out")])
@@ -329,4 +332,134 @@ def test_synthetic_cannot_be_mislabeled_as_alpha_fmu(tmp_path: Path) -> None:
     assert rt["evidence_tier"] == "synthetic_software_validation"
     assert diag["range_overlap_implies_multivariate_support"] is False
     assert diag["head_required_is_correlated_proxy"] is True
+
+
+def test_scanner_single_vs_multi_and_warmup_exclusions(tmp_path: Path) -> None:
+    import csv
+    from experiments.generate import scan_candidate_source_windows
+
+    res_dir = tmp_path / "Resources"
+    res_dir.mkdir()
+    csv_path = res_dir / "Initialization_actions.csv"
+    steps = 4
+    day_s = 86400.0
+    # Build 6 tiny 4-step windows aligned to 65100 mod 86400:
+    # day 0: single (001000), historical_reference
+    # day 1: all-off (000000), spacer so day 2 warm-up does NOT overlap day 0
+    # day 2: single (000100), eligible dev in band [15.35, 16.15]
+    # day 3: multi  (010010), eligible dev (NOT single!)
+    # day 4: single (000001), fresh_reserved
+    # day 5: single (100000), starts immediately after day 4 -> warm-up overlaps day 4 end!
+    step_s = 300.0
+    fields = ["time", "Tchws_set_CHI", "Head_required", "CHI01", "CHI02", "CHI03", "CHI04", "CHI05", "CHI06"]
+    day_specs = [
+        (0, "001000", 15.7),  # hist0
+        (1, "000000", 15.7),  # spacer
+        (2, "000100", 15.7),  # eligible single in band
+        (3, "010010", 15.7),  # eligible multi (NOT single!)
+        (4, "000000", 15.7),  # spacer before res0 warm-up
+        (5, "000001", 15.7),  # res0 (fresh_reserved)
+        (6, "100000", 15.7),  # adjacent after res0 -> warm-up overlaps res0
+    ]
+    rows = []
+    # Add 1 extra step before day 0 for warm-up
+    rows.append({"time": 65100.0 - step_s, "Tchws_set_CHI": 286.05, "Head_required": 15.7,
+                 "CHI01": 0, "CHI02": 0, "CHI03": 1, "CHI04": 0, "CHI05": 0, "CHI06": 0})
+    for idx, pat, head in day_specs:
+        base_t = 65100.0 + idx * steps * step_s
+        for k in range(steps):
+            row = {
+                "time": base_t + k * step_s,
+                "Tchws_set_CHI": SETPOINT_LOW_K if k % 2 == 0 else SETPOINT_HIGH_K,
+                "Head_required": head,
+            }
+            for bi, ch in enumerate(["CHI01", "CHI02", "CHI03", "CHI04", "CHI05", "CHI06"]):
+                row[ch] = int(pat[bi])
+            rows.append(row)
+    with csv_path.open("w", encoding="utf-8", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=fields)
+        w.writeheader()
+        w.writerows(rows)
+
+    protected = {
+        "hist0": {"start_time_s": 65100.0, "steps": steps, "provenance_tag": "historical_reference"},
+        "res0": {"start_time_s": 65100.0 + 5 * steps * step_s, "steps": steps, "provenance_tag": "fresh_reserved"},
+    }
+    res = scan_candidate_source_windows(
+        tmp_path,
+        steps=steps,
+        min_each_candidate=2,
+        head_band_m=(15.35, 16.15),
+        protected_windows=protected,
+        minimum_independent_per_group=40,
+    )
+    s = res["constant_single_active_chiller"]
+    m = res["constant_multi_active_chiller"]
+    a = res["all_constant_nonzero_patterns"]
+    assert s["total"] == 4
+    assert s["excluded_historical_warmup"] == 1
+    assert s["excluded_reserved_warmup"] == 2  # day 3 itself + day 4 warm-up overlap
+    assert s["eligible_dev"] == 1
+    assert s["chiller_pattern_counts_eligible"] == {"000100": 1}
+    assert m["total"] == 1
+    assert m["eligible_dev"] == 1
+    assert m["chiller_pattern_counts_eligible"] == {"010010": 1}
+    assert a["eligible_dev"] == 2
+    assert res["candidate_count_assessment"]["natural_single_chiller_min_each_meets_minimum"] is False
+
+
+def test_fmi_warning_status_not_reported_as_all_ok(tmp_path: Path) -> None:
+    start_s = 3693900.0
+    steps = 5
+    actions, dists = _build_synthetic_inputs(start_s, steps, seed=3)
+
+    class WarningAdapter(SyntheticPlantAdapter):
+        def step(self, action=None, disturbance=None, head_required=None):
+            obs = super().step(action=action, disturbance=disturbance, head_required=head_required)
+            if self._step_counter == 2:
+                self.last_status = 1  # fmi2Warning
+            return obs
+
+    win = {"source_window_id": "win_a", "start_time_s": start_s, "steps": steps}
+    ep = {"episode_id": "warn_ep", "source_window_id": "win_a", "schedule_mode": "nominal", "steps": steps}
+    meta, _ = run_episode(WarningAdapter(actions, dists), ep, win, actions, [None] * steps, 42, tmp_path)
+    assert meta["all_fmi_ok"] is False
+    assert meta["has_fmi_warnings"] is True
+    assert meta["fmi2_ok_steps"] == 4
+    assert meta["fmi2_warning_steps"] == 1
+    assert meta["fmi2_error_or_other_steps"] == 0
+
+
+def test_interrupted_paired_publication_rolls_back(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import os
+    from experiments import generate as gen_mod
+
+    start_s = 3693900.0
+    steps = 4
+    actions, dists = _build_synthetic_inputs(start_s, steps, seed=4)
+    win = {"source_window_id": "win_a", "start_time_s": start_s, "steps": steps}
+    ep = {"episode_id": "rollback_ep", "source_window_id": "win_a", "schedule_mode": "nominal", "steps": steps}
+
+    real_replace = os.replace
+    calls = {"n": 0}
+
+    def flaky_replace(src, dst):
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise OSError("simulated disk failure on evaluator rename")
+        return real_replace(src, dst)
+
+    monkeypatch.setattr(gen_mod.os, "replace", flaky_replace)
+    with pytest.raises(OSError, match="simulated disk failure"):
+        run_episode(SyntheticPlantAdapter(actions, dists), ep, win, actions, [None] * steps, 42, tmp_path)
+    # Neither observation nor evaluator CSV should exist after rollback
+    assert not (tmp_path / "observations" / "rollback_ep.csv").exists()
+    assert not (tmp_path / "evaluator" / "rollback_ep.csv").exists()
+
+
+def test_invalid_max_episodes_rejected(tmp_path: Path) -> None:
+    m_path = _mini_manifest(tmp_path)
+    for bad in ("0", "-3"):
+        rc = generate_main(["--manifest", str(m_path), "--out", str(tmp_path / f"bad_{bad}"), "--synthetic", "--max-episodes", bad])
+        assert rc == 2
 

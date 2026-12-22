@@ -678,10 +678,49 @@ def run_episode(
         eval_rows.append(eval_row)
 
     episode_steps_s = time.perf_counter() - t0_steps
-    _atomic_write_csv(obs_path, OBSERVATION_FIELDS, obs_rows)
-    _atomic_write_csv(eval_path, (*EVALUATOR_PREFIX_FIELDS, *raw_output_names), eval_rows)
 
-    all_ok = (warmup_status == 0) and all(code == 0 for code in status_counts)
+    warmup_is_ok = warmup_status == 0
+    warmup_is_warning = warmup_status == 1
+    warmup_is_failed = warmup_status not in (0, 1)
+    ok_steps = int(status_counts.get(0, 0))
+    warning_steps = int(status_counts.get(1, 0))
+    error_steps = int(sum(v for k, v in status_counts.items() if k not in (0, 1)))
+    if warmup_is_failed or error_steps > 0:
+        raise RuntimeError(
+            f"Episode {eid} recorded non-recoverable FMI status: "
+            f"warmup_status={warmup_status}, step_fmi_status_counts={dict(sorted(status_counts.items()))}"
+        )
+
+    # Atomic paired publication: stage both temp files, replace both, roll back on error.
+    obs_path.parent.mkdir(parents=True, exist_ok=True)
+    eval_path.parent.mkdir(parents=True, exist_ok=True)
+    obs_tmp = obs_path.with_suffix(obs_path.suffix + ".tmp")
+    eval_tmp = eval_path.with_suffix(eval_path.suffix + ".tmp")
+    obs_replaced = False
+    try:
+        with obs_tmp.open("w", encoding="utf-8", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=OBSERVATION_FIELDS, lineterminator="\n")
+            writer.writeheader()
+            for row in obs_rows:
+                writer.writerow({k: (repr(row[k]) if isinstance(row[k], float) else row[k]) for k in OBSERVATION_FIELDS})
+        eval_fields = (*EVALUATOR_PREFIX_FIELDS, *raw_output_names)
+        with eval_tmp.open("w", encoding="utf-8", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=eval_fields, lineterminator="\n")
+            writer.writeheader()
+            for row in eval_rows:
+                writer.writerow({k: (repr(row[k]) if isinstance(row[k], float) else row[k]) for k in eval_fields})
+        os.replace(obs_tmp, obs_path)
+        obs_replaced = True
+        os.replace(eval_tmp, eval_path)
+    except Exception:
+        if obs_replaced and obs_path.exists():
+            obs_path.unlink(missing_ok=True)
+        obs_tmp.unlink(missing_ok=True)
+        eval_tmp.unlink(missing_ok=True)
+        raise
+
+    all_ok = warmup_is_ok and warning_steps == 0 and error_steps == 0
+    has_warnings = warmup_is_warning or warning_steps > 0
     meta = {
         "episode_id": eid,
         "source_window_id": wid,
@@ -700,7 +739,13 @@ def run_episode(
         "mean_step_seconds": round(episode_steps_s / steps, 6),
         "warmup_fmi_status": int(warmup_status) if warmup_status is not None else None,
         "warmup_fmi_status_label": fmi_status_label(warmup_status) if warmup_status is not None else None,
+        "warmup_fmi_ok": warmup_is_ok,
+        "warmup_fmi_warning": warmup_is_warning,
         "step_fmi_status_counts": {str(k): v for k, v in sorted(status_counts.items())},
+        "fmi2_ok_steps": ok_steps,
+        "fmi2_warning_steps": warning_steps,
+        "fmi2_error_or_other_steps": error_steps,
+        "has_fmi_warnings": has_warnings,
         "all_fmi_ok": all_ok,
         "observation_file": f"observations/{obs_path.name}",
         "observation_sha256": sha256_file(obs_path),
@@ -873,21 +918,51 @@ def compute_support_diagnostics(
     }
 
 
+def _overlaps_any_interval(
+    w_start: float,
+    w_end: float,
+    intervals: Sequence[tuple[str, float, float]],
+) -> bool:
+    return any(w_start < b and w_end > a for _, a, b in intervals)
+
+
 def scan_candidate_source_windows(
     alpha_dir: Path,
     steps: int = 288,
     min_each_candidate: int = 19,
     head_band_m: tuple[float, float] = (15.35, 16.15),
+    protected_windows: Mapping[str, Mapping[str, Any]] | None = None,
+    minimum_independent_per_group: int = CALIBRATION_MIN_EPISODES,
 ) -> dict[str, Any]:
-    """Scan Initialization_actions.csv for disjoint 24h candidate windows.
+    """Scan Initialization_actions.csv for disjoint candidate windows.
 
-    Selects strictly on recorded operating regime (active chiller pattern, constant
-    chiller pattern, candidate setpoint presence, and Head_required band overlap).
-    Never inspects forecast errors, common-action outcomes, or the 30 C threshold.
+    Classifies constant single-active-chiller (1 bit on), constant multi-active-chiller
+    (>=2 bits on), and all constant nonzero-pattern windows using actual active-bit
+    counts. Excludes historical_reference and fresh_reserved windows using warm-up-
+    inclusive interval intersection [start - 300 s, end). Never inspects forecast
+    errors, common-action outcomes, or the exploratory 30 C threshold.
     """
     actions_csv = alpha_dir / "Resources" / "Initialization_actions.csv"
     if not actions_csv.is_file():
         raise FileNotFoundError(f"Missing {actions_csv}")
+
+    step_s = COMMUNICATION_INTERVAL_S
+    hist_ivs: list[tuple[str, float, float]] = []
+    res_ivs: list[tuple[str, float, float]] = []
+    if protected_windows is not None:
+        for wid, win in protected_windows.items():
+            tag = str(win.get("provenance_tag", ""))
+            ws = float(win["start_time_s"])
+            w_steps = int(win.get("steps", steps))
+            we = ws + w_steps * step_s
+            iv = (str(wid), ws - step_s, we)
+            if tag == "historical_reference":
+                hist_ivs.append(iv)
+            elif tag == "fresh_reserved":
+                res_ivs.append(iv)
+    else:
+        for idx, t0 in enumerate(sorted(HISTORICAL_START_TIMES_S)):
+            hist_ivs.append((f"historical_{idx}", t0 - step_s, t0 + steps * step_s))
 
     rows_time: list[float] = []
     rows_pat: list[str] = []
@@ -909,73 +984,148 @@ def scan_candidate_source_windows(
     if start_idx is None:
         raise ValueError(f"Could not find timestamp aligned to {DAY_ALIGN_OFFSET_S}s mod 86400")
 
-    total_days = 0
-    mech_days = 0
-    const_pat_days = 0
+    def _new_bucket() -> dict[str, Any]:
+        return {
+            "total": 0,
+            "excluded_historical_warmup": 0,
+            "excluded_reserved_warmup": 0,
+            "eligible_dev": 0,
+            "eligible_dev_in_head_band": 0,
+            "eligible_dev_both_candidates": 0,
+            "eligible_dev_min_each_candidate": 0,
+            "eligible_dev_in_band_and_min_each": 0,
+            "unique_days_eligible": set(),
+            "chiller_pattern_counts_eligible": Counter(),
+        }
+
+    single = _new_bucket()
+    multi = _new_bucket()
+    all_const = _new_bucket()
+
+    total_windows = 0
+    mech_windows = 0
     both_sp_any_pat = 0
-    both_sp_const_pat = 0
-    min_each_const_pat = 0
-    overlapping_band_windows: list[dict[str, Any]] = []
+    candidate_windows_in_band: list[dict[str, Any]] = []
 
     for i0 in range(max(1, start_idx), len(rows_time) - steps + 1, steps):
-        total_days += 1
+        total_windows += 1
         pats = rows_pat[i0 : i0 + steps]
         if any(p == "000000" for p in pats):
             continue
-        mech_days += 1
-        uniq_pats = set(pats)
+        mech_windows += 1
         sps = rows_sp[i0 : i0 + steps]
         c_lo = sum(1 for v in sps if v == SETPOINT_LOW_K)
         c_hi = sum(1 for v in sps if v == SETPOINT_HIGH_K)
         has_both = c_lo > 0 and c_hi > 0
         if has_both:
             both_sp_any_pat += 1
-        if len(uniq_pats) == 1:
-            const_pat_days += 1
-            if has_both:
-                both_sp_const_pat += 1
-                if c_lo >= min_each_candidate and c_hi >= min_each_candidate:
-                    min_each_const_pat += 1
-                    heads = rows_head[i0 : i0 + steps]
-                    h_min, h_max = min(heads), max(heads)
-                    t0 = rows_time[i0]
-                    in_band = (h_min >= head_band_m[0]) and (h_max <= head_band_m[1])
-                    if in_band:
-                        overlapping_band_windows.append(
-                            {
-                                "start_time_s": t0,
-                                "chiller_pattern": next(iter(uniq_pats)),
-                                "count_285_95_k": c_lo,
-                                "count_286_15_k": c_hi,
-                                "head_required_range_m": [round(h_min, 4), round(h_max, 4)],
-                                "is_historical_c01_c03": t0 in HISTORICAL_START_TIMES_S,
-                            }
-                        )
 
-    non_historical = [w for w in overlapping_band_windows if not w["is_historical_c01_c03"]]
+        uniq_pats = set(pats)
+        if len(uniq_pats) != 1:
+            continue
+
+        pat = next(iter(uniq_pats))
+        active_bits = pat.count("1")
+        if active_bits == 0:
+            continue
+
+        t0 = rows_time[i0]
+        t1 = t0 + steps * step_s
+        w0 = t0 - step_s
+        is_hist = _overlaps_any_interval(w0, t1, hist_ivs)
+        is_res = _overlaps_any_interval(w0, t1, res_ivs)
+        is_dev = (not is_hist) and (not is_res)
+
+        heads = rows_head[i0 : i0 + steps]
+        h_min, h_max = min(heads), max(heads)
+        in_band = (h_min >= head_band_m[0]) and (h_max <= head_band_m[1])
+        is_min_each = (c_lo >= min_each_candidate) and (c_hi >= min_each_candidate)
+        day_idx = int((t0 - DAY_ALIGN_OFFSET_S) // 86400.0)
+
+        target_buckets = (all_const, single) if active_bits == 1 else (all_const, multi)
+        for bucket in target_buckets:
+            bucket["total"] += 1
+            if is_hist:
+                bucket["excluded_historical_warmup"] += 1
+            if is_res:
+                bucket["excluded_reserved_warmup"] += 1
+            if is_dev:
+                bucket["eligible_dev"] += 1
+                bucket["unique_days_eligible"].add(day_idx)
+                bucket["chiller_pattern_counts_eligible"][pat] += 1
+                if in_band:
+                    bucket["eligible_dev_in_head_band"] += 1
+                if has_both:
+                    bucket["eligible_dev_both_candidates"] += 1
+                if is_min_each:
+                    bucket["eligible_dev_min_each_candidate"] += 1
+                if in_band and is_min_each:
+                    bucket["eligible_dev_in_band_and_min_each"] += 1
+
+        if is_dev and active_bits == 1 and in_band:
+            candidate_windows_in_band.append(
+                {
+                    "start_time_s": t0,
+                    "day_index": day_idx,
+                    "chiller_pattern": pat,
+                    "active_chiller_count": active_bits,
+                    "count_285_95_k": c_lo,
+                    "count_286_15_k": c_hi,
+                    "head_required_range_m": [round(h_min, 4), round(h_max, 4)],
+                }
+            )
+
+    def _finalize(bucket: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "total": bucket["total"],
+            "excluded_historical_warmup": bucket["excluded_historical_warmup"],
+            "excluded_reserved_warmup": bucket["excluded_reserved_warmup"],
+            "eligible_dev": bucket["eligible_dev"],
+            "unique_days_eligible": len(bucket["unique_days_eligible"]),
+            "eligible_dev_in_head_band": bucket["eligible_dev_in_head_band"],
+            "eligible_dev_both_candidates": bucket["eligible_dev_both_candidates"],
+            "eligible_dev_min_each_candidate": bucket["eligible_dev_min_each_candidate"],
+            "eligible_dev_in_band_and_min_each": bucket["eligible_dev_in_band_and_min_each"],
+            "chiller_pattern_counts_eligible": dict(sorted(bucket["chiller_pattern_counts_eligible"].items())),
+        }
+
+    s_out = _finalize(single)
+    m_out = _finalize(multi)
+    a_out = _finalize(all_const)
+    natural_single_ok = s_out["eligible_dev_min_each_candidate"] >= minimum_independent_per_group
+    band_single_ok = s_out["eligible_dev_in_head_band"] >= minimum_independent_per_group
+    override_single_ok = s_out["eligible_dev"] >= minimum_independent_per_group
+
     return {
         "alignment_offset_s_mod_86400": DAY_ALIGN_OFFSET_S,
         "window_steps": steps,
-        "total_disjoint_24h_windows": total_days,
-        "all_step_mechanical_cooling_windows": mech_days,
-        "constant_single_chiller_pattern_windows": const_pat_days,
-        "both_candidates_any_active_pattern": both_sp_any_pat,
-        "both_candidates_constant_pattern": both_sp_const_pat,
-        f"min_{min_each_candidate}_each_candidate_constant_pattern": min_each_const_pat,
+        "min_each_candidate": min_each_candidate,
         "head_band_m": list(head_band_m),
-        "overlapping_head_band_windows_total": len(overlapping_band_windows),
-        "overlapping_head_band_non_historical": len(non_historical),
-        "calibration_contract_min_per_group": CALIBRATION_MIN_EPISODES,
-        "can_meet_40_per_group_from_recorded_days": False,
-        "shortfall_explanation": (
-            f"Only {both_sp_const_pat} constant-pattern disjoint 24h windows contain both "
-            f"{SETPOINT_LOW_K} K and {SETPOINT_HIGH_K} K ({min_each_const_pat} with >= {min_each_candidate} "
-            f"steps each), and only {len(non_historical)} non-historical windows fall inside the "
-            f"overlapping Head_required band {list(head_band_m)} m. Before reserving fit, tune, and "
-            "fresh evaluation windows (plus degraded episodes), 40 independent calibration episodes "
-            "per reliability group cannot be satisfied from natural recorded disjoint days alone."
-        ),
-        "candidate_windows_in_band": non_historical,
+        "protected_historical_count": len(hist_ivs),
+        "protected_reserved_count": len(res_ivs),
+        "total_disjoint_windows": total_windows,
+        "all_step_mechanical_cooling_windows": mech_windows,
+        "both_candidates_any_active_pattern": both_sp_any_pat,
+        "constant_single_active_chiller": s_out,
+        "constant_multi_active_chiller": m_out,
+        "all_constant_nonzero_patterns": a_out,
+        "calibration_contract_min_per_group": minimum_independent_per_group,
+        "candidate_count_assessment": {
+            "note": (
+                "Candidate source-window counts are NOT verified independent calibration episodes; "
+                "temporal/weather dependence and degraded-group protocols still require review."
+            ),
+            "natural_single_chiller_min_each_meets_minimum": natural_single_ok,
+            "single_chiller_head_band_meets_minimum": band_single_ok,
+            "unrestricted_single_chiller_override_pool_meets_minimum": override_single_ok,
+            "shortfall_natural_single_min_each": max(
+                0, minimum_independent_per_group - s_out["eligible_dev_min_each_candidate"]
+            ),
+            "shortfall_single_head_band": max(
+                0, minimum_independent_per_group - s_out["eligible_dev_in_head_band"]
+            ),
+        },
+        "eligible_single_chiller_windows_in_band": candidate_windows_in_band,
     }
 
 
@@ -1054,7 +1204,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     source_windows = validated["source_windows"]
     episodes = validated["episodes"]
     if args.max_episodes is not None:
-        episodes = episodes[: max(0, int(args.max_episodes))]
+        if int(args.max_episodes) <= 0:
+            print(
+                f"ERROR: --max-episodes must be a positive integer, got {args.max_episodes}.",
+                file=sys.stderr,
+            )
+            return 2
+        episodes = episodes[: int(args.max_episodes)]
     candidates_k = validated["candidates_k"]
     warmup_guard = int(manifest.get("simulation", {}).get("seeded_schedule", {}).get("warmup_guard_steps", 3))
 
@@ -1075,7 +1231,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             alpha_manifest = verify_resource_hashes(args.alpha, args.alpha_resources)
             report["alpha_revision"] = alpha_manifest["source_revision"]
             report["alpha_hashes_verified"] = len(alpha_manifest.get("required_inputs", {}))
-            report["source_window_scan"] = scan_candidate_source_windows(args.alpha)
+            report["source_window_scan"] = scan_candidate_source_windows(
+                args.alpha,
+                protected_windows=source_windows,
+            )
         print(json.dumps(report, indent=2))
         return 0
 
@@ -1214,12 +1373,21 @@ def main(argv: Sequence[str] | None = None) -> int:
         else None
     )
 
+    batch_all_fmi_ok = bool(episode_meta) and all(m["all_fmi_ok"] for m in episode_meta)
+    batch_has_fmi_warnings = any(m["has_fmi_warnings"] for m in episode_meta)
+    batch_total_warning_steps = sum(int(m["fmi2_warning_steps"]) for m in episode_meta)
+    if failure_detail is None and batch_has_fmi_warnings:
+        run_status = "COMPLETED_WITH_WARNINGS"
+
     runtime_payload: dict[str, Any] = {
         "checkpoint": "C04",
         "execution_mode": "synthetic" if args.synthetic else "alpha_fmu",
         "evidence_tier": "synthetic_software_validation" if args.synthetic else "exploratory_dev_data",
         "status": run_status,
         "failure": failure_detail,
+        "batch_all_fmi_ok": batch_all_fmi_ok,
+        "batch_has_fmi_warnings": batch_has_fmi_warnings,
+        "batch_total_warning_steps": batch_total_warning_steps,
         "gate_a_status": manifest.get("gate_a_status", "BLOCKED"),
         "upstream_permission": manifest.get("upstream_permission", "UNCONFIRMED"),
         "alpha_revision": alpha_revision,
@@ -1233,12 +1401,20 @@ def main(argv: Sequence[str] | None = None) -> int:
         "planned_episodes": len(episodes),
         "episodes": episode_meta,
     }
-    _atomic_write_text(args.out / "runtime.json", json.dumps(runtime_payload, indent=2, allow_nan=False) + "\n")
-    if diagnostics is not None:
-        _atomic_write_text(
-            args.out / "support_diagnostics.json",
-            json.dumps(diagnostics, indent=2, allow_nan=False) + "\n",
-        )
+
+    runtime_path = args.out / "runtime.json"
+    diagnostics_path = args.out / "support_diagnostics.json"
+    # Never overwrite a previously successful runtime.json or support_diagnostics.json on failed retry.
+    if failure_detail is not None and not args.overwrite and runtime_path.exists():
+        failure_record_path = args.out / "last_failed_retry.json"
+        _atomic_write_text(failure_record_path, json.dumps(runtime_payload, indent=2, allow_nan=False) + "\n")
+    else:
+        _atomic_write_text(runtime_path, json.dumps(runtime_payload, indent=2, allow_nan=False) + "\n")
+        if diagnostics is not None:
+            _atomic_write_text(
+                diagnostics_path,
+                json.dumps(diagnostics, indent=2, allow_nan=False) + "\n",
+            )
 
     if failure_detail is not None:
         print(f"ERROR ({run_status}): {failure_detail['type']}: {failure_detail['message']}", file=sys.stderr)
