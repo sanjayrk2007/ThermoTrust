@@ -1,0 +1,14 @@
+checkpoint: C03
+alpha_revision: 1f4a704cd8ff8c3f2679fd88b1d30bdec04275d2
+action: Tchws_set_CHI
+candidates_k: [285.95, 286.15]  # experiments/c01_pilot.py, paired overrides
+# Pinned AlphaDataCenterCooling_Gym/alphaDataCenterCoolingEnv.py:295-300.
+# Schema sanity check ONLY. These are not operating or safety thresholds.
+observation_box_k:
+  Tchw_supply: [282.15, 295.15]
+  Tcw_returnPipe: [273.15, 318.15]
+  Tcw_supply: [273.15, 318.15]
+approved_operating_limits_k: null
+approved_limit_source: null
+approved_fallback: null
+permission: UNCONFIRMED

@@ -1,0 +1,37 @@
+checkpoint: C03
+previous_checkpoint: C02
+branch: slot-03-sameer
+base_commit: "0c2818fc052fa1d24c27b8244a79b0d4fbc6490c"
+base_source: GitHub main archive, SHA verified against branch page and ZIP comment
+owner: Sameer
+reviewer: Sanjay
+validator_next_owner: Sameer
+next_task: Resolve Gate A blockers before Sanjay takes C04
+c04: {conditional_owner: Sanjay, released: false}
+mentor: Prof. T. S. Pradeep Kumar
+sign_off: PENDING
+upstream_source:
+  revision: "1f4a704cd8ff8c3f2679fd88b1d30bdec04275d2"
+  input_checksums_verified: 5
+  permission: UNCONFIRMED
+status:
+  exploratory: true
+  gate_A: BLOCKED
+  handbook_alignment: BLOCKED
+  historical_two_machine_replay: PASS
+  local_fmi_replay: NOT RUN
+  simulator_common_action: NOT RUN
+  simulator_fallback: NOT RUN
+  approved_limits: BLOCKED
+  tests: PASS
+commands:
+  preflight: python -m experiments.c03_pilot --alpha upstream/alpha --preflight
+  pilot: python -m experiments.c03_pilot --alpha upstream/alpha
+  tests: python -m pytest -q
+references:
+  - HANDOFF.md
+  - configs/plant.yaml
+  - paper/gate_A.md
+  - paper/evidence/C03.md
+  - experiments/c03_pilot.py
+  - tests/test_c03.py
