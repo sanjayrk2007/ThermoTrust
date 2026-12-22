@@ -7,6 +7,9 @@ This directory holds tracked, lightweight research documentation and run-level e
 - `paper/raw_materials/idea_sparse.md` — Research question, proposed method, assumptions, and current implementation status.
 - `paper/raw_materials/experimental_log.md` — Concise chronological log of checkpoint results, status gates, and limits.
 - `paper/evidence/C01.md` — Detailed evidence record for checkpoint `C01` (**exploratory**).
+- `paper/evidence/C02.md` — Detailed evidence record for checkpoint `C02` (**exploratory**).
+- `paper/evidence/C03.md` — Detailed evidence record for checkpoint `C03` (**Gate A BLOCKED**).
+- `paper/evidence/C04.md` — Detailed evidence record for checkpoint `C04` (**IN_PROGRESS**, infrastructure & synthetic validation).
 - `paper/evidence/run_note_template.md` — Reusable template for checkpoint owners adding `C02`, `C03`, etc.
 
 ## Rules for Maintaining Paper Evidence
@@ -26,6 +29,8 @@ This directory holds tracked, lightweight research documentation and run-level e
 | Item | Status |
 |---|---|
 | `C02` evidence tier | **Exploratory** |
+| `C03` / Gate A | **BLOCKED** (`0/285` Day 9 common actions; see `paper/gate_A.md`) |
+| `C04` pilot (`12/12` exact repeat) & expanded audit (`PARTIAL_AUDITED 89/96`, `43` pairs; `42` pytest) | **IN_PROGRESS** (expanded reproducibility `NOT_RUN`) |
 | Independent second-machine replay (`Windows x64`, `win64/CVODE.dll`) | **PASS** (matched C01 within `5.5e-11 K`; `core.autocrlf=false` required on Windows) |
 | Sensor inventory & omit-one Ridge pilot (`C02`) | **PASS** (`data/sensors.yaml`, `72` runs across `3` splits, `4` unit tests pass) |
 | Upstream reuse permission | **UNCONFIRMED** (verified no `LICENSE` file in `upstream/alpha`) |

@@ -72,3 +72,43 @@
 
 - `Tchw_supply` does not differentiate sensor subsets when candidate `Tchws_set_CHI_applied` is provided and chiller capacity is unsaturated; Gate A (`C03`) must confirm whether condenser-loop outputs or unexposed FMU power channels are needed for sensor-ambiguity tests.
 - Unit tests (`tests/test_c02.py`) verify strict exclusion of omitted-channel histories, correlated `Head_required` proxy when omitting flow, and zero access to `evaluator/*.csv`.
+
+---
+
+## C04 — Deterministic Action-Varied Trajectory Generator & Support Diagnostics (`IN_PROGRESS`)
+
+- **Classification**: **Infrastructure & synthetic validation** (NO new Alpha FMU trajectory evidence generated)
+- **Checkpoint / Branch**: `C04` (`slot-01-sanjay`)
+- **Owner**: Sanjay
+- **Evidence record**: [paper/evidence/C04.md](../evidence/C04.md)
+
+### Status Gates
+
+| Gate | Status |
+|---|---|
+| C04 infrastructure (`experiments/generate.py`, `data/episode_manifest.yaml`, `tests/test_c04.py`) | **PASS** |
+| C04 real Alpha FMU pilot (`c04_smoke_01/02`, `c04_real_01/02`, commit `dbcb46f`) | **PASS (exploratory dev data)** |
+| C04 same-environment reproducibility | **PASS** (exact SHA-256 match on all `obs` & `eval` CSVs) |
+| C04 expanded collection (`data/episode_manifest_expanded.yaml`) | **PLANNED** (not executed) |
+| Full pytest suite (`13` baseline + `17` C04 tests) | **PASS (`30 passed`)** |
+| Gate A approval | **BLOCKED** |
+| Upstream reuse permission (`AlphaDataCenterCooling`) | **UNCONFIRMED** |
+
+### Real FMU Pilot Summary (`dbcb46f`, Linux amd64 Docker)
+
+- `c04_smoke_01` / `c04_smoke_02`: `1/1` ep (`288` `fmi2OK` steps, `0` warn/err), `11.937803 s` / `11.786732 s`, exact SHA-256 match.
+- `c04_real_01` / `c04_real_02`: `12/12` ep (`3,456` `fmi2OK` steps, `0` warn/err), `126.563028 s` / `126.347962 s` (`~10.54 s`/ep), exact SHA-256 match. Total batch size: `5.42 MB` (`645,823` B obs + `5,032,556` B eval).
+- Flow support: `5/6` full-range pairs overlap, `1/6` disjoint (`dev_chi3_5594700` vs `dev_chi5_3693900`); `3/6` action-conditional `q05–q95` pairs are disjoint under both `285.95 K` and `286.15 K`. C03 blocker remains unresolved.
+- Exploratory `Tcw_returnPipe` sensitivity (NOT safety limits): `30°C` `93.14%`, `33°C` `78.76%`, `35°C` `24.97%`, `37°C` `1.39%` (episode-weighted).
+- Expanded plan: `71` max mutually non-overlapping single-active-chiller windows (warm-up inclusive); `48`-window stratified manifest proposed (`96` episodes, `~16.9 min`, `~43.3 MB`).
+- **Expanded run preliminary partial result (`artifacts/c04_expanded_01`)**: `PARTIAL` `38/96` episodes completed in `399.616942 s` (`0` integrity errors on all `38` obs/eval pairs). Stopped at `exp_chi3_9482700__nominal` (`t = 9506100 s`, step `78`) with `FMICallException: fmi2DoStep failed with status 3 (error)` (`CHI_HEX_02.hex.thrWayVal.res1.port_b.p >= 0.0`, `p = -853010 Pa`, `T = 293.143 K`). No abrupt `Tchws_set_CHI`/`Head_required` spike observed (`Tchws_set_HEX` moved `293.17 -> 293.43 K`).
+- **Resumed expanded run audit (`artifacts/c04_expanded_01_resumed`)**: `PARTIAL 89/96` (`38` reused, `7` failed across `5` distinct windows, `0` pending, `703.795 s`; `artifacts/c04_expanded_partial_verify.json` `all_checks_passed: true`). Yields **`43` complete pairs (`86` paired trajectories)** + `3` unpaired trajectories ([eligibility manifest](../../data/episode_eligibility_expanded_01.yaml)). `574/903` (`63.6%`) full-range and `654/903` (`72.4%`) `q05–q95` flow pairs are disjoint; C03 blocker remains unresolved. Full pytest suite: **`40 passed`**.
+
+### Key Findings (Read-Only Upstream CSV Scan & QA Audit)
+
+- Out of `347` disjoint 24h windows aligned to `65100 s mod 86400`: `195` are all-step mechanical cooling, `175` have a constant single chiller pattern, `48` have both `285.95 K` and `286.15 K` present, `45` are constant-pattern with both candidates (`41` non-historical), `34` have `>= 19` steps of each candidate (`30` non-historical), and `27` non-historical windows fall inside the overlapping `Head_required` band `[15.35, 16.15] m` (temporally clustered in days `42–92`).
+- Targeted correction (warm-up-inclusive exclusion of both `4` historical and `4` `fresh_reserved` windows + neighbors, separating single- vs multi-active-chiller): out of `175` constant-pattern 24h windows (`offset 65100 s`), `142` are **single-active-chiller** (`131` eligible dev, `39` in `[15.35, 16.15] m`, `25` natural `min19`, `22` in band & `min19` — all `Q1` days `42–83`), and `33` are **multi-active-chiller** (`100100:14`, `001010:10`, `010010:8`, `100010:1`; `0` in band, `0` `min19`). Total constant-pattern dev windows = **`164`** (superseding prior `171`).
+- `MIN_ROWS = 19` is row-level `95%` quantile rank resolution (`ceil(0.95 × 20) = 19`) and is distinct from the V3.1 Addendum C planning minimum of `40` independent calibration episodes per reliability group. Seeded overrides verified strictly in `{285.95, 286.15} K`.
+- **Shortfall reported honestly**: `40` independent calibration episodes per reliability group (clean and degraded) cannot be achieved from natural recorded disjoint 24h windows alone once fit, tune, and fresh evaluation windows are held out. Calibration contract (`40`, `0.95`) was not relaxed.
+- QA audit confirmed and fixed provenance guarding (blocking `historical_reference` / `fresh_reserved` from dev generation), warm-up overlap diagnostics, positive-finite nominal setpoint checks, and explicit non-multivariate-support / correlated-proxy flags in `support_diagnostics.json`. Full pytest suite: **`26 passed`**.
+- Historical C01–C03 findings (including `0/285` Day 9 common actions) remain preserved; Day 9 is not used for training.

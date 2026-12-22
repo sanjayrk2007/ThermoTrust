@@ -1,3 +1,33 @@
+# C04 · IN_PROGRESS (Pilot PASS; Expanded Collection PARTIAL_AUDITED 89/96) · Sanjay
+
+**Gate A remains BLOCKED. Upstream reuse permission remains UNCONFIRMED.**
+
+| Component | Status |
+|---|---|
+| C04 infrastructure | **PASS** |
+| C04 real pilot (`c04_real_01/02`, commit `dbcb46f`) | **PASS** (`12/12`, `3,456` `fmi2OK` steps) |
+| C04 pilot reproducibility | **PASS** (`100%` exact SHA-256 match) |
+| C04 expanded collection (`artifacts/c04_expanded_01_resumed`) | **PARTIAL_AUDITED** (`89` completed + `7` failed + `0` pending = `96`) |
+| C04 expanded reproducibility | **NOT_RUN** |
+| Complete paired windows / paired / unpaired / failed | `43` / `86` / `3` / `7` |
+| Pytest suite | **PASS** (`42 passed`) |
+| Gate A / Upstream permission | **BLOCKED** / **UNCONFIRMED** |
+
+- **Provenance**: Pilot runs (`c04_smoke_01/02`, `c04_real_01/02`) executed at commit `dbcb46f`. Expanded initial (`38/96`) and resumed (`89/96`) runs executed from an uncommitted working tree; **no fabricated commit hash is recorded for them**.
+- **C05 Handoff Requirements for Sameer** *(do not implement in C04)*:
+  1. Start from [data/episode_eligibility_expanded_01.yaml](data/episode_eligibility_expanded_01.yaml).
+  2. Group nominal and seeded episodes strictly by `source_window_id`.
+  3. Restrict the `3` previously explored C04 pilot windows (`exp_chi3_5594700`, `exp_chi4_6545100`, `exp_chi5_3693900`) to training or exploratory development only.
+  4. Preserve the `4` `fresh_reserved` evaluation windows unopened.
+  5. Evaluate combined training-set multivariate support (not marginal range overlap alone).
+  6. Investigate regime-aware temporal splitting (`63.6%` full-range / `72.4%` `q05–q95` flow pairs are disjoint across the `43` complete pairs).
+  7. Never count repeated trajectories/seeds as independent calibration episodes.
+  8. Preserve the original `40`-episode calibration proposal pending methodology review.
+
+See [C04 manifest](handoffs/C04.yaml) and [C04 evidence record](paper/evidence/C04.md).
+
+---
+
 # C03 · Gate A blocked · Sameer
 
 Sanjay reviews. Sameer retains C03 until Gate A approval. Only then does

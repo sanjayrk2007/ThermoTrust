@@ -1,0 +1,145 @@
+schema_version: '1.0'
+checkpoint: C04_eligibility_audit
+source_manifest: data/episode_manifest_expanded.yaml
+source_manifest_sha256: 648553d9ce67cda171e24bf462232a540cd4fbea8ff6fda115203450bcef6ec8
+source_run_dir: artifacts/c04_expanded_01_resumed
+verification_report: artifacts/c04_expanded_partial_verify.json
+status: ELIGIBILITY_AUDIT_ONLY
+gate_a_status: BLOCKED
+upstream_permission: UNCONFIRMED
+assign_final_splits: false
+summary:
+  total_planned_windows: 48
+  total_planned_episodes: 96
+  completed_episodes: 89
+  failed_episodes: 7
+  complete_pair_windows_count: 43
+  paired_trajectories_count: 86
+  unpaired_successful_trajectories_count: 3
+  all_failed_source_windows_count: 5
+  previously_explored_windows_count: 3
+  unexplored_complete_pair_windows_count: 40
+window_groups:
+  complete_pair_windows:
+  - exp_chi1_12333900
+  - exp_chi1_16394700
+  - exp_chi1_16567500
+  - exp_chi1_16740300
+  - exp_chi1_20196300
+  - exp_chi1_4644300
+  - exp_chi1_4817100
+  - exp_chi1_8186700
+  - exp_chi2_10692300
+  - exp_chi2_18727500
+  - exp_chi2_19073100
+  - exp_chi2_21578700
+  - exp_chi2_5076300
+  - exp_chi2_5421900
+  - exp_chi2_8618700
+  - exp_chi2_8964300
+  - exp_chi3_17863500
+  - exp_chi3_18381900
+  - exp_chi3_5594700
+  - exp_chi3_5767500
+  - exp_chi3_9137100
+  - exp_chi3_9309900
+  - exp_chi4_15962700
+  - exp_chi4_16135500
+  - exp_chi4_20714700
+  - exp_chi4_20887500
+  - exp_chi4_6199500
+  - exp_chi4_6545100
+  - exp_chi4_9741900
+  - exp_chi5_17172300
+  - exp_chi5_17345100
+  - exp_chi5_3693900
+  - exp_chi5_6804300
+  - exp_chi5_6977100
+  - exp_chi5_7149900
+  - exp_chi6_14148300
+  - exp_chi6_14493900
+  - exp_chi6_15012300
+  - exp_chi6_15357900
+  - exp_chi6_19505100
+  - exp_chi6_19850700
+  - exp_chi6_4212300
+  - exp_chi6_7409100
+  all_failed_source_windows:
+  - exp_chi3_18209100
+  - exp_chi3_9482700
+  - exp_chi4_21233100
+  - exp_chi5_17517900
+  - exp_chi5_17690700
+  nominal_only_failure_windows:
+  - exp_chi3_9482700
+  - exp_chi4_21233100
+  seeded_only_failure_windows:
+  - exp_chi5_17690700
+  both_failed_windows:
+  - exp_chi3_18209100
+  - exp_chi5_17517900
+  previously_explored_dev_only_windows:
+  - exp_chi3_5594700
+  - exp_chi4_6545100
+  - exp_chi5_3693900
+  unexplored_complete_pair_windows:
+  - exp_chi1_12333900
+  - exp_chi1_16394700
+  - exp_chi1_16567500
+  - exp_chi1_16740300
+  - exp_chi1_20196300
+  - exp_chi1_4644300
+  - exp_chi1_4817100
+  - exp_chi1_8186700
+  - exp_chi2_10692300
+  - exp_chi2_18727500
+  - exp_chi2_19073100
+  - exp_chi2_21578700
+  - exp_chi2_5076300
+  - exp_chi2_5421900
+  - exp_chi2_8618700
+  - exp_chi2_8964300
+  - exp_chi3_17863500
+  - exp_chi3_18381900
+  - exp_chi3_5767500
+  - exp_chi3_9137100
+  - exp_chi3_9309900
+  - exp_chi4_15962700
+  - exp_chi4_16135500
+  - exp_chi4_20714700
+  - exp_chi4_20887500
+  - exp_chi4_6199500
+  - exp_chi4_9741900
+  - exp_chi5_17172300
+  - exp_chi5_17345100
+  - exp_chi5_6804300
+  - exp_chi5_6977100
+  - exp_chi5_7149900
+  - exp_chi6_14148300
+  - exp_chi6_14493900
+  - exp_chi6_15012300
+  - exp_chi6_15357900
+  - exp_chi6_19505100
+  - exp_chi6_19850700
+  - exp_chi6_4212300
+  - exp_chi6_7409100
+episode_groups:
+  unpaired_successful_trajectories:
+  - exp_chi3_9482700__seeded_0
+  - exp_chi4_21233100__seeded_0
+  - exp_chi5_17690700__nominal
+  failed_trajectories:
+  - exp_chi3_18209100__nominal
+  - exp_chi3_18209100__seeded_0
+  - exp_chi3_9482700__nominal
+  - exp_chi4_21233100__nominal
+  - exp_chi5_17517900__nominal
+  - exp_chi5_17517900__seeded_0
+  - exp_chi5_17690700__seeded_0
+notes:
+- Original data/episode_manifest_expanded.yaml is preserved unchanged.
+- No failed windows have been automatically removed or replaced.
+- The 3 previously explored C04 pilot windows remain restricted to training/exploratory
+  development in C05.
+- Statistical independence and calibration sufficiency (40 independent episodes per
+  reliability group) are NOT established.
