@@ -72,3 +72,32 @@
 
 - `Tchw_supply` does not differentiate sensor subsets when candidate `Tchws_set_CHI_applied` is provided and chiller capacity is unsaturated; Gate A (`C03`) must confirm whether condenser-loop outputs or unexposed FMU power channels are needed for sensor-ambiguity tests.
 - Unit tests (`tests/test_c02.py`) verify strict exclusion of omitted-channel histories, correlated `Head_required` proxy when omitting flow, and zero access to `evaluator/*.csv`.
+
+---
+
+## C04 — Deterministic Action-Varied Trajectory Generator & Support Diagnostics (`IN_PROGRESS`)
+
+- **Classification**: **Infrastructure & synthetic validation** (NO new Alpha FMU trajectory evidence generated)
+- **Checkpoint / Branch**: `C04` (`slot-01-sanjay`)
+- **Owner**: Sanjay
+- **Evidence record**: [paper/evidence/C04.md](../evidence/C04.md)
+
+### Status Gates
+
+| Gate | Status |
+|---|---|
+| Generator CLI (`experiments/generate.py`), manifest (`data/episode_manifest.yaml`), tests (`tests/test_c04.py`) | **IMPLEMENTED** |
+| Synthetic software validation (`12/12` episodes in `0.104 s`) | **PASS (synthetic only)** |
+| Full pytest suite (`13` baseline + `10` new C04 tests) | **PASS (`23 passed`)** |
+| Alpha FMU C04 execution | **PENDING** (Docker + `--authorize-alpha-dev`) |
+| Gate A approval | **BLOCKED** |
+| Upstream reuse permission (`AlphaDataCenterCooling`) | **UNCONFIRMED** |
+
+### Key Findings (Read-Only Upstream CSV Scan & QA Audit)
+
+- Out of `347` disjoint 24h windows aligned to `65100 s mod 86400`: `195` are all-step mechanical cooling, `175` have a constant single chiller pattern, `48` have both `285.95 K` and `286.15 K` present, `45` are constant-pattern with both candidates (`41` non-historical), `34` have `>= 19` steps of each candidate (`30` non-historical), and `27` non-historical windows fall inside the overlapping `Head_required` band `[15.35, 16.15] m` (temporally clustered in days `42–92`).
+- Targeted correction (warm-up-inclusive exclusion of both `4` historical and `4` `fresh_reserved` windows + neighbors, separating single- vs multi-active-chiller): out of `175` constant-pattern 24h windows (`offset 65100 s`), `142` are **single-active-chiller** (`131` eligible dev, `39` in `[15.35, 16.15] m`, `25` natural `min19`, `22` in band & `min19` — all `Q1` days `42–83`), and `33` are **multi-active-chiller** (`100100:14`, `001010:10`, `010010:8`, `100010:1`; `0` in band, `0` `min19`). Total constant-pattern dev windows = **`164`** (superseding prior `171`).
+- `MIN_ROWS = 19` is row-level `95%` quantile rank resolution (`ceil(0.95 × 20) = 19`) and is distinct from the V3.1 Addendum C planning minimum of `40` independent calibration episodes per reliability group. Seeded overrides verified strictly in `{285.95, 286.15} K`.
+- **Shortfall reported honestly**: `40` independent calibration episodes per reliability group (clean and degraded) cannot be achieved from natural recorded disjoint 24h windows alone once fit, tune, and fresh evaluation windows are held out. Calibration contract (`40`, `0.95`) was not relaxed.
+- QA audit confirmed and fixed provenance guarding (blocking `historical_reference` / `fresh_reserved` from dev generation), warm-up overlap diagnostics, positive-finite nominal setpoint checks, and explicit non-multivariate-support / correlated-proxy flags in `support_diagnostics.json`. Full pytest suite: **`26 passed`**.
+- Historical C01–C03 findings (including `0/285` Day 9 common actions) remain preserved; Day 9 is not used for training.

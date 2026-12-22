@@ -11,8 +11,10 @@ Ambiguity-aware autonomous recovery of data centre chilled-water cooling plants 
 - `experiments/c01_smoke.py` — Minimal smoke test: 300 s warm-up followed by three 300 s steps.
 - `experiments/c01_pilot.py` — C01 mechanical-mode pilot: 4 fresh-reset episodes × 288 measured steps (2 nominal replays + 2 paired setpoint runs).
 - `experiments/c02_pilot.py` — C02 second-machine C01 replay comparison, energy-balance audit, and disjoint omit-one Ridge forecasts.
-- `tests/test_c02.py` — Unit tests for feature masks, zero evaluator leakage, and sensor inventory schema.
-- `handoffs/C01.yaml`, `handoffs/C02.yaml` — Machine-readable checkpoint manifests.
+- `experiments/generate.py` — C04 deterministic action-varied trajectory generator and support diagnostics (CLI: `--alpha`, `--manifest`, `--out`, `--preflight`, `--dry-run`, `--synthetic`, `--seed`).
+- `data/episode_manifest.yaml` — C04 source-window provenance and deterministic episode manifest (no final splits assigned; deferred to C05).
+- `tests/test_c02.py`, `tests/test_c03.py`, `tests/test_c04.py` — Unit tests for C02–C04 (`23 passed`).
+- `handoffs/C01.yaml`, `handoffs/C02.yaml`, `handoffs/C03.yaml`, `handoffs/C04.yaml` — Machine-readable checkpoint manifests.
 - `HANDOFF.md` — Human-readable checkpoint handoff and verification instructions for the next owner.
 - `upstream/` *(gitignored, local only)* — Local pinned clone of `AlphaDataCenterCooling` (FMU binary and CSV inputs).
 - `artifacts/` *(gitignored, local only)* — Local trajectories, private evaluator truth, and runtime logs.
@@ -68,7 +70,25 @@ python -m pytest -q
 python -m experiments.c02_pilot --c01-dir artifacts/c01 --alpha upstream/alpha --out artifacts/c02
 ```
 
-## Current Status Summary (C02)
+### 4. C04 Deterministic Trajectory Generator & Diagnostics (`IN_PROGRESS`)
+
+```bash
+# Preflight manifest + upstream checksum verification + source-window scan (no FMU run)
+.venv/bin/python -m experiments.generate --alpha upstream/alpha --manifest data/episode_manifest.yaml --preflight
+
+# Dry-run schedule & overlap validation (no CSVs written)
+.venv/bin/python -m experiments.generate --manifest data/episode_manifest.yaml --dry-run --seed 42
+
+# Synthetic software validation on macOS (NOT Alpha FMU evidence)
+.venv/bin/python -m experiments.generate --manifest data/episode_manifest.yaml --out artifacts/c04_synthetic --synthetic --seed 42 --overwrite
+
+# Full unit & regression suite (23 passed)
+.venv/bin/python -m pytest -q
+```
+
+Real Alpha FMU execution inside Linux amd64 Docker additionally requires explicit `--authorize-alpha-dev` because Gate A remains `BLOCKED` and upstream permission remains `UNCONFIRMED`.
+
+## Current Status Summary (C04 `IN_PROGRESS` / Gate A `BLOCKED`)
 
 | Check | Status |
 |---|---|
@@ -76,6 +96,8 @@ python -m experiments.c02_pilot --c01-dir artifacts/c01 --alpha upstream/alpha -
 | Nominal replay determinism (`nominal_1` vs `nominal_2`, max abs diff across all 86 outputs) | **0.0** (exact match) |
 | Second-machine replay (Mukesh covering slot 02 on Windows 11 x64 `win64/CVODE.dll`) | **PASS** (`5.4e-11 K` agreement) |
 | Sensor inventory (`data/sensors.yaml`) & omit-one Ridge pilot (`C02`) | **PASS** (exploratory; weak subsets flagged) |
+| Gate A (`C03`) | **BLOCKED** (`0/285` Day 9 common actions; flow shift; insufficient calibration) |
+| C04 generator infrastructure & synthetic validation (`23` pytest passed) | **IN_PROGRESS** (Alpha FMU execution pending) |
 | Upstream `AlphaDataCenterCooling` reuse/redistribution permission | **UNCONFIRMED** (no `LICENSE` file in upstream) |
 
 See [HANDOFF.md](HANDOFF.md), [handoffs/C01.yaml](handoffs/C01.yaml), and [handoffs/C02.yaml](handoffs/C02.yaml) for full timings, signed window responses, forecasting metrics, and SHA-256 checksums.

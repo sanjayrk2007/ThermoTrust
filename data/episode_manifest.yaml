@@ -1,0 +1,316 @@
+schema_version: "1.0"
+checkpoint: C04
+status: IN_PROGRESS
+owner: Sanjay
+branch: slot-01-sanjay
+
+# Governance / Gate A status — DO NOT fabricate approval or permission.
+gate_a_status: BLOCKED
+upstream_permission: UNCONFIRMED
+alpha_revision: "1f4a704cd8ff8c3f2679fd88b1d30bdec04275d2"
+alpha_resources_manifest: "data/alpha_resources.json"
+sensors_inventory: "data/sensors.yaml"
+
+# Split assignment is explicitly deferred to C05.
+split_policy:
+  assign_final_splits: false
+  owner_checkpoint: C05
+  note: >
+    Source windows carry only descriptive provenance tags (historical_reference,
+    development_pool, fresh_reserved). Final train, tune, calibration, and test
+    splits are NOT assigned in C04.
+
+simulation:
+  communication_interval_s: 300.0
+  default_steps: 288
+  warmup_steps: 1
+  action_variable: Tchws_set_CHI
+  candidate_setpoints_k: [285.95, 286.15]
+  override_windows_inclusive_0_based:
+    window_a: [60, 89]
+    window_b: [144, 173]
+  seeded_schedule:
+    default_block_length_steps: 12
+    override_fraction: 0.35
+    warmup_guard_steps: 3
+
+targets:
+  primary_forecasting_target: Tcw_returnPipe
+  secondary_forecasting_target: Tcw_supply
+  control_tracking_target: Tchw_supply
+
+provisional_threshold:
+  channel: Tcw_returnPipe
+  upper_c: 30.0
+  source: "ThermoTrust team-selected exploratory sensitivity check"
+  filter_trajectories: false
+  safety_claim: false
+
+calibration_contract:
+  coverage: 0.95
+  minimum_independent_episodes_per_group: 40
+  note: >
+    Source scan of Initialization_actions.csv (347 disjoint 24h windows aligned to
+    65100 s mod 86400) yields 45 constant-pattern mechanical-cooling windows with
+    both 285.95 K and 286.15 K present (34 with >=19 steps of each). Meeting 40
+    independent calibration episodes per reliability group (clean AND degraded) is
+    NOT achievable from natural disjoint recorded windows alone once fit, tune, and
+    fresh evaluation windows are held out.
+
+# Curated disjoint 24h source windows (0-based aligned to 65100 s mod 86400).
+# Selected strictly from recorded operating regimes and Head_required overlap
+# (no forecast-error or common-action cherry-picking; Day 9 is preserved as
+# historical_reference and never used for training).
+source_windows:
+  # Historical C01/C02/C03 reference windows (NOT for training over Day 9)
+  - source_window_id: ref_c01_day
+    start_time_s: 2743500.0
+    steps: 288
+    chiller_pattern: "001000"
+    recorded_setpoint_counts: { "285.95": 45, "286.15": 88 }
+    head_required_range_m: [15.6568, 17.6789]
+    regime_group: "head_15p4_16p1_and_transition"
+    provenance_tag: historical_reference
+    note: "Used in C01 and C02 pilot folds."
+
+  - source_window_id: ref_c03_day7
+    start_time_s: 3348300.0
+    steps: 288
+    chiller_pattern: "000100"
+    recorded_setpoint_counts: { "285.95": 70, "286.15": 67 }
+    head_required_range_m: [20.8829, 21.1173]
+    regime_group: "head_20p5_21p1"
+    provenance_tag: historical_reference
+    note: "C03 fit day; flow disjoint from Day 9."
+
+  - source_window_id: ref_c03_day8
+    start_time_s: 3434700.0
+    steps: 288
+    chiller_pattern: "000100"
+    recorded_setpoint_counts: { "285.95": 47, "286.15": 83 }
+    head_required_range_m: [20.5063, 21.1062]
+    regime_group: "head_20p5_21p1"
+    provenance_tag: historical_reference
+    note: "C03 calibration day."
+
+  - source_window_id: ref_c03_day9
+    start_time_s: 3521100.0
+    steps: 288
+    chiller_pattern: "000100"
+    recorded_setpoint_counts: { "285.95": 49, "286.15": 86 }
+    head_required_range_m: [20.4973, 20.6242]
+    regime_group: "head_20p5_21p1"
+    provenance_tag: historical_reference
+    note: "C03 evaluation day; preserved and NEVER trained on to reverse C03."
+
+  # Overlapping Head_required ~15.4-16.1 m development pool (disjoint from C01-C03)
+  - source_window_id: dev_chi5_3693900
+    start_time_s: 3693900.0
+    steps: 288
+    chiller_pattern: "000010"
+    recorded_setpoint_counts: { "285.95": 39, "286.15": 99 }
+    head_required_range_m: [15.7449, 15.8912]
+    regime_group: "head_15p4_16p1"
+    provenance_tag: development_pool
+
+  - source_window_id: dev_chi6_4298700
+    start_time_s: 4298700.0
+    steps: 288
+    chiller_pattern: "000001"
+    recorded_setpoint_counts: { "285.95": 34, "286.15": 111 }
+    head_required_range_m: [15.6690, 16.0125]
+    regime_group: "head_15p4_16p1"
+    provenance_tag: development_pool
+
+  - source_window_id: dev_chi6_4385100
+    start_time_s: 4385100.0
+    steps: 288
+    chiller_pattern: "000001"
+    recorded_setpoint_counts: { "285.95": 43, "286.15": 102 }
+    head_required_range_m: [15.6611, 15.9962]
+    regime_group: "head_15p4_16p1"
+    provenance_tag: development_pool
+
+  - source_window_id: dev_chi1_4730700
+    start_time_s: 4730700.0
+    steps: 288
+    chiller_pattern: "100000"
+    recorded_setpoint_counts: { "285.95": 26, "286.15": 114 }
+    head_required_range_m: [15.3773, 15.5384]
+    regime_group: "head_15p4_16p1"
+    provenance_tag: development_pool
+
+  - source_window_id: dev_chi1_4817100
+    start_time_s: 4817100.0
+    steps: 288
+    chiller_pattern: "100000"
+    recorded_setpoint_counts: { "285.95": 42, "286.15": 105 }
+    head_required_range_m: [15.3810, 15.8179]
+    regime_group: "head_15p4_16p1"
+    provenance_tag: development_pool
+
+  - source_window_id: dev_chi2_5076300
+    start_time_s: 5076300.0
+    steps: 288
+    chiller_pattern: "010000"
+    recorded_setpoint_counts: { "285.95": 34, "286.15": 98 }
+    head_required_range_m: [15.4221, 15.8926]
+    regime_group: "head_15p4_16p1"
+    provenance_tag: development_pool
+
+  - source_window_id: dev_chi3_5594700
+    start_time_s: 5594700.0
+    steps: 288
+    chiller_pattern: "001000"
+    recorded_setpoint_counts: { "285.95": 44, "286.15": 99 }
+    head_required_range_m: [15.6303, 15.7294]
+    regime_group: "head_15p4_16p1"
+    provenance_tag: development_pool
+
+  - source_window_id: dev_chi3_5940300
+    start_time_s: 5940300.0
+    steps: 288
+    chiller_pattern: "001000"
+    recorded_setpoint_counts: { "285.95": 35, "286.15": 119 }
+    head_required_range_m: [15.6682, 15.9753]
+    regime_group: "head_15p4_16p1"
+    provenance_tag: development_pool
+
+  - source_window_id: dev_chi4_6285900
+    start_time_s: 6285900.0
+    steps: 288
+    chiller_pattern: "000100"
+    recorded_setpoint_counts: { "285.95": 28, "286.15": 116 }
+    head_required_range_m: [15.8206, 15.8891]
+    regime_group: "head_15p4_16p1"
+    provenance_tag: development_pool
+
+  - source_window_id: dev_chi4_6545100
+    start_time_s: 6545100.0
+    steps: 288
+    chiller_pattern: "000100"
+    recorded_setpoint_counts: { "285.95": 47, "286.15": 96 }
+    head_required_range_m: [15.4878, 15.9651]
+    regime_group: "head_15p4_16p1"
+    provenance_tag: development_pool
+
+  # Fresh evaluation windows reserved for future experiments (DO NOT use in C04 tuning/training)
+  - source_window_id: fresh_chi6_7581900
+    start_time_s: 7581900.0
+    steps: 288
+    chiller_pattern: "000001"
+    recorded_setpoint_counts: { "285.95": 29, "286.15": 122 }
+    head_required_range_m: [16.0064, 16.0740]
+    regime_group: "head_15p4_16p1"
+    provenance_tag: fresh_reserved
+
+  - source_window_id: fresh_chi6_7668300
+    start_time_s: 7668300.0
+    steps: 288
+    chiller_pattern: "000001"
+    recorded_setpoint_counts: { "285.95": 37, "286.15": 104 }
+    head_required_range_m: [15.9241, 16.0687]
+    regime_group: "head_15p4_16p1"
+    provenance_tag: fresh_reserved
+
+  - source_window_id: fresh_chi1_7927500
+    start_time_s: 7927500.0
+    steps: 288
+    chiller_pattern: "100000"
+    recorded_setpoint_counts: { "285.95": 33, "286.15": 118 }
+    head_required_range_m: [15.8082, 15.8920]
+    regime_group: "head_15p4_16p1"
+    provenance_tag: fresh_reserved
+
+  - source_window_id: fresh_chi1_8013900
+    start_time_s: 8013900.0
+    steps: 288
+    chiller_pattern: "100000"
+    recorded_setpoint_counts: { "285.95": 21, "286.15": 132 }
+    head_required_range_m: [15.7990, 15.8720]
+    regime_group: "head_15p4_16p1"
+    provenance_tag: fresh_reserved
+
+# Planned deterministic C04 development episodes.
+# Repeated seeds over the same source_window_id share that ID and DO NOT
+# increase the independent source-window count in diagnostics.
+episodes:
+  - episode_id: dev_chi3_5594700__nominal
+    source_window_id: dev_chi3_5594700
+    schedule_mode: nominal
+    seed_offset: 0
+    description: "Nominal recorded-action baseline on CHI03 overlapping head window."
+
+  - episode_id: dev_chi3_5594700__pair_lh
+    source_window_id: dev_chi3_5594700
+    schedule_mode: paired_low_high
+    seed_offset: 1
+    description: "Paired override: 285.95 K in [60,89], 286.15 K in [144,173]."
+
+  - episode_id: dev_chi3_5594700__pair_hl
+    source_window_id: dev_chi3_5594700
+    schedule_mode: paired_high_low
+    seed_offset: 2
+    description: "Paired override: 286.15 K in [60,89], 285.95 K in [144,173]."
+
+  - episode_id: dev_chi3_5594700__seeded_0
+    source_window_id: dev_chi3_5594700
+    schedule_mode: seeded_bounded
+    seed_offset: 10
+    block_length_steps: 12
+    override_fraction: 0.35
+    description: "Seeded block-bounded override using [285.95, 286.15] K."
+
+  - episode_id: dev_chi3_5594700__seeded_1
+    source_window_id: dev_chi3_5594700
+    schedule_mode: seeded_bounded
+    seed_offset: 11
+    block_length_steps: 12
+    override_fraction: 0.35
+    description: "Second seed over same source window (grouped; NOT independent)."
+
+  - episode_id: dev_chi4_6545100__nominal
+    source_window_id: dev_chi4_6545100
+    schedule_mode: nominal
+    seed_offset: 20
+    description: "Nominal recorded-action replay on CHI04 overlapping head window."
+
+  - episode_id: dev_chi4_6545100__pair_lh
+    source_window_id: dev_chi4_6545100
+    schedule_mode: paired_low_high
+    seed_offset: 21
+    description: "Paired override: 285.95 K in [60,89], 286.15 K in [144,173]."
+
+  - episode_id: dev_chi4_6545100__pair_hl
+    source_window_id: dev_chi4_6545100
+    schedule_mode: paired_high_low
+    seed_offset: 22
+    description: "Paired override: 286.15 K in [60,89], 285.95 K in [144,173]."
+
+  - episode_id: dev_chi5_3693900__nominal
+    source_window_id: dev_chi5_3693900
+    schedule_mode: nominal
+    seed_offset: 30
+    description: "Nominal recorded-action replay on CHI05 overlapping head window."
+
+  - episode_id: dev_chi5_3693900__seeded_0
+    source_window_id: dev_chi5_3693900
+    schedule_mode: seeded_bounded
+    seed_offset: 31
+    block_length_steps: 12
+    override_fraction: 0.35
+    description: "Seeded block-bounded override using [285.95, 286.15] K."
+
+  - episode_id: dev_chi6_4385100__nominal
+    source_window_id: dev_chi6_4385100
+    schedule_mode: nominal
+    seed_offset: 40
+    description: "Nominal recorded-action replay on CHI06 overlapping head window."
+
+  - episode_id: dev_chi6_4385100__seeded_0
+    source_window_id: dev_chi6_4385100
+    schedule_mode: seeded_bounded
+    seed_offset: 41
+    block_length_steps: 12
+    override_fraction: 0.35
+    description: "Seeded block-bounded override using [285.95, 286.15] K."

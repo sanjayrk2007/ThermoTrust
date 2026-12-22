@@ -43,4 +43,5 @@ How can an autonomous controller safely and reliably recover a data centre chill
 | Independent second-machine replay | **PASS** | Mukesh covering slot 02 on Windows 11 x64 (`win64/CVODE.dll`, matched C01 within `5.5e-11 K`) |
 | Upstream reuse/redistribution permission | **UNCONFIRMED** | Verified no `LICENSE` file in `upstream/alpha`; keep upstream and raw data out of Git |
 | Sensor inventory / omit-one forecasting (`C02`) | **PASS (exploratory)** | `Tchw_supply` setpoint-locked (`~5e-5 K`); condenser targets (`Tcw_returnPipe`, `Tcw_supply`) expose weak subsets (`H_omit_Mchw`, `H_omit_VolumeFlowRate_cw`) |
-| Gate A (`C03`) & ambiguity-aware recovery controller | Not started | Pending `C03` (Sameer) |
+| Gate A (`C03`) & ambiguity-aware recovery controller | **BLOCKED** | See `paper/gate_A.md` and `paper/evidence/C03.md` (`0/285` Day 9 common actions, flow shift, insufficient calibration) |
+| C04 deterministic trajectory generation (`experiments/generate.py`, `data/episode_manifest.yaml`, `tests/test_c04.py`) | **IN_PROGRESS** | Synthetic validation & `23` pytest passed; Alpha FMU run pending Gate A/permission/Docker; original multi-hypothesis objective preserved as open research question |

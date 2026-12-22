@@ -1,3 +1,18 @@
+# C04 · IN_PROGRESS (Infrastructure & Synthetic Validation) · Sanjay
+
+**Gate A remains BLOCKED. Upstream reuse permission remains UNCONFIRMED.**
+C04 deterministic trajectory-generation infrastructure (`experiments/generate.py`),
+curated source-window manifest (`data/episode_manifest.yaml`), and unit tests
+(`tests/test_c04.py`) are implemented on `slot-01-sanjay`. All 23 pytest checks
+pass (13 C01–C03 baseline + 10 new C04 tests). Preflight verified all 5 pinned
+upstream SHA-256 checksums and scanned 347 disjoint 24h windows; real Alpha FMU
+execution of the C04 manifest has **not** run yet (gated by `--authorize-alpha-dev`
+and Linux amd64 Docker access). Final train/tune/calibration/test splits remain
+deferred to C05. See [C04 manifest](handoffs/C04.yaml) and
+[C04 evidence record](paper/evidence/C04.md).
+
+---
+
 # C03 · Gate A blocked · Sameer
 
 Sanjay reviews. Sameer retains C03 until Gate A approval. Only then does

@@ -1,0 +1,332 @@
+"""Unit tests for C04 deterministic trajectory generation and support diagnostics."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+from experiments.c01_pilot import SETPOINT_HIGH_K, SETPOINT_LOW_K, WINDOW_A, WINDOW_B
+from experiments.generate import (
+    DEFAULT_EPISODE_MANIFEST,
+    OBSERVATION_FIELDS,
+    SyntheticPlantAdapter,
+    _build_synthetic_inputs,
+    compute_support_diagnostics,
+    detect_overlapping_windows,
+    generate_action_schedule,
+    load_episode_manifest,
+    main as generate_main,
+    run_episode,
+    validate_candidate_action,
+    validate_episode_manifest,
+)
+from plant.adapter import COMMUNICATION_INTERVAL_S, sha256_file
+
+
+def _mini_manifest(tmp_path: Path, **overrides) -> Path:
+    base = {
+        "schema_version": "1.0",
+        "checkpoint": "C04",
+        "gate_a_status": "BLOCKED",
+        "upstream_permission": "UNCONFIRMED",
+        "simulation": {
+            "communication_interval_s": 300.0,
+            "default_steps": 288,
+            "candidate_setpoints_k": [SETPOINT_LOW_K, SETPOINT_HIGH_K],
+            "seeded_schedule": {"warmup_guard_steps": 3},
+        },
+        "split_policy": {"assign_final_splits": False},
+        "source_windows": [
+            {
+                "source_window_id": "win_a",
+                "start_time_s": 3693900.0,
+                "steps": 288,
+                "chiller_pattern": "000010",
+                "head_required_range_m": [15.7, 15.85],
+            },
+            {
+                "source_window_id": "win_b",
+                "start_time_s": 4298700.0,
+                "steps": 288,
+                "chiller_pattern": "000001",
+                "head_required_range_m": [15.68, 15.9],
+            },
+        ],
+        "episodes": [
+            {"episode_id": "win_a__nom", "source_window_id": "win_a", "schedule_mode": "nominal", "seed_offset": 0},
+            {"episode_id": "win_a__pair_lh", "source_window_id": "win_a", "schedule_mode": "paired_low_high", "seed_offset": 1},
+            {"episode_id": "win_a__seed_0", "source_window_id": "win_a", "schedule_mode": "seeded_bounded", "seed_offset": 10},
+            {"episode_id": "win_b__seed_0", "source_window_id": "win_b", "schedule_mode": "seeded_bounded", "seed_offset": 20},
+        ],
+    }
+    base.update(overrides)
+    import yaml
+
+    path = tmp_path / "manifest.yaml"
+    path.write_text(yaml.safe_dump(base, sort_keys=False), encoding="utf-8")
+    return path
+
+
+def test_real_manifest_valid_and_no_final_splits() -> None:
+    manifest = load_episode_manifest(DEFAULT_EPISODE_MANIFEST)
+    validated = validate_episode_manifest(manifest)
+    assert validated["step_s"] == COMMUNICATION_INTERVAL_S
+    assert len(validated["episodes"]) >= 8
+    assert manifest["gate_a_status"] == "BLOCKED"
+    assert manifest["upstream_permission"] == "UNCONFIRMED"
+    assert manifest["split_policy"]["assign_final_splits"] is False
+
+
+def test_deterministic_repeated_schedules() -> None:
+    spec = {
+        "schedule_mode": "seeded_bounded",
+        "steps": 288,
+        "seed_offset": 7,
+        "block_length_steps": 12,
+        "override_fraction": 0.4,
+    }
+    s1 = generate_action_schedule(spec, base_seed=42)
+    s2 = generate_action_schedule(spec, base_seed=42)
+    s3 = generate_action_schedule(spec, base_seed=99)
+    assert s1 == s2
+    assert s1 != s3
+    assert all(v is None or v in (SETPOINT_LOW_K, SETPOINT_HIGH_K) for v in s1)
+    assert all(v is None for v in s1[:3])  # warmup guard preserved
+
+    pair_lh = generate_action_schedule({"schedule_mode": "paired_low_high", "steps": 288}, base_seed=0)
+    assert all(pair_lh[i] == SETPOINT_LOW_K for i in range(WINDOW_A[0], WINDOW_A[1] + 1))
+    assert all(pair_lh[i] == SETPOINT_HIGH_K for i in range(WINDOW_B[0], WINDOW_B[1] + 1))
+
+
+def test_valid_and_invalid_actions() -> None:
+    assert validate_candidate_action(SETPOINT_LOW_K) == SETPOINT_LOW_K
+    assert validate_candidate_action(SETPOINT_HIGH_K) == SETPOINT_HIGH_K
+    with pytest.raises(ValueError):
+        validate_candidate_action(284.0)
+    with pytest.raises(ValueError):
+        validate_candidate_action(float("nan"))
+    with pytest.raises(ValueError):
+        validate_candidate_action(float("inf"))
+
+
+def test_duplicate_episode_ids_rejected(tmp_path: Path) -> None:
+    m_path = _mini_manifest(
+        tmp_path,
+        episodes=[
+            {"episode_id": "dup", "source_window_id": "win_a", "schedule_mode": "nominal"},
+            {"episode_id": "dup", "source_window_id": "win_b", "schedule_mode": "nominal"},
+        ],
+    )
+    with pytest.raises(ValueError, match="Duplicate episode_id"):
+        validate_episode_manifest(load_episode_manifest(m_path))
+
+
+def test_overlapping_source_windows_detected(tmp_path: Path) -> None:
+    overlaps = detect_overlapping_windows(
+        [("w1", 0.0, 86400.0), ("w2", 43200.0, 129600.0), ("w3", 86400.0, 172800.0)]
+    )
+    assert len(overlaps) == 2
+    assert overlaps[0]["window_a"] == "w1"
+    assert overlaps[0]["window_b"] == "w2"
+    assert overlaps[0]["overlap_seconds"] == 43200.0
+    assert overlaps[1]["window_a"] == "w2"
+    assert overlaps[1]["window_b"] == "w3"
+    assert overlaps[1]["overlap_seconds"] == 43200.0
+
+    m_path = _mini_manifest(
+        tmp_path,
+        source_windows=[
+            {"source_window_id": "w1", "start_time_s": 3693900.0, "steps": 288},
+            {"source_window_id": "w2", "start_time_s": 3693900.0 + 300.0 * 10, "steps": 288},
+        ],
+    )
+    with pytest.raises(ValueError, match="Overlapping source windows"):
+        validate_episode_manifest(load_episode_manifest(m_path))
+
+
+def test_timestamps_fresh_reset_and_evaluator_isolation(tmp_path: Path) -> None:
+    start_s = 3693900.0
+    steps = 20
+    actions, dists = _build_synthetic_inputs(start_s, steps, seed=1)
+    adapter = SyntheticPlantAdapter(actions_by_time=actions, disturbances_by_time=dists)
+    win = {"source_window_id": "win_a", "start_time_s": start_s, "steps": steps}
+    ep1 = {"episode_id": "ep1", "source_window_id": "win_a", "schedule_mode": "nominal", "steps": steps}
+    ep2 = {"episode_id": "ep2", "source_window_id": "win_a", "schedule_mode": "nominal", "steps": steps}
+
+    meta1, obs1 = run_episode(adapter, ep1, win, actions, [None] * steps, 42, tmp_path)
+    meta2, _ = run_episode(adapter, ep2, win, actions, [None] * steps, 42, tmp_path)
+    assert adapter.reset_count == 2  # fresh reset per episode
+    assert meta1["observation_sha256"] == meta2["observation_sha256"]
+    assert meta1["evaluator_sha256"] == meta2["evaluator_sha256"]
+
+    obs_df = pd.read_csv(tmp_path / meta1["observation_file"])
+    eval_df = pd.read_csv(tmp_path / meta1["evaluator_file"])
+    assert list(obs_df.columns) == list(OBSERVATION_FIELDS)
+    assert "evaluator_only_synthetic" not in obs_df.columns
+    assert "P_Chillers_sum" not in obs_df.columns
+    assert "evaluator_only_synthetic" in eval_df.columns
+    assert (obs_df["obs_time_s"] - obs_df["action_time_s"] == 300.0).all()
+    assert (obs_df["action_time_s"].diff().dropna() == 300.0).all()
+    assert len(obs1) == steps
+
+    # Overwrite protection
+    with pytest.raises(FileExistsError):
+        run_episode(adapter, ep1, win, actions, [None] * steps, 42, tmp_path, overwrite=False)
+
+
+def test_missing_channel_invalid_value_and_failed_fmi_step(tmp_path: Path) -> None:
+    start_s = 3693900.0
+    steps = 10
+    actions, dists = _build_synthetic_inputs(start_s, steps, seed=2)
+    win = {"source_window_id": "win_a", "start_time_s": start_s, "steps": steps}
+    ep = {"episode_id": "bad", "source_window_id": "win_a", "schedule_mode": "nominal", "steps": steps}
+
+    with pytest.raises(ValueError, match="Missing required runtime observation channels"):
+        run_episode(
+            SyntheticPlantAdapter(actions, dists, missing_channel="Mchw"),
+            ep, win, actions, [None] * steps, 42, tmp_path / "m",
+        )
+    with pytest.raises(ValueError, match="non-finite observation value"):
+        run_episode(
+            SyntheticPlantAdapter(actions, dists, nan_at_step=3),
+            ep, win, actions, [None] * steps, 42, tmp_path / "n",
+        )
+    with pytest.raises(RuntimeError, match="FMU doStep failed"):
+        run_episode(
+            SyntheticPlantAdapter(actions, dists, fail_at_step=2),
+            ep, win, actions, [None] * steps, 42, tmp_path / "f",
+        )
+    # Failed episode must not leave partial CSVs behind
+    assert not (tmp_path / "f" / "observations" / "bad.csv").exists()
+
+
+def test_reproducible_output_hashes_and_grouping_diagnostics(tmp_path: Path) -> None:
+    m_path = _mini_manifest(tmp_path)
+    out1 = tmp_path / "run1"
+    out2 = tmp_path / "run2"
+    rc1 = generate_main(["--manifest", str(m_path), "--out", str(out1), "--synthetic", "--seed", "42"])
+    rc2 = generate_main(["--manifest", str(m_path), "--out", str(out2), "--synthetic", "--seed", "42"])
+    assert rc1 == 0 and rc2 == 0
+
+    r1 = json.loads((out1 / "runtime.json").read_text(encoding="utf-8"))
+    r2 = json.loads((out2 / "runtime.json").read_text(encoding="utf-8"))
+    assert r1["status"] == "COMPLETED"
+    for e1, e2 in zip(r1["episodes"], r2["episodes"]):
+        assert e1["observation_sha256"] == e2["observation_sha256"]
+        assert e1["evaluator_sha256"] == e2["evaluator_sha256"]
+        assert sha256_file(out1 / e1["observation_file"]) == e1["observation_sha256"]
+
+    diag = json.loads((out1 / "support_diagnostics.json").read_text(encoding="utf-8"))
+    # 4 episodes over 2 source windows -> repeated seeds must NOT inflate independent count
+    assert diag["total_episodes"] == 4
+    assert diag["independent_source_window_count"] == 2
+    assert diag["repeated_seed_episodes"] == 2
+    assert diag["calibration_feasibility"]["clean_group_shortfall"] == 38
+    assert diag["calibration_feasibility"]["achievable_from_current_run"] is False
+    assert diag["final_splits_assigned"] is False
+
+
+def test_flow_support_mismatch_detection() -> None:
+    rows_lo = [
+        {
+            "action_time_s": 0.0,
+            "obs_time_s": 300.0,
+            "VolumeFlowRate_cw": 0.163 + 0.001 * i,
+            "Tchws_set_CHI_applied": SETPOINT_LOW_K,
+            "Tchw_supply": 285.95,
+            "Tcw_supply": 298.0,
+            "Tcw_returnPipe": 303.0,
+            "Twb_outside": 290.0,
+            "Mchw": 120.0,
+            "Tchw_r": 291.0,
+        }
+        for i in range(5)
+    ]
+    rows_hi = [dict(r, action_time_s=86400.0, obs_time_s=86700.0, VolumeFlowRate_cw=0.173 + 0.0005 * i) for i, r in enumerate(rows_lo)]
+    meta = [
+        {"episode_id": "e1", "source_window_id": "day7"},
+        {"episode_id": "e2", "source_window_id": "day9"},
+    ]
+    sw = {
+        "day7": {"chiller_pattern": "000100"},
+        "day9": {"chiller_pattern": "000100"},
+    }
+    diag = compute_support_diagnostics({"e1": rows_lo, "e2": rows_hi}, meta, sw)
+    assert diag["disjoint_flow_window_pairs"] == 1
+    assert diag["pairwise_flow_overlap"][0]["is_disjoint"] is True
+    assert diag["pairwise_flow_overlap"][0]["overlap_width"] == 0.0
+
+
+def test_incomplete_execution_and_alpha_auth_guard(tmp_path: Path) -> None:
+    m_path = _mini_manifest(tmp_path)
+    out = tmp_path / "partial"
+    # First run creates win_a__nom only
+    assert generate_main(["--manifest", str(m_path), "--out", str(out), "--synthetic", "--max-episodes", "1"]) == 0
+    # Second run without --overwrite fails on existing win_a__nom
+    rc = generate_main(["--manifest", str(m_path), "--out", str(out), "--synthetic"])
+    assert rc == 1
+    rt = json.loads((out / "runtime.json").read_text(encoding="utf-8"))
+    assert rt["status"] == "FAILED"
+    assert rt["failure"]["type"] == "FileExistsError"
+
+    # Real Alpha execution refused without explicit acknowledgement flag
+    rc_alpha = generate_main(["--manifest", str(m_path), "--alpha", "upstream/alpha", "--out", str(tmp_path / "alpha_out")])
+    assert rc_alpha == 2
+
+
+def test_protected_windows_blocked_from_dev_generation(tmp_path: Path) -> None:
+    for tag in ("historical_reference", "fresh_reserved"):
+        m_path = _mini_manifest(
+            tmp_path,
+            source_windows=[
+                {
+                    "source_window_id": "protected_win",
+                    "start_time_s": 3521100.0,
+                    "steps": 288,
+                    "provenance_tag": tag,
+                }
+            ],
+            episodes=[
+                {
+                    "episode_id": "should_fail",
+                    "source_window_id": "protected_win",
+                    "schedule_mode": "nominal",
+                }
+            ],
+        )
+        with pytest.raises(ValueError, match="protected window"):
+            validate_episode_manifest(load_episode_manifest(m_path))
+
+
+def test_active_c04_episodes_have_zero_warmup_overlap_and_non_multivariate_flag() -> None:
+    from experiments.generate import detect_overlapping_windows
+
+    manifest = load_episode_manifest(DEFAULT_EPISODE_MANIFEST)
+    validated = validate_episode_manifest(manifest)
+    active_wids = sorted({e["source_window_id"] for e in validated["episodes"]})
+    assert len(active_wids) == 4
+    sw = validated["source_windows"]
+    warmup_ivs = [
+        (wid, sw[wid]["start_time_s"] - COMMUNICATION_INTERVAL_S, sw[wid]["end_time_s"])
+        for wid in active_wids
+    ]
+    assert detect_overlapping_windows(warmup_ivs) == []
+    # Confirm none of the historical/reserved windows are referenced by episodes
+    for wid in active_wids:
+        assert sw[wid]["provenance_tag"] == "development_pool"
+
+
+def test_synthetic_cannot_be_mislabeled_as_alpha_fmu(tmp_path: Path) -> None:
+    m_path = _mini_manifest(tmp_path)
+    out = tmp_path / "syn"
+    assert generate_main(["--manifest", str(m_path), "--out", str(out), "--synthetic"]) == 0
+    rt = json.loads((out / "runtime.json").read_text(encoding="utf-8"))
+    diag = json.loads((out / "support_diagnostics.json").read_text(encoding="utf-8"))
+    assert rt["execution_mode"] == "synthetic"
+    assert rt["evidence_tier"] == "synthetic_software_validation"
+    assert diag["range_overlap_implies_multivariate_support"] is False
+    assert diag["head_required_is_correlated_proxy"] is True
+
