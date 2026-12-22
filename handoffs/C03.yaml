@@ -17,7 +17,8 @@ upstream_source:
 status:
   exploratory: true
   gate_A: BLOCKED
-  handbook_alignment: BLOCKED
+  handbook_review: V3.1 Addenda B and C
+  episode_calibration: BLOCKED
   historical_two_machine_replay: PASS
   local_fmi_replay: PASS
   simulator_common_action: BLOCKED
@@ -29,6 +30,7 @@ commands:
   preflight: python -m experiments.c03_pilot --alpha upstream/alpha --preflight
   pilot: python -m experiments.c03_pilot --alpha upstream/alpha
   support: python -m experiments.c03_support
+  limits: python -m experiments.c03_limits
   tests: python -m pytest -q
 references:
   - HANDOFF.md
@@ -38,6 +40,7 @@ references:
   - experiments/c03_pilot.py
   - tests/test_c03.py
   - experiments/c03_support.py
+  - experiments/c03_limits.py
 results:
   c01_fmi_ok_steps: 1152
   c02_subset_runs: 72
@@ -47,4 +50,28 @@ results:
   candidate_decisions: 285
   common_actions_available_at_decisions: 0
   fallback_response_wall_s: 1.321197
-  reason: Day 9 condenser flow outside day 7 range and approved limits missing
+  reason: Day 9 condenser flow outside day 7 range and insufficient calibration
+  upper_temperature_c: 30.0
+  threshold_source: Mentor via Sameer, post-replay, mentor did not specify loop
+  provisional_channel: Tcw_returnPipe
+  return_steps_over_limit: 275
+  origins_passing_upper_envelope: 0
+  independent_clean_calibration_days: 1
+  independent_degraded_calibration_days: 0
+input_manifest: data/alpha_resources.json
+input_hashes:
+  data/alpha_resources.json: 1de7a6e30c9d76d1f552921e6f97b3860da05d6bea715e7181ea7b2947f2259b
+  data/sensors.yaml: 4e8c82f593a804b2c7e267ea01ead51a0f3ebc0d3021b2fb794ad828846a3070
+  configs/plant.yaml: 0f7412c1bda2a1a8ef51fac3dfe1692a905920f87dabfc83fd2bd25c557eee0b
+output_hashes:
+  artifacts/environment.txt: edc510a8be6aea441ad8e9beaecc33a704bad83d06c81daf052a9888d537e9fc
+  artifacts/smoke.log: 7987e84ab2a11843a1ba35231fd37886d55c568371e07c8e828eb4f066c9e805
+  artifacts/c01/runtime.json: 52f850ade333fb95cf474a243da034edba1491612f6ecb6536579fe310a8a0a3
+  artifacts/c02/c02_results.json: 7ece96579ad91291fb874107a5ffd24abed412e39786261495ef14c8fd316afa
+  artifacts/c02/per_action_errors.csv: 04b7383ad41a4bda92b3b6da67f9841fa2342b29b064d390e692a9a4ce1f5811
+  artifacts/c02/per_subset_errors.csv: 5d36a0a35ad004f037c225c761de6c79b3b0ed77f0e0f8464b72d866321e12f6
+  artifacts/c03/metrics.csv: d689749557f7325d0581f0267dbae9cf72a4fea9f2c3f54e3a80182aca0dc678
+  artifacts/c03/shadow.json: cee005b12713789028f4518fa7359f57a43d90c603f3125d12426ec409dd6289
+  artifacts/support.json: a8da1c386e3b735b8f6500c762637451a54ce80cef695fc8958a1a3b74d121e3
+  artifacts/limits.json: f70aae2b3bdd0b5b6e77de4b6b98f8db897ec01a27d4d70412525bdf74b71943
+  artifacts/run.log: 5aeb744e3674ea03fc26e45ae774debad1e9b2af44f32e7ecdb379109bd99542

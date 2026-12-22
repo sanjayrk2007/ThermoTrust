@@ -121,3 +121,36 @@ def test_flow_shift_vetoes_even_when_flow_omission_is_in_range():
         counts = summary[str(action)]
         assert counts["H_omit_VolumeFlowRate_cw"] == 77
         assert counts["H0_full"] == counts["H_omit_Mchw"] == 0
+
+
+def test_episode_rank_and_sparse_groups():
+    from experiments.c03_limits import episode_radius
+
+    assert episode_radius({"day8": 0.1}) is None
+    assert episode_radius({i: i for i in range(39)}) is None
+    assert episode_radius({i: i for i in range(40)}) == 38
+    assert episode_radius({i: np.nan for i in range(40)}) is None
+
+
+def test_mentor_upper_limit_units():
+    from experiments.c03_limits import thermal_metrics
+
+    limit = CONFIG["mentor_threshold"]["upper_c"]
+    assert limit == 30
+    assert thermal_metrics([303.15, 304.15, 302.15], limit) == dict(
+        above_steps=1, minutes=5, degree_minutes=5, peak_excess_c=1)
+    with pytest.raises(ValueError):
+        thermal_metrics([np.nan], limit)
+
+
+def test_return_only_diagnostic_never_overrides_missing_support():
+    from experiments.c03_limits import upper_screen
+
+    days = fixture()
+    models, _ = audit(days)
+    channel = CONFIG["mentor_threshold"]["channel"]
+    assert channel == "Tcw_returnPipe"
+    assert upper_screen(days[2], models, channel, 30)["285.95"]["upper_and_range"] == 0
+    assert upper_screen(days[2], models, channel, 31)["285.95"]["upper_and_range"] == 77
+    del models["H_omit_Mchw", ACTIONS[0]]
+    assert upper_screen(days[2], models, channel, 31)["285.95"]["upper_and_range"] == 0

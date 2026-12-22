@@ -12,3 +12,12 @@ approved_operating_limits_k: null
 approved_limit_source: null
 approved_fallback: null
 permission: UNCONFIRMED
+# Mentor's value relayed by Sameer after replay. No retroactive approval.
+mentor_threshold:
+  upper_c: 30.0
+  channel: Tcw_returnPipe  # Provisional choice by Sameer, not mentor-specified
+  provisional: true
+  source: Sameer, 2026-12-22
+calibration_contract:
+  coverage: 0.95
+  minimum_episodes_per_group: 40  # V3.1 Addendum C planning minimum

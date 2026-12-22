@@ -8,31 +8,28 @@ Neither a successful software test nor an observation box establishes safety.
 
 ## Addendum B evidence register
 
-The V3.1 handbook is external per [project notes](raw_materials/idea_sparse.md).
-No copy was located in the repo, local search, saved files or relevant email
-attachments. Addenda B–C reconciliation is **BLOCKED**. This register covers
-the supplied requirements. Exact item numbering, completeness and the
-identities behind B5–B7 remain unverified.
+Handbook V3.1 Addenda B–C reviewed on 22 December. Repository
+assignments supersede the original rotation. Sameer owns C03, Mukesh
+completed C02 and Sanjay reviews. Target review date 27 December 2026.
 
-| Check | Status | Evidence and scope |
+| Addendum B criterion | Status | Evidence and remaining conditions |
 |---|---|---|
-| Two-machine replay | PASS | [C01](../handoffs/C01.yaml), [C02](evidence/C02.md), historical only |
-| Pinned resources and mechanical windows | PASS | [C03 preflight](evidence/C03.md), five matching hashes |
-| Fresh C01 and C02 simulation | PASS | [Linux replay](evidence/C03.md), C02 additional-day statuses unavailable |
-| Two distinct interventions | PASS | [C01 paired response](../handoffs/C01.yaml), all three responses above zero replay noise |
-| Operating limits and action authority | BLOCKED | [Plant config](../configs/plant.yaml), no approved source |
-| Target and subset acceptance | BLOCKED | [Matched results](evidence/C03.md), weak subsets and undercoverage |
-| Per-action interval estimates | PASS | [48 results](evidence/C03.md), descriptive only |
-| Clean common action | BLOCKED | [Support veto](evidence/C03.md#support-veto), 0/285 |
-| Unsupported case and intersection logic | PASS | [Synthetic tests](../tests/test_c03.py) only |
-| Recorded-control fallback and alert | PASS | [One step](evidence/C03.md#live-day-9-shadow-replay--step-60), fmi2OK, 1.3212 s |
-| Safe recovery | BLOCKED | No approved recovery criterion or independent safety validation |
-| Runtime feasibility | BLOCKED | Estimate below, no measured C03 decision deadline check |
-| Upstream permission | BLOCKED | UNCONFIRMED, [pinned README](https://github.com/wfzheng/AlphaDataCenterCooling/blob/1f4a704cd8ff8c3f2679fd88b1d30bdec04275d2/README.md) requests citation, no root license seen |
-| B5 | BLOCKED | Search log L1–L4, required reference unknown |
-| B6 | BLOCKED | Search log L1–L4, required reference unknown |
-| B7 | BLOCKED | Search log L1–L4, required reference unknown |
-| Mentor approval | BLOCKED | [Manifest](../handoffs/C03.yaml), pending |
+| 1. Two-machine FMU replay | PASS | [Linux](../handoffs/C01.yaml) and [Windows](evidence/C02.md), pinned 300 s step, all OK. Linux checksum equality, Windows window differences below 5.5e-11 K. This is measured drift, no pre-agreed tolerance. |
+| 2. Full nominal episode | PASS | [Replay](evidence/C03.md), 288 steps, first run 199.025 s including warmup. |
+| 3. Distinct legal actions | PASS | [C01 pilot](../experiments/c01_pilot.py), two recorded simulator values with reversible response above zero noise. Simulation scope only. |
+| 4. Informative sensor channels | PASS | [Inventory](../data/sensors.yaml) and [dependencies](evidence/C02.md). Three clean days with zero missing cells, see [alignment](evidence/C03.md#threshold-audit). |
+| 5. Omit-one feasibility | BLOCKED | [Matched errors](evidence/C03.md), flow shift and insufficient independent calibration. |
+| 6. Common-action feasibility | BLOCKED | [Support veto](evidence/C03.md#support-veto), invalid case abstains but 0/285 clean intersections. |
+| 7. Constraints/fallback | BLOCKED | [Recorded fallback](evidence/C03.md), 1.3212 s, 30°C supplied after replay, no independent recovery validation. |
+| 8. Compute budget | PASS | [Estimate](#compute-estimate), measured replay plus ablations and 30% reserve. |
+| 9. Rights and provenance | BLOCKED | [Manifest](../data/alpha_resources.json), hashes verified. [Alpha](https://github.com/wfzheng/AlphaDataCenterCooling/tree/1f4a704cd8ff8c3f2679fd88b1d30bdec04275d2) requests citation. No root license seen. Reuse and redistribution UNCONFIRMED. No third-party data used beyond Alpha. |
+| 10. Literature gap | BLOCKED | [Search log](#literature-search-log--22-december-2026) and baseline mapping below. Full-text gaps and mentor choice of B5 remain. |
+| 11. Mentor decision | BLOCKED | [Manifest](../handoffs/C03.yaml). No signed scope or conditional approval. |
+
+The pilot preceded agreement on acceptable forecast error relative to
+thermal margin, minimum useful clean availability and response criterion.
+Do not set these retrospectively. Obtain mentor agreement before the next
+pilot. Unknown states cannot count as safe. No C04 release.
 
 ## Prior evidence and limits
 
@@ -50,8 +47,14 @@ defines observation boxes 282.15–295.15 K chilled and 273.15–318.15 K
 condenser. Lines 353–355 give a nonnegative setpoint with infinite upper
 bound. FMU modelDescription.xml has no finite setpoint bounds. None
 establishes a thermal safety limit. Do not use observed extrema as limits.
-**Operating candidate set is empty by policy** until approved thresholds
-exist. This says nothing about physical feasibility.
+Sameer relayed a mentor upper limit of **30°C (303.15 K)** after the run.
+Sameer selected Tcw_returnPipe provisionally for the simulator. The mentor
+did not name a channel. Neither candidate met the 303.15 K return
+upper-interval test at any of 285 origins, even before the range veto. [Post-replay audit](evidence/C03.md#threshold-audit)
+reports each sensor separately. Only condenser return exceeded 30°C.
+Return exceeded 30°C on 275/288 steps and the fallback sample was 30.713°C. The original
+operating check stays disabled until the output contract is complete.
+Support and calibration independently veto both actions.
 
 ## Target decision and narrower claim
 
@@ -104,8 +107,8 @@ action-specific fit feature ranges. Marginal ranges cannot guarantee joint
 support. Correlated steps from one calibration day cannot guarantee 95%
 coverage, simultaneous validity or robustness to shifts. No conservative
 exception applies. Any missing hypothesis or interval crossing a bound
-vetoes that candidate. No approved thresholds for count, state support,
-error, coverage, width, thermal bounds, slew or recovery time were found.
+vetoes that candidate. The 30°C value does not resolve the missing channel approval,
+margin, clean availability, response, slew or recovery criteria.
 
 At day 9 step 60, shadow.json records the clean schema intersection,
 missing-Mchw rejection and operating abstention. The fallback emits a
@@ -114,6 +117,28 @@ independent of predictions. It logs wall latency, status and resulting
 temperatures. This is a replay baseline. A validated independent controller,
 alert delivery, response deadline and recovery duration remain open.
 See [the run record](evidence/C03.md) for all intervals and the failed clean intersection.
+
+## Addendum C decision contract
+
+The C03 bank includes all seven single-channel omissions for diagnosis,
+beyond the handbook's suggested three-channel starting scope. One fixed
+omission at a time, plus H0. No validated incompatibility rule or
+conservative substitute exists. Retain every hypothesis. Missing data
+do not disprove H0. Abstain and alert when no candidate survives.
+No imputation, inferred head, derived energy or suspect history enters
+the omitted fit. The logged candidate is known before the next observation.
+
+The row intervals above are exploratory only. For a decision-grade bound,
+freeze quality, subset, action-support group, training scales and tuned
+horizon. Use one maximum absolute standardized error over eligible
+origins, outputs and horizon per independent calibration episode. At
+95%, n=1 implies rank 2, unavailable. The proposed minimum is 40 per
+group. Both actions have one clean day and zero degraded days. No
+validated pooled fallback exists. Abstain regardless of row coverage.
+Disjoint tuning, degraded validation, selected-action joint trajectory
+coverage and delayed recovery tests remain NOT RUN. No selected actions
+means coverage after selection is undefined. Only score held actions
+where actual continuation matches. One step does not establish safety.
 
 ## Compute estimate
 
@@ -131,8 +156,26 @@ training costs separately if fitting additional model families.
 
 ## Literature search log · 22 December 2026
 
-Web and arXiv screening. These are provisional comparators. Mapping to
-B5/B6/B7 requires the handbook. No exhaustive novelty conclusion.
+Web and arXiv screening. No exhaustive novelty conclusion.
+
+* **B5** selects one reconstruction. Adapt Kheradmandi and Down §III
+  by selecting a residual-supported reconstruction before risk screening.
+  Their sensor substitution with economic MPC is prior art. A fixed
+  action bank with empirical intervals is an adaptation requiring mentor
+  agreement. Match tuning, costs, fallback and persistence across methods.
+* **B6** uses the same grouped intervals as the proposed policy. For
+  each action and output, the smallest lower endpoint and largest upper
+  endpoint satisfy identical box limits iff every retained interval does.
+  Identical unsupported vetoes, prospective effort plus switching cost,
+  deterministic tie-break and persistence therefore give the same
+  decision and abstention. This is an equality control. A nontrivial
+  matched closed-loop equivalence experiment remains NOT RUN.
+* **B7** keeps the same hypotheses, models, gate, costs, persistence
+  and fallback, replacing group-specific calibration with pooled episode
+  scores. It tests grouping alone. No pooling rule has been validated.
+  The proposed comparison concerns clean availability at matched
+  thermal performance, not novelty of intersection or robust control.
+  Never rank by realized energy. Freeze prospective cost before use.
 
 | ID and query | Source and full-text status | Consequence |
 |---|---|---|
@@ -140,3 +183,6 @@ B5/B6/B7 requires the handbook. No exhaustive novelty conclusion.
 | L2 · secure control safety multiple hypotheses sensor attacks barrier function common control actions arxiv | [Tan et al., Secure Safety Filter](https://arxiv.org/abs/2505.06845), full text sections III and feasibility discussion inspected via index | Prior work collects robust constraints and solves for a control input. C03 screens two fixed commands and abstains. Common feasibility alone is insufficient novelty. |
 | L3 · conformal prediction dynamic time series EnbPI Xu regression time series arxiv | [Xu and Xie](https://arxiv.org/pdf/2010.09107), full PDF available, method screened | EnbPI uses bootstrap ensembles and time-series assumptions. The fixed day split is a simpler diagnostic without those guarantees. |
 | L4 · data center cooling AlphaDataCenterCooling Zheng reinforcement learning arxiv | [Wu et al., Applied Energy 380, 125100](https://www.sciencedirect.com/science/article/pii/S030626192402484X), metadata and upstream README only, full text unverified | Credit the existing testbed. Evaluate any future contribution through matched condenser outcomes and abstention costs. |
+| L5 · Kheradmandi Down Data Driven Fault Tolerant Thermal Management sensor substitution | [ICNC 2020, §III A–B](https://www.cas.mcmaster.ca/~downd/ICNC2020.pdf), full text inspected | Single reconstructed measurement after isolation, candidate B5 comparator. |
+| L6 · Yang An Unknown Input Multiobserver Approach attack selection observer | [Yang et al.](https://doi.org/10.1109/TCNS.2020.3029160), repository abstract only | Observer-bank estimation predates this work. Empirical Ridge forecasts carry no observer convergence result. |
+| L7 · Fault-tolerant supervisory control of building condenser cooling water systems Ma Wang | [Ma and Wang](https://doi.org/10.1080/10789669.2011.568320), metadata and handbook abstract summary only | Condenser fault accommodation is established. Compare ambiguity handling explicitly. |
