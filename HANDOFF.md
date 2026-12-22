@@ -8,10 +8,18 @@ SHA-256 reproducibility** across repeated batches (`experiments/c04_verify.py`).
 All `30` pytest checks pass. Marginal flow overlap showed `5/6` overlapping pairs
 and `1/6` disjoint pair (`dev_chi3_5594700` vs `dev_chi5_3693900`); **3/6**
 action-conditional `q05–q95` pairs are disjoint. The C03 blocker is **not**
-resolved. An expanded `48`-source-window manifest
-(`data/episode_manifest_expanded.yaml`, `96` planned episodes, zero warm-up
-overlap) is **PLANNED** (not executed; no C05 splits assigned). See
-[C04 manifest](handoffs/C04.yaml) and [C04 evidence record](paper/evidence/C04.md).
+resolved. An expanded `48`-source-window manifest (`data/episode_manifest_expanded.yaml`,
+`96` planned episodes, preserved unchanged) completed **`PARTIAL 89/96`** in
+`artifacts/c04_expanded_01_resumed` (`38` reused from `artifacts/c04_expanded_01`,
+`7` failed, `0` pending, `703.795 s`; **`all_checks_passed: true`** in
+`artifacts/c04_expanded_partial_verify.json`). Failures affected **`5` distinct
+source windows** (`2` nominal-only, `1` seeded-only `exp_chi5_17690700`, `2`
+both-failed), leaving **`43` complete pairs (`86` paired trajectories)** plus
+`3` unpaired successful trajectories (`data/episode_eligibility_expanded_01.yaml`).
+Across the `43` complete pairs, `574/903` (`63.6%`) full-range and `654/903`
+(`72.4%`) `q05–q95` flow pairs are disjoint; the C03 blocker is **not** resolved.
+All `40` pytest checks pass. See [C04 manifest](handoffs/C04.yaml) and
+[C04 evidence record](paper/evidence/C04.md).
 
 ---
 

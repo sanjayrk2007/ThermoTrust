@@ -184,12 +184,12 @@ def test_missing_channel_invalid_value_and_failed_fmi_step(tmp_path: Path) -> No
     win = {"source_window_id": "win_a", "start_time_s": start_s, "steps": steps}
     ep = {"episode_id": "bad", "source_window_id": "win_a", "schedule_mode": "nominal", "steps": steps}
 
-    with pytest.raises(ValueError, match="Missing required runtime observation channels"):
+    with pytest.raises(RuntimeError, match="Missing required runtime observation channels"):
         run_episode(
             SyntheticPlantAdapter(actions, dists, missing_channel="Mchw"),
             ep, win, actions, [None] * steps, 42, tmp_path / "m",
         )
-    with pytest.raises(ValueError, match="non-finite observation value"):
+    with pytest.raises(RuntimeError, match="non-finite observation value"):
         run_episode(
             SyntheticPlantAdapter(actions, dists, nan_at_step=3),
             ep, win, actions, [None] * steps, 42, tmp_path / "n",
@@ -550,4 +550,170 @@ def test_expanded_manifest_previously_explored_detection() -> None:
     assert sum(1 for w in dev_windows if not w.get("previously_explored_in_c04_pilot")) == 45
     assert manifest["sampling_strategy"]["statistical_independence_verified"] is False
     assert manifest["split_policy"]["assign_final_splits"] is False
+
+
+def test_isolated_episode_selection_preserves_schedule_and_seed(tmp_path: Path) -> None:
+    m_path = _mini_manifest(tmp_path)
+    out = tmp_path / "iso"
+    assert generate_main([
+        "--manifest", str(m_path),
+        "--out", str(out),
+        "--synthetic",
+        "--seed", "42",
+        "--episode-id", "win_a__seed_0",
+        "--progress-every-steps", "0",
+    ]) == 0
+    rt = json.loads((out / "runtime.json").read_text(encoding="utf-8"))
+    assert rt["status"] == "COMPLETED"
+    assert rt["completed_episodes"] == 1
+    assert rt["planned_episodes"] == 1
+    ep = rt["episodes"][0]
+    assert ep["episode_id"] == "win_a__seed_0"
+    assert ep["seed"] == 52  # 42 + seed_offset 10
+    assert ep["source_window_id"] == "win_a"
+
+    # Unknown episode ID rejected cleanly
+    assert generate_main([
+        "--manifest", str(m_path),
+        "--out", str(tmp_path / "bad_iso"),
+        "--synthetic",
+        "--episode-id", "does_not_exist",
+    ]) == 2
+
+
+def test_checkpoint_resume_reuses_verified_and_preserves_original(tmp_path: Path) -> None:
+    from experiments.c04_verify import main as verify_main
+
+    m_path = _mini_manifest(tmp_path)
+    ckpt = tmp_path / "ckpt"
+    resumed = tmp_path / "resumed"
+    assert generate_main([
+        "--manifest", str(m_path), "--out", str(ckpt), "--synthetic", "--seed", "42", "--max-episodes", "2",
+        "--progress-every-steps", "0",
+    ]) == 0
+    orig_rt_bytes = (ckpt / "runtime.json").read_bytes()
+
+    assert generate_main([
+        "--manifest", str(m_path), "--out", str(resumed), "--synthetic", "--seed", "42",
+        "--resume-from", str(ckpt), "--progress-every-steps", "0",
+    ]) == 0
+    # Original checkpoint must be completely untouched
+    assert (ckpt / "runtime.json").read_bytes() == orig_rt_bytes
+
+    rt = json.loads((resumed / "runtime.json").read_text(encoding="utf-8"))
+    assert rt["status"] == "COMPLETED"
+    assert rt["completed_episodes"] == 4
+    assert rt["reused_episodes"] == 2
+    assert rt["failed_episode_count"] == 0
+    assert all(ep.get("reused") for ep in rt["episodes"][:2])
+    assert all(not ep.get("reused") for ep in rt["episodes"][2:])
+
+    # Verifier reports provenance cleanly
+    assert verify_main([
+        "--manifest", str(m_path), "--run-dir", str(resumed), "--out", str(tmp_path / "v_res.json"),
+    ]) == 0
+    vrep = json.loads((tmp_path / "v_res.json").read_text(encoding="utf-8"))
+    assert vrep["batches"]["run_dir"]["reused_episode_count"] == 2
+
+
+def test_corrupted_checkpoint_and_manifest_mismatch_rejected(tmp_path: Path) -> None:
+    m_path = _mini_manifest(tmp_path)
+    ckpt = tmp_path / "ckpt"
+    assert generate_main([
+        "--manifest", str(m_path), "--out", str(ckpt), "--synthetic", "--seed", "42", "--max-episodes", "1",
+        "--progress-every-steps", "0",
+    ]) == 0
+
+    # Manifest mismatch rejected
+    other = tmp_path / "other"
+    other.mkdir()
+    m_other = _mini_manifest(other, description="tampered")
+    assert generate_main([
+        "--manifest", str(m_other), "--out", str(tmp_path / "r1"), "--synthetic", "--seed", "42",
+        "--resume-from", str(ckpt),
+    ]) == 1
+
+    # Corrupted CSV hash rejected
+    obs_file = ckpt / "observations" / "win_a__nom.csv"
+    obs_file.write_text(obs_file.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    assert generate_main([
+        "--manifest", str(m_path), "--out", str(tmp_path / "r2"), "--synthetic", "--seed", "42",
+        "--resume-from", str(ckpt),
+    ]) == 1
+
+
+def test_continue_on_episode_error_and_nominal_window_flagging(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from experiments import generate as gen_mod
+
+    m_path = _mini_manifest(tmp_path)
+    out = tmp_path / "cont"
+    created_instances = {"count": 0}
+    real_cls = gen_mod.SyntheticPlantAdapter
+
+    class FlakyNominalAdapter(real_cls):
+        def __init__(self, *args, **kwargs):
+            created_instances["count"] += 1
+            if created_instances["count"] == 1:
+                kwargs["fail_at_step"] = 2
+            super().__init__(*args, **kwargs)
+
+    monkeypatch.setattr(gen_mod, "SyntheticPlantAdapter", FlakyNominalAdapter)
+    rc = generate_main([
+        "--manifest", str(m_path), "--out", str(out), "--synthetic", "--seed", "42",
+        "--continue-on-episode-error", "--progress-every-steps", "0",
+    ])
+    # Must return nonzero and PARTIAL (never falsely COMPLETED!)
+    assert rc == 1
+    assert created_instances["count"] == 4  # fresh instance per episode
+    rt = json.loads((out / "runtime.json").read_text(encoding="utf-8"))
+    assert rt["status"] == "PARTIAL"
+    assert rt["completed_episodes"] == 3
+    assert rt["failed_episode_count"] == 1
+    assert rt["batch_all_fmi_ok"] is False
+    fail_entry = rt["failed_episodes"][0]
+    assert fail_entry["episode_id"] == "win_a__nom"
+    assert fail_entry["last_completed_step"] == 1
+    assert len(fail_entry["recent_valid_observations"]) == 2
+    assert "win_a" in rt["scientific_failure_summary"]["flagged_source_windows"]
+    assert "win_a__nom" in rt["scientific_failure_summary"]["nominal_failures"]
+
+
+def test_resume_same_dir_refused(tmp_path: Path) -> None:
+    m_path = _mini_manifest(tmp_path)
+    d = tmp_path / "same"
+    assert generate_main([
+        "--manifest", str(m_path), "--out", str(d), "--synthetic", "--seed", "42",
+        "--resume-from", str(d),
+    ]) == 2
+
+
+def test_failure_summary_distinguishes_seeded_only_nominal_only_and_both() -> None:
+    from experiments.generate import _compute_scientific_failure_summary
+
+    sw = {
+        "w_nom_only": {"chiller_pattern": "001000"},
+        "w_seed_only": {"chiller_pattern": "000010"},
+        "w_both": {"chiller_pattern": "000010"},
+        "w_ok": {"chiller_pattern": "000001"},
+    }
+    completed = [
+        {"episode_id": "w_nom_only__seeded_0", "source_window_id": "w_nom_only", "schedule_mode": "seeded_bounded"},
+        {"episode_id": "w_seed_only__nominal", "source_window_id": "w_seed_only", "schedule_mode": "nominal"},
+        {"episode_id": "w_ok__nominal", "source_window_id": "w_ok", "schedule_mode": "nominal"},
+        {"episode_id": "w_ok__seeded_0", "source_window_id": "w_ok", "schedule_mode": "seeded_bounded"},
+    ]
+    failed = [
+        {"episode_id": "w_nom_only__nominal", "source_window_id": "w_nom_only", "schedule_mode": "nominal"},
+        {"episode_id": "w_seed_only__seeded_0", "source_window_id": "w_seed_only", "schedule_mode": "seeded_bounded"},
+        {"episode_id": "w_both__nominal", "source_window_id": "w_both", "schedule_mode": "nominal"},
+        {"episode_id": "w_both__seeded_0", "source_window_id": "w_both", "schedule_mode": "seeded_bounded"},
+    ]
+    summary = _compute_scientific_failure_summary(completed, failed, sw)
+    assert summary["flagged_source_windows"] == ["w_both", "w_nom_only"]
+    assert summary["all_failed_source_windows"] == ["w_both", "w_nom_only", "w_seed_only"]
+    assert summary["nominal_only_failure_windows"] == ["w_nom_only"]
+    assert summary["seeded_only_failure_windows"] == ["w_seed_only"]
+    assert summary["both_failed_windows"] == ["w_both"]
+    assert summary["complete_pair_windows"] == ["w_ok"]
+    assert summary["complete_pair_count"] == 1
 

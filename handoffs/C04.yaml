@@ -123,26 +123,52 @@ real_fmu_results:
 
 expanded_dataset_plan:
   manifest: "data/episode_manifest_expanded.yaml"
-  status: PLANNED_NOT_EXECUTED
+  eligibility_manifest: "data/episode_eligibility_expanded_01.yaml"
+  status: PARTIAL_89_OF_96_AUDITED
+  initial_batch_dir: "artifacts/c04_expanded_01"
+  resumed_batch_dir: "artifacts/c04_expanded_01_resumed"
+  verification_report: "artifacts/c04_expanded_partial_verify.json"
+  completed_episodes: 89
+  reused_episodes: 38
+  failed_episodes: 7
+  pending_episodes: 0
+  resumed_wall_clock_seconds: 703.794591
+  total_measured_steps: 25632
+  complete_pair_windows: 43
+  paired_trajectories: 86
+  unpaired_successful_trajectories: 3
+  all_failed_source_windows: ["exp_chi3_18209100", "exp_chi3_9482700", "exp_chi4_21233100", "exp_chi5_17517900", "exp_chi5_17690700"]
+  nominal_only_failure_windows: ["exp_chi3_9482700", "exp_chi4_21233100"]
+  seeded_only_failure_windows: ["exp_chi5_17690700"]
+  both_failed_windows: ["exp_chi3_18209100", "exp_chi5_17517900"]
+  failure_rates_by_chiller:
+    "000001": { completed: 16, failed: 0, failure_rate: 0.0 }
+    "000010": { completed: 13, failed: 3, failure_rate: 0.1875 }
+    "000100": { completed: 15, failed: 1, failure_rate: 0.0625 }
+    "001000": { completed: 13, failed: 3, failure_rate: 0.1875 }
+    "010000": { completed: 16, failed: 0, failure_rate: 0.0 }
+    "100000": { completed: 16, failed: 0, failure_rate: 0.0 }
+  flow_support_paired_43_windows:
+    disjoint_pairs_full_range: "574/903 (63.6%)"
+    disjoint_pairs_q05_q95: "654/903 (72.4%)"
+    action_285_95_disjoint_q05_q95: "728/903 (80.6%)"
+    action_286_15_disjoint_q05_q95: "700/903 (77.5%)"
   candidate_pool_single_active_chiller: 131
   max_mutually_non_overlapping_with_warmup: 71
   proposed_source_windows: 48
   previously_explored_c04_pilot_windows: 3
-  previously_unexplored_relative_to_c04_pilot: 45
+  previously_unexplored_complete_pair_windows: 40
   previously_explored_window_ids: ["exp_chi3_5594700", "exp_chi4_6545100", "exp_chi5_3693900"]
   previously_explored_c05_restriction: "training_or_exploratory_dev_only"
   statistical_independence_verified: false
-  episodes_per_window: 2
-  total_planned_episodes: 96
-  estimated_wall_clock_minutes: 16.9
-  estimated_storage_mb: 43.3
   final_splits_assigned: false
 
 validation_summary:
-  pytest_passed: 34
+  pytest_passed: 40
   pytest_baseline: 13
-  new_c04_tests: 21
+  new_c04_tests: 27
   c04_verify_all_passed: true
+  partial_batch_verify_passed: true
 
 remaining_blockers:
   - "Gate A remains BLOCKED pending mentor sign-off, approved operating limits, and validated independent fallback."

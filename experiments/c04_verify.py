@@ -103,22 +103,26 @@ def verify_batch_artifacts(
     steps_per_episode: int = 288,
     expected_manifest_sha256: str | None = None,
     expected_episode_map: Mapping[str, Mapping[str, Any]] | None = None,
+    allow_partial: bool = False,
 ) -> dict[str, Any]:
     rt = json.loads((batch_dir / "runtime.json").read_text(encoding="utf-8"))
     errors: list[str] = []
     episodes = rt.get("episodes", [])
-    if rt.get("status") != "COMPLETED":
-        errors.append(f"Unexpected status: {rt.get('status')}")
-    if not rt.get("batch_all_fmi_ok", False):
-        errors.append("batch_all_fmi_ok is not True")
-    if rt.get("batch_has_fmi_warnings", True) or rt.get("batch_total_warning_steps", 1) != 0:
-        errors.append("Non-zero FMI warnings detected")
+    status = rt.get("status")
+    allowed_statuses = ("COMPLETED", "PARTIAL") if allow_partial else ("COMPLETED",)
+    if status not in allowed_statuses:
+        errors.append(f"Unexpected status: {status}")
+    if not allow_partial:
+        if not rt.get("batch_all_fmi_ok", False):
+            errors.append("batch_all_fmi_ok is not True")
+        if rt.get("batch_has_fmi_warnings", True) or rt.get("batch_total_warning_steps", 1) != 0:
+            errors.append("Non-zero FMI warnings detected")
     if expected_manifest_sha256 is not None and rt.get("episode_manifest_sha256") != expected_manifest_sha256:
         errors.append(
             f"episode_manifest_sha256 mismatch: expected {expected_manifest_sha256}, "
             f"got {rt.get('episode_manifest_sha256')}"
         )
-    if len(episodes) != expected_episodes or rt.get("completed_episodes") != expected_episodes:
+    if not allow_partial and (len(episodes) != expected_episodes or rt.get("completed_episodes") != expected_episodes):
         errors.append(f"Expected {expected_episodes} episodes, found {len(episodes)}")
 
     seen_ids: set[str] = set()
@@ -206,17 +210,24 @@ def verify_batch_artifacts(
         if not (ev_df["fmi_status"] == 0).all():
             errors.append(f"{eid}: evaluator CSV contains non-zero fmi_status")
 
-    if expected_episode_map is not None:
+    if expected_episode_map is not None and not allow_partial:
         missing_ids = sorted(set(expected_episode_map.keys()) - seen_ids)
         if missing_ids:
             errors.append(f"Missing expected episode_ids from manifest: {missing_ids[:5]}")
 
+    reused_sources = sorted({str(ep["reused_from"]) for ep in episodes if ep.get("reused") and ep.get("reused_from")})
     return {
         "batch_dir": str(batch_dir),
+        "status": status,
         "execution_mode": rt.get("execution_mode"),
         "alpha_revision": rt.get("alpha_revision"),
         "alpha_resources_manifest_sha256": rt.get("alpha_resources_manifest_sha256"),
         "episode_manifest_sha256": rt.get("episode_manifest_sha256"),
+        "resume_from": rt.get("resume_from"),
+        "reused_episode_count": sum(1 for ep in episodes if ep.get("reused")),
+        "reused_sources": reused_sources,
+        "failed_episode_count": int(rt.get("failed_episode_count", len(rt.get("failed_episodes", [])))),
+        "pending_episode_count": int(rt.get("pending_episode_count", len(rt.get("pending_episodes", [])))),
         "total_wall_clock_seconds": rt.get("total_wall_clock_seconds"),
         "episode_count": len(episodes),
         "total_measured_steps": total_steps,
@@ -470,6 +481,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--artifacts-root", type=Path, default=Path("artifacts"))
     parser.add_argument("--run-dir", type=Path, default=None, help="Generic single-batch verification directory.")
     parser.add_argument("--compare-dir", type=Path, default=None, help="Optional repeat batch directory to compare against --run-dir.")
+    parser.add_argument("--allow-partial", action="store_true", help="Verify integrity of completed episodes inside a PARTIAL batch without treating it as COMPLETED.")
     parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args(argv)
 
@@ -488,6 +500,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             protected_window_ids=protected_ids,
             expected_manifest_sha256=manifest_sha,
             expected_episode_map=ep_map,
+            allow_partial=args.allow_partial,
         )
         batches: dict[str, Any] = {"run_dir": _strip_hashes(primary)}
         if args.compare_dir is not None:
@@ -497,6 +510,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 protected_window_ids=protected_ids,
                 expected_manifest_sha256=manifest_sha,
                 expected_episode_map=ep_map,
+                allow_partial=args.allow_partial,
             )
             batches["compare_dir"] = _strip_hashes(repeat)
             repro = compare_batches(primary, repeat)

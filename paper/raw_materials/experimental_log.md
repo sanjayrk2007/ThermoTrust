@@ -101,6 +101,8 @@
 - Flow support: `5/6` full-range pairs overlap, `1/6` disjoint (`dev_chi3_5594700` vs `dev_chi5_3693900`); `3/6` action-conditional `q05–q95` pairs are disjoint under both `285.95 K` and `286.15 K`. C03 blocker remains unresolved.
 - Exploratory `Tcw_returnPipe` sensitivity (NOT safety limits): `30°C` `93.14%`, `33°C` `78.76%`, `35°C` `24.97%`, `37°C` `1.39%` (episode-weighted).
 - Expanded plan: `71` max mutually non-overlapping single-active-chiller windows (warm-up inclusive); `48`-window stratified manifest proposed (`96` episodes, `~16.9 min`, `~43.3 MB`).
+- **Expanded run preliminary partial result (`artifacts/c04_expanded_01`)**: `PARTIAL` `38/96` episodes completed in `399.616942 s` (`0` integrity errors on all `38` obs/eval pairs). Stopped at `exp_chi3_9482700__nominal` (`t = 9506100 s`, step `78`) with `FMICallException: fmi2DoStep failed with status 3 (error)` (`CHI_HEX_02.hex.thrWayVal.res1.port_b.p >= 0.0`, `p = -853010 Pa`, `T = 293.143 K`). No abrupt `Tchws_set_CHI`/`Head_required` spike observed (`Tchws_set_HEX` moved `293.17 -> 293.43 K`).
+- **Resumed expanded run audit (`artifacts/c04_expanded_01_resumed`)**: `PARTIAL 89/96` (`38` reused, `7` failed across `5` distinct windows, `0` pending, `703.795 s`; `artifacts/c04_expanded_partial_verify.json` `all_checks_passed: true`). Yields **`43` complete pairs (`86` paired trajectories)** + `3` unpaired trajectories ([eligibility manifest](../../data/episode_eligibility_expanded_01.yaml)). `574/903` (`63.6%`) full-range and `654/903` (`72.4%`) `q05–q95` flow pairs are disjoint; C03 blocker remains unresolved. Full pytest suite: **`40 passed`**.
 
 ### Key Findings (Read-Only Upstream CSV Scan & QA Audit)
 

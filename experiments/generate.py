@@ -14,9 +14,10 @@ import hashlib
 import json
 import math
 import os
+import shutil
 import sys
 import time
-from collections import Counter
+from collections import Counter, deque
 from pathlib import Path
 from typing import Any, Mapping, Protocol, Sequence
 
@@ -597,6 +598,171 @@ def _validate_observation_step(
             raise ValueError(f"Invalid non-finite observation value for {k}={obs[k]!r} at t={expected_obs_time_s}s")
 
 
+def _format_duration_hhmmss(seconds: float) -> str:
+    sec = max(0, int(round(seconds)))
+    h, rem = divmod(sec, 3600)
+    m, s = divmod(rem, 60)
+    return f"{h:02d}:{m:02d}:{s:02d}"
+
+
+class EpisodeExecutionError(RuntimeError):
+    """Structured error carrying clean diagnostic context from a failed episode."""
+
+    def __init__(self, message: str, diagnostics: dict[str, Any]) -> None:
+        super().__init__(message)
+        self.diagnostics = diagnostics
+
+
+def _validate_and_load_checkpoint(
+    resume_dir: Path,
+    manifest_sha256: str,
+    seed: int,
+    alpha_revision: str | None = None,
+) -> dict[str, dict[str, Any]]:
+    """Validate checkpoint runtime.json and SHA-256 of every completed episode pair."""
+    rt_path = resume_dir / "runtime.json"
+    if not rt_path.is_file():
+        raise FileNotFoundError(f"Checkpoint runtime.json not found: {rt_path}")
+    rt = json.loads(rt_path.read_text(encoding="utf-8"))
+    if rt.get("episode_manifest_sha256") != manifest_sha256:
+        raise ValueError(
+            f"Checkpoint manifest SHA-256 mismatch: checkpoint={rt.get('episode_manifest_sha256')}, "
+            f"current={manifest_sha256}"
+        )
+    if int(rt.get("seed", -1)) != int(seed):
+        raise ValueError(f"Checkpoint seed mismatch: checkpoint={rt.get('seed')}, current={seed}")
+    if float(rt.get("communication_interval_s", -1.0)) != COMMUNICATION_INTERVAL_S:
+        raise ValueError(
+            f"Checkpoint communication_interval_s mismatch: {rt.get('communication_interval_s')}"
+        )
+    if alpha_revision is not None and rt.get("alpha_revision") != alpha_revision:
+        raise ValueError(
+            f"Checkpoint alpha_revision mismatch: checkpoint={rt.get('alpha_revision')}, current={alpha_revision}"
+        )
+
+    verified: dict[str, dict[str, Any]] = {}
+    for ep in rt.get("episodes", []):
+        eid = str(ep["episode_id"])
+        if eid in verified:
+            raise ValueError(f"Corrupted checkpoint: duplicate episode_id {eid}")
+        obs_path = resume_dir / ep["observation_file"]
+        eval_path = resume_dir / ep["evaluator_file"]
+        if not obs_path.is_file() or not eval_path.is_file():
+            raise FileNotFoundError(f"Corrupted checkpoint: missing CSV pair for {eid}")
+        actual_obs_sha = sha256_file(obs_path)
+        actual_eval_sha = sha256_file(eval_path)
+        if actual_obs_sha != ep["observation_sha256"]:
+            raise ValueError(f"Corrupted checkpoint: observation SHA-256 mismatch for {eid}")
+        if actual_eval_sha != ep["evaluator_sha256"]:
+            raise ValueError(f"Corrupted checkpoint: evaluator SHA-256 mismatch for {eid}")
+        if not ep.get("all_fmi_ok", False) or int(ep.get("fmi2_error_or_other_steps", 0)) != 0:
+            raise ValueError(f"Corrupted checkpoint: episode {eid} did not complete with fmi2OK")
+        verified[eid] = dict(ep)
+    return verified
+
+
+def _copy_reused_episode(
+    ep_meta: Mapping[str, Any],
+    src_dir: Path,
+    dst_dir: Path,
+    overwrite: bool = False,
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Copy a verified episode pair atomically from src_dir to dst_dir without modifying src_dir."""
+    eid = str(ep_meta["episode_id"])
+    src_obs = src_dir / ep_meta["observation_file"]
+    src_eval = src_dir / ep_meta["evaluator_file"]
+    dst_obs = dst_dir / ep_meta["observation_file"]
+    dst_eval = dst_dir / ep_meta["evaluator_file"]
+    if not overwrite and (dst_obs.exists() or dst_eval.exists()):
+        raise FileExistsError(f"Refusing to overwrite existing artifacts for {eid} in {dst_dir}")
+    dst_obs.parent.mkdir(parents=True, exist_ok=True)
+    dst_eval.parent.mkdir(parents=True, exist_ok=True)
+    tmp_obs = dst_obs.with_suffix(dst_obs.suffix + ".tmp")
+    tmp_eval = dst_eval.with_suffix(dst_eval.suffix + ".tmp")
+    obs_replaced = False
+    try:
+        shutil.copy2(src_obs, tmp_obs)
+        shutil.copy2(src_eval, tmp_eval)
+        os.replace(tmp_obs, dst_obs)
+        obs_replaced = True
+        os.replace(tmp_eval, dst_eval)
+    except Exception:
+        if obs_replaced and dst_obs.exists():
+            dst_obs.unlink(missing_ok=True)
+        tmp_obs.unlink(missing_ok=True)
+        tmp_eval.unlink(missing_ok=True)
+        raise
+
+    obs_rows: list[dict[str, Any]] = []
+    with dst_obs.open("r", encoding="utf-8", newline="") as handle:
+        for raw in csv.DictReader(handle):
+            obs_rows.append(raw)
+
+    new_meta = dict(ep_meta)
+    new_meta["reused"] = True
+    new_meta["reused_from"] = str(src_dir)
+    return new_meta, obs_rows
+
+
+def _compute_scientific_failure_summary(
+    episode_meta: Sequence[Mapping[str, Any]],
+    failed_episodes: Sequence[Mapping[str, Any]],
+    source_windows: Mapping[str, Mapping[str, Any]],
+) -> dict[str, Any]:
+    nominal_failures = [f["episode_id"] for f in failed_episodes if f.get("schedule_mode") == "nominal"]
+    seeded_failures = [f["episode_id"] for f in failed_episodes if f.get("schedule_mode") != "nominal"]
+    nom_fail_windows = {str(f["source_window_id"]) for f in failed_episodes if f.get("schedule_mode") == "nominal"}
+    seed_fail_windows = {str(f["source_window_id"]) for f in failed_episodes if f.get("schedule_mode") != "nominal"}
+    flagged_windows = sorted(nom_fail_windows)
+    all_failed_windows = sorted(nom_fail_windows | seed_fail_windows)
+    nominal_only_windows = sorted(nom_fail_windows - seed_fail_windows)
+    seeded_only_windows = sorted(seed_fail_windows - nom_fail_windows)
+    both_failed_windows = sorted(nom_fail_windows & seed_fail_windows)
+
+    completed_by_win: dict[str, set[str]] = {}
+    for m in episode_meta:
+        completed_by_win.setdefault(str(m["source_window_id"]), set()).add(str(m["schedule_mode"]))
+    complete_pairs = sorted(
+        wid
+        for wid, modes in completed_by_win.items()
+        if "nominal" in modes and ("seeded_bounded" in modes or "paired_low_high" in modes)
+        and wid not in all_failed_windows
+    )
+
+    by_chiller_ok: Counter[str] = Counter()
+    by_chiller_fail: Counter[str] = Counter()
+    for m in episode_meta:
+        pat = str(source_windows.get(str(m["source_window_id"]), {}).get("chiller_pattern", "unknown"))
+        by_chiller_ok[pat] += 1
+    for f in failed_episodes:
+        pat = str(source_windows.get(str(f["source_window_id"]), {}).get("chiller_pattern", "unknown"))
+        by_chiller_fail[pat] += 1
+
+    all_pats = sorted(set(by_chiller_ok) | set(by_chiller_fail))
+    failure_rates = {}
+    for pat in all_pats:
+        tot = by_chiller_ok[pat] + by_chiller_fail[pat]
+        failure_rates[pat] = {
+            "completed": by_chiller_ok[pat],
+            "failed": by_chiller_fail[pat],
+            "failure_rate": round(by_chiller_fail[pat] / tot, 6) if tot else 0.0,
+        }
+
+    return {
+        "nominal_failures": nominal_failures,
+        "seeded_failures": seeded_failures,
+        "flagged_source_windows": flagged_windows,
+        "all_failed_source_windows": all_failed_windows,
+        "nominal_only_failure_windows": nominal_only_windows,
+        "seeded_only_failure_windows": seeded_only_windows,
+        "both_failed_windows": both_failed_windows,
+        "complete_pair_windows": complete_pairs,
+        "complete_nominal_seeded_pairs": complete_pairs,
+        "complete_pair_count": len(complete_pairs),
+        "failure_rates_by_chiller": failure_rates,
+    }
+
+
 def run_episode(
     adapter: PlantAdapterProtocol,
     episode_spec: Mapping[str, Any],
@@ -606,6 +772,7 @@ def run_episode(
     base_seed: int,
     out_dir: Path,
     overwrite: bool = False,
+    progress_every_steps: int = 0,
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """Execute one episode with fresh reset, separated outputs, and strict validation."""
     eid = str(episode_spec["episode_id"])
@@ -622,16 +789,38 @@ def run_episode(
             f"Refusing to overwrite existing episode artifacts for {eid}. Pass --overwrite to replace."
         )
 
-    t0_init = time.perf_counter()
-    adapter.reset(start_time=start_time_s, warmup=True, preload_steps=steps)
-    init_warmup_s = time.perf_counter() - t0_init
-    warmup_snap = adapter.evaluator_snapshot()
-    warmup_status = warmup_snap["fmi_status"]
-    raw_output_names = sorted(warmup_snap["raw_outputs"].keys())
-
+    warmup_status: int | None = None
+    last_completed_step = -1
+    recent_obs: deque[dict[str, float]] = deque(maxlen=3)
     obs_rows: list[dict[str, Any]] = []
     eval_rows: list[dict[str, Any]] = []
     status_counts: Counter[int] = Counter()
+
+    try:
+        t0_init = time.perf_counter()
+        adapter.reset(start_time=start_time_s, warmup=True, preload_steps=steps)
+        init_warmup_s = time.perf_counter() - t0_init
+        warmup_snap = adapter.evaluator_snapshot()
+        warmup_status = warmup_snap["fmi_status"]
+        raw_output_names = sorted(warmup_snap["raw_outputs"].keys())
+    except Exception as exc:
+        diag = {
+            "episode_id": eid,
+            "source_window_id": wid,
+            "schedule_mode": mode,
+            "seed": int(base_seed) + seed_offset,
+            "stage": "init_warmup",
+            "start_time_s": start_time_s,
+            "warmup_fmi_status": getattr(adapter, "last_status", None),
+            "last_completed_step": -1,
+            "attempted_action_time_s": start_time_s - COMMUNICATION_INTERVAL_S,
+            "attempted_obs_time_s": start_time_s,
+            "chiller_pattern": str(source_window.get("chiller_pattern", "unknown")),
+            "recent_valid_observations": [],
+            "exception_type": type(exc).__name__,
+            "exception_message": str(exc),
+        }
+        raise EpisodeExecutionError(f"{type(exc).__name__}: {exc}", diag) from exc
 
     t0_steps = time.perf_counter()
     for step_idx in range(steps):
@@ -642,13 +831,51 @@ def run_episode(
         override_sp = schedule[step_idx]
         commanded_sp = validate_candidate_action(override_sp) if override_sp is not None else recorded_sp
 
-        action_arg = {SETPOINT_VAR: commanded_sp} if override_sp is not None else None
-        obs = adapter.step(action=action_arg)
-        snap = adapter.evaluator_snapshot()
+        try:
+            action_arg = {SETPOINT_VAR: commanded_sp} if override_sp is not None else None
+            obs = adapter.step(action=action_arg)
+            snap = adapter.evaluator_snapshot()
+            status = int(snap["fmi_status"])
+            status_counts[status] += 1
+            _validate_observation_step(obs, expected_obs_time_s)
+        except Exception as exc:
+            diag = {
+                "episode_id": eid,
+                "source_window_id": wid,
+                "schedule_mode": mode,
+                "seed": int(base_seed) + seed_offset,
+                "stage": "step",
+                "start_time_s": start_time_s,
+                "warmup_fmi_status": int(warmup_status) if warmup_status is not None else None,
+                "last_completed_step": last_completed_step,
+                "attempted_step_idx": step_idx,
+                "attempted_action_time_s": action_time_s,
+                "attempted_obs_time_s": expected_obs_time_s,
+                "recorded_setpoint_k": recorded_sp,
+                "commanded_setpoint_k": commanded_sp,
+                "head_required_m": float(rec_row[HEAD_REQUIRED_VAR]),
+                "chiller_pattern": "".join(
+                    str(int(round(float(rec_row[c])))) for c in CHILLER_BOOL_VARS
+                ) if all(c in rec_row for c in CHILLER_BOOL_VARS) else str(source_window.get("chiller_pattern", "unknown")),
+                "recent_valid_observations": list(recent_obs),
+                "fmi_status": getattr(adapter, "last_status", None),
+                "exception_type": type(exc).__name__,
+                "exception_message": str(exc),
+            }
+            raise EpisodeExecutionError(f"{type(exc).__name__}: {exc}", diag) from exc
 
-        status = int(snap["fmi_status"])
-        status_counts[status] += 1
-        _validate_observation_step(obs, expected_obs_time_s)
+        last_completed_step = step_idx
+        clean_snap = {"time_s": float(obs["time_s"])}
+        for name in (*CLEAN_OUTPUT_VARS, *DISTURBANCE_VARS):
+            clean_snap[name] = float(obs[name])
+        recent_obs.append(clean_snap)
+
+        if progress_every_steps > 0 and ((step_idx + 1) % progress_every_steps == 0):
+            print(
+                f"    step {step_idx + 1:03d}/{steps:03d} t={expected_obs_time_s:.0f}s "
+                f"elapsed={_format_duration_hhmmss(time.perf_counter() - t0_steps)}",
+                flush=True,
+            )
 
         obs_row: dict[str, Any] = {
             "step_idx": step_idx,
@@ -1194,6 +1421,29 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help="Explicitly acknowledge Gate A is BLOCKED and upstream permission is UNCONFIRMED before running real Alpha FMU dev generation.",
     )
+    parser.add_argument(
+        "--episode-id",
+        type=str,
+        default=None,
+        help="Run exactly one existing manifest episode in isolation without changing its schedule, seed offset, or source window.",
+    )
+    parser.add_argument(
+        "--resume-from",
+        type=Path,
+        default=None,
+        help="Existing checkpoint run directory whose verified completed episodes will be reused into a fresh --out directory.",
+    )
+    parser.add_argument(
+        "--continue-on-episode-error",
+        action="store_true",
+        help="Record failed episodes, dispose of the affected adapter, and continue with remaining episodes on fresh instances.",
+    )
+    parser.add_argument(
+        "--progress-every-steps",
+        type=int,
+        default=48,
+        help="Emit flushed step progress every N measured steps (0 to disable; default: 48).",
+    )
     return parser.parse_args(argv)
 
 
@@ -1203,6 +1453,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     validated = validate_episode_manifest(manifest)
     source_windows = validated["source_windows"]
     episodes = validated["episodes"]
+    if args.episode_id is not None:
+        matched = [e for e in episodes if e["episode_id"] == args.episode_id]
+        if not matched:
+            print(
+                f"ERROR: --episode-id {args.episode_id!r} not found in manifest {args.manifest}.",
+                file=sys.stderr,
+            )
+            return 2
+        episodes = matched
     if args.max_episodes is not None:
         if int(args.max_episodes) <= 0:
             print(
@@ -1211,6 +1470,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
             return 2
         episodes = episodes[: int(args.max_episodes)]
+    if args.resume_from is not None and args.resume_from.resolve() == args.out.resolve():
+        print(
+            "ERROR: --out must be a fresh directory distinct from --resume-from to preserve existing evidence.",
+            file=sys.stderr,
+        )
+        return 2
     candidates_k = validated["candidates_k"]
     warmup_guard = int(manifest.get("simulation", {}).get("seeded_schedule", {}).get("warmup_guard_steps", 3))
 
@@ -1300,68 +1565,202 @@ def main(argv: Sequence[str] | None = None) -> int:
     args.out.mkdir(parents=True, exist_ok=True)
     t0_total = time.perf_counter()
     episode_meta: list[dict[str, Any]] = []
+    failed_episodes: list[dict[str, Any]] = []
     obs_by_episode: dict[str, list[dict[str, Any]]] = {}
     run_status = "COMPLETED"
     failure_detail: dict[str, Any] | None = None
+    reused_count = 0
+    executed_count = 0
+    executed_wall_s = 0.0
 
     alpha_revision = manifest.get("alpha_revision", "synthetic")
     input_manifest_sha256 = sha256_file(args.alpha_resources) if args.alpha_resources.is_file() else None
     ep_manifest_sha256 = sha256_file(args.manifest)
+    runtime_path = args.out / "runtime.json"
+    diagnostics_path = args.out / "support_diagnostics.json"
 
-    try:
-        if args.synthetic:
-            for ep in episodes:
-                wid = ep["source_window_id"]
-                win = source_windows[wid]
-                start_s = float(win["start_time_s"])
-                steps = int(ep["steps"])
-                head_range = win.get("head_required_range_m", [15.65, 15.85])
-                win_seed = int(args.seed) + int(round(start_s / COMMUNICATION_INTERVAL_S)) % 10000
-                actions, dists = _build_synthetic_inputs(start_s, steps, win_seed, head_range)
-                _verify_window_actions(actions, start_s, steps)
-                with SyntheticPlantAdapter(actions_by_time=actions, disturbances_by_time=dists) as adapter:
-                    meta, obs_rows = run_episode(
-                        adapter=adapter,
-                        episode_spec=ep,
-                        source_window=win,
-                        actions=actions,
-                        schedule=schedules[ep["episode_id"]],
-                        base_seed=args.seed,
-                        out_dir=args.out,
-                        overwrite=args.overwrite,
-                    )
-                    episode_meta.append(meta)
-                    obs_by_episode[ep["episode_id"]] = obs_rows
+    def _write_progress_runtime(status_value: str, fail_info: dict[str, Any] | None) -> None:
+        batch_all_ok = bool(episode_meta) and not failed_episodes and all(m["all_fmi_ok"] for m in episode_meta)
+        batch_has_warn = any(m.get("has_fmi_warnings", False) for m in episode_meta)
+        batch_warn_steps = sum(int(m.get("fmi2_warning_steps", 0)) for m in episode_meta)
+        pending_ids = [
+            e["episode_id"]
+            for e in episodes
+            if e["episode_id"] not in {m["episode_id"] for m in episode_meta}
+            and e["episode_id"] not in {f["episode_id"] for f in failed_episodes}
+        ]
+        payload: dict[str, Any] = {
+            "checkpoint": "C04",
+            "execution_mode": "synthetic" if args.synthetic else "alpha_fmu",
+            "evidence_tier": "synthetic_software_validation" if args.synthetic else "exploratory_dev_data",
+            "status": status_value,
+            "failure": fail_info,
+            "resume_from": str(args.resume_from) if args.resume_from is not None else None,
+            "batch_all_fmi_ok": batch_all_ok,
+            "batch_has_fmi_warnings": batch_has_warn,
+            "batch_total_warning_steps": batch_warn_steps,
+            "gate_a_status": manifest.get("gate_a_status", "BLOCKED"),
+            "upstream_permission": manifest.get("upstream_permission", "UNCONFIRMED"),
+            "alpha_revision": alpha_revision,
+            "alpha_resources_manifest_sha256": input_manifest_sha256,
+            "episode_manifest": str(args.manifest),
+            "episode_manifest_sha256": ep_manifest_sha256,
+            "seed": args.seed,
+            "communication_interval_s": COMMUNICATION_INTERVAL_S,
+            "total_wall_clock_seconds": round(time.perf_counter() - t0_total, 6),
+            "completed_episodes": len(episode_meta),
+            "reused_episodes": reused_count,
+            "failed_episode_count": len(failed_episodes),
+            "pending_episode_count": len(pending_ids),
+            "planned_episodes": len(episodes),
+            "failed_episodes": failed_episodes,
+            "pending_episodes": pending_ids,
+            "scientific_failure_summary": _compute_scientific_failure_summary(
+                episode_meta, failed_episodes, source_windows
+            ),
+            "episodes": episode_meta,
+        }
+        if fail_info is not None and not args.overwrite and status_value in ("FAILED", "PARTIAL") and runtime_path.exists() and not episode_meta:
+            _atomic_write_text(args.out / "last_failed_retry.json", json.dumps(payload, indent=2, allow_nan=False) + "\n")
         else:
+            _atomic_write_text(runtime_path, json.dumps(payload, indent=2, allow_nan=False) + "\n")
+
+    verified_checkpoint: dict[str, dict[str, Any]] = {}
+    if not args.synthetic:
+        try:
             alpha_manifest = verify_resource_hashes(args.alpha, args.alpha_resources)
             alpha_revision = alpha_manifest["source_revision"]
-            with AlphaFMUAdapter(
-                alpha_dir=args.alpha,
-                manifest_path=args.alpha_resources,
-                step_size=COMMUNICATION_INTERVAL_S,
-            ) as adapter:
-                for ep in episodes:
-                    wid = ep["source_window_id"]
-                    win = source_windows[wid]
-                    start_s = float(win["start_time_s"])
-                    steps = int(ep["steps"])
+        except Exception as exc:
+            print(f"ERROR: Alpha verification failed: {exc}", file=sys.stderr)
+            return 1
+
+    if args.resume_from is not None:
+        try:
+            verified_checkpoint = _validate_and_load_checkpoint(
+                args.resume_from,
+                manifest_sha256=ep_manifest_sha256,
+                seed=args.seed,
+                alpha_revision=None if args.synthetic else alpha_revision,
+            )
+        except Exception as exc:
+            print(f"ERROR: Checkpoint validation failed: {exc}", file=sys.stderr)
+            return 1
+
+    total_planned = len(episodes)
+    try:
+        for idx, ep in enumerate(episodes, start=1):
+            eid = ep["episode_id"]
+            wid = ep["source_window_id"]
+            win = source_windows[wid]
+            start_s = float(win["start_time_s"])
+            steps = int(ep["steps"])
+
+            if eid in verified_checkpoint:
+                reused_meta, obs_rows = _copy_reused_episode(
+                    verified_checkpoint[eid], args.resume_from, args.out, overwrite=args.overwrite
+                )
+                episode_meta.append(reused_meta)
+                obs_by_episode[eid] = obs_rows
+                reused_count += 1
+                pct = 100.0 * (len(episode_meta) + len(failed_episodes)) / max(1, total_planned)
+                print(
+                    f"[{idx:03d}/{total_planned:03d}] {eid} (REUSED) "
+                    f"Completed={len(episode_meta)} | Reused={reused_count} | Failed={len(failed_episodes)} | "
+                    f"Pct={pct:.1f}%",
+                    flush=True,
+                )
+                _write_progress_runtime("IN_PROGRESS", None)
+                continue
+
+            elapsed_s = time.perf_counter() - t0_total
+            remaining_to_run = max(0, total_planned - (len(episode_meta) + len(failed_episodes)))
+            if executed_count > 0:
+                eta_s = (executed_wall_s / executed_count) * remaining_to_run
+                eta_str = _format_duration_hhmmss(eta_s)
+            else:
+                eta_str = "estimating"
+            pct = 100.0 * (len(episode_meta) + len(failed_episodes)) / max(1, total_planned)
+            print(
+                f"[{idx:03d}/{total_planned:03d}] {eid}\n"
+                f"Completed={len(episode_meta)} | Reused={reused_count} | Failed={len(failed_episodes)} | "
+                f"Pct={pct:.1f}% | Elapsed={_format_duration_hhmmss(elapsed_s)} | ETA={eta_str}",
+                flush=True,
+            )
+
+            ep_t0 = time.perf_counter()
+            try:
+                if args.synthetic:
+                    head_range = win.get("head_required_range_m", [15.65, 15.85])
+                    win_seed = int(args.seed) + int(round(start_s / COMMUNICATION_INTERVAL_S)) % 10000
+                    actions, dists = _build_synthetic_inputs(start_s, steps, win_seed, head_range)
+                    _verify_window_actions(actions, start_s, steps)
+                    with SyntheticPlantAdapter(actions_by_time=actions, disturbances_by_time=dists) as adapter:
+                        meta, obs_rows = run_episode(
+                            adapter=adapter,
+                            episode_spec=ep,
+                            source_window=win,
+                            actions=actions,
+                            schedule=schedules[eid],
+                            base_seed=args.seed,
+                            out_dir=args.out,
+                            overwrite=args.overwrite,
+                            progress_every_steps=args.progress_every_steps,
+                        )
+                else:
                     ts = [start_s - COMMUNICATION_INTERVAL_S] + [
                         start_s + i * COMMUNICATION_INTERVAL_S for i in range(steps)
                     ]
                     actions, _ = load_recorded_window(args.alpha, ts)
                     _verify_window_actions(actions, start_s, steps)
-                    meta, obs_rows = run_episode(
-                        adapter=adapter,
-                        episode_spec=ep,
-                        source_window=win,
-                        actions=actions,
-                        schedule=schedules[ep["episode_id"]],
-                        base_seed=args.seed,
-                        out_dir=args.out,
-                        overwrite=args.overwrite,
-                    )
-                    episode_meta.append(meta)
-                    obs_by_episode[ep["episode_id"]] = obs_rows
+                    # Fresh FMU instance per episode so any failure is strictly disposed.
+                    with AlphaFMUAdapter(
+                        alpha_dir=args.alpha,
+                        manifest_path=args.alpha_resources,
+                        step_size=COMMUNICATION_INTERVAL_S,
+                    ) as adapter:
+                        meta, obs_rows = run_episode(
+                            adapter=adapter,
+                            episode_spec=ep,
+                            source_window=win,
+                            actions=actions,
+                            schedule=schedules[eid],
+                            base_seed=args.seed,
+                            out_dir=args.out,
+                            overwrite=args.overwrite,
+                            progress_every_steps=args.progress_every_steps,
+                        )
+                ep_elapsed = time.perf_counter() - ep_t0
+                executed_count += 1
+                executed_wall_s += ep_elapsed
+                episode_meta.append(meta)
+                obs_by_episode[eid] = obs_rows
+                print(
+                    f"    done status={'OK' if meta['all_fmi_ok'] else 'WARN'} "
+                    f"runtime={ep_elapsed:.2f}s",
+                    flush=True,
+                )
+                _write_progress_runtime("IN_PROGRESS", None)
+            except Exception as exc:
+                ep_elapsed = time.perf_counter() - ep_t0
+                diag = (
+                    exc.diagnostics
+                    if isinstance(exc, EpisodeExecutionError)
+                    else {
+                        "episode_id": eid,
+                        "source_window_id": wid,
+                        "schedule_mode": ep["schedule_mode"],
+                        "seed": int(args.seed) + int(ep.get("seed_offset", 0)),
+                        "exception_type": type(exc).__name__,
+                        "exception_message": str(exc),
+                    }
+                )
+                failed_episodes.append(diag)
+                print(f"    FAILED ({ep_elapsed:.2f}s): {type(exc).__name__}: {exc}", flush=True)
+                if not args.continue_on_episode_error:
+                    failure_detail = {"type": type(exc).__name__, "message": str(exc)}
+                    run_status = "PARTIAL" if episode_meta else "FAILED"
+                    break
+                _write_progress_runtime("IN_PROGRESS", None)
     except Exception as exc:
         run_status = "PARTIAL" if episode_meta else "FAILED"
         failure_detail = {"type": type(exc).__name__, "message": str(exc)}
@@ -1373,56 +1772,40 @@ def main(argv: Sequence[str] | None = None) -> int:
         else None
     )
 
-    batch_all_fmi_ok = bool(episode_meta) and all(m["all_fmi_ok"] for m in episode_meta)
-    batch_has_fmi_warnings = any(m["has_fmi_warnings"] for m in episode_meta)
-    batch_total_warning_steps = sum(int(m["fmi2_warning_steps"]) for m in episode_meta)
-    if failure_detail is None and batch_has_fmi_warnings:
+    batch_all_fmi_ok = bool(episode_meta) and not failed_episodes and all(m["all_fmi_ok"] for m in episode_meta)
+    batch_has_fmi_warnings = any(m.get("has_fmi_warnings", False) for m in episode_meta)
+    batch_total_warning_steps = sum(int(m.get("fmi2_warning_steps", 0)) for m in episode_meta)
+    if failed_episodes:
+        run_status = "PARTIAL" if episode_meta else "FAILED"
+        if failure_detail is None:
+            failure_detail = {
+                "type": "EpisodeFailures",
+                "message": f"{len(failed_episodes)} episode(s) failed during execution.",
+            }
+    elif failure_detail is None and batch_has_fmi_warnings:
         run_status = "COMPLETED_WITH_WARNINGS"
 
-    runtime_payload: dict[str, Any] = {
-        "checkpoint": "C04",
-        "execution_mode": "synthetic" if args.synthetic else "alpha_fmu",
-        "evidence_tier": "synthetic_software_validation" if args.synthetic else "exploratory_dev_data",
-        "status": run_status,
-        "failure": failure_detail,
-        "batch_all_fmi_ok": batch_all_fmi_ok,
-        "batch_has_fmi_warnings": batch_has_fmi_warnings,
-        "batch_total_warning_steps": batch_total_warning_steps,
-        "gate_a_status": manifest.get("gate_a_status", "BLOCKED"),
-        "upstream_permission": manifest.get("upstream_permission", "UNCONFIRMED"),
-        "alpha_revision": alpha_revision,
-        "alpha_resources_manifest_sha256": input_manifest_sha256,
-        "episode_manifest": str(args.manifest),
-        "episode_manifest_sha256": ep_manifest_sha256,
-        "seed": args.seed,
-        "communication_interval_s": COMMUNICATION_INTERVAL_S,
-        "total_wall_clock_seconds": round(total_wall_s, 6),
-        "completed_episodes": len(episode_meta),
-        "planned_episodes": len(episodes),
-        "episodes": episode_meta,
-    }
+    _write_progress_runtime(run_status, failure_detail)
+    if diagnostics is not None and not (failure_detail is not None and not args.overwrite and not episode_meta):
+        _atomic_write_text(
+            diagnostics_path,
+            json.dumps(diagnostics, indent=2, allow_nan=False) + "\n",
+        )
 
-    runtime_path = args.out / "runtime.json"
-    diagnostics_path = args.out / "support_diagnostics.json"
-    # Never overwrite a previously successful runtime.json or support_diagnostics.json on failed retry.
-    if failure_detail is not None and not args.overwrite and runtime_path.exists():
-        failure_record_path = args.out / "last_failed_retry.json"
-        _atomic_write_text(failure_record_path, json.dumps(runtime_payload, indent=2, allow_nan=False) + "\n")
-    else:
-        _atomic_write_text(runtime_path, json.dumps(runtime_payload, indent=2, allow_nan=False) + "\n")
-        if diagnostics is not None:
-            _atomic_write_text(
-                diagnostics_path,
-                json.dumps(diagnostics, indent=2, allow_nan=False) + "\n",
-            )
-
-    if failure_detail is not None:
-        print(f"ERROR ({run_status}): {failure_detail['type']}: {failure_detail['message']}", file=sys.stderr)
+    if failure_detail is not None or failed_episodes:
+        print(
+            f"ERROR ({run_status}): completed={len(episode_meta)}/{total_planned}, "
+            f"reused={reused_count}, failed={len(failed_episodes)}",
+            file=sys.stderr,
+            flush=True,
+        )
         return 1
 
     print(
-        f"Completed {len(episode_meta)}/{len(episodes)} episodes "
-        f"({'synthetic' if args.synthetic else 'alpha_fmu'}) in {total_wall_s:.3f}s -> {args.out}"
+        f"Completed {len(episode_meta)}/{total_planned} episodes "
+        f"(reused={reused_count}, {'synthetic' if args.synthetic else 'alpha_fmu'}) "
+        f"in {total_wall_s:.3f}s -> {args.out}",
+        flush=True,
     )
     return 0
 
