@@ -2,7 +2,8 @@
 
 **Sameer retains C03. Sanjay reviews. C04 remains on hold.**
 Prof. T. S. Pradeep Kumar’s sign-off is pending. No approved operating
-envelope, no newly executed Alpha trajectory and no validated fallback.
+envelope or validated fallback. All 285 day-9 decisions lacked a common
+supported action. See [the support audit](evidence/C03.md#support-veto).
 Neither a successful software test nor an observation box establishes safety.
 
 ## Addendum B evidence register
@@ -17,13 +18,15 @@ identities behind B5–B7 remain unverified.
 |---|---|---|
 | Two-machine replay | PASS | [C01](../handoffs/C01.yaml), [C02](evidence/C02.md), historical only |
 | Pinned resources and mechanical windows | PASS | [C03 preflight](evidence/C03.md), five matching hashes |
-| Fresh C01 and C02 simulation | NOT RUN | [Local attempts](evidence/C03.md), no FMI status |
-| Two distinct interventions | PASS | [C01 paired response](../handoffs/C01.yaml), tracking channel only |
+| Fresh C01 and C02 simulation | PASS | [Linux replay](evidence/C03.md), C02 additional-day statuses unavailable |
+| Two distinct interventions | PASS | [C01 paired response](../handoffs/C01.yaml), all three responses above zero replay noise |
 | Operating limits and action authority | BLOCKED | [Plant config](../configs/plant.yaml), no approved source |
-| Target and subset acceptance | BLOCKED | [C02 errors](evidence/C02.md), weak subsets, new comparison pending |
-| Per-action intervals and common action on Alpha | NOT RUN | [Pilot](../experiments/c03_pilot.py), no observed trajectories |
+| Target and subset acceptance | BLOCKED | [Matched results](evidence/C03.md), weak subsets and undercoverage |
+| Per-action interval estimates | PASS | [48 results](evidence/C03.md), descriptive only |
+| Clean common action | BLOCKED | [Support veto](evidence/C03.md#support-veto), 0/285 |
 | Unsupported case and intersection logic | PASS | [Synthetic tests](../tests/test_c03.py) only |
-| Independent fallback, alert and recovery on Alpha | NOT RUN | [Run record](evidence/C03.md), no recovery threshold |
+| Recorded-control fallback and alert | PASS | [One step](evidence/C03.md#live-day-9-shadow-replay--step-60), fmi2OK, 1.3212 s |
+| Safe recovery | BLOCKED | No approved recovery criterion or independent safety validation |
 | Runtime feasibility | BLOCKED | Estimate below, no measured C03 decision deadline check |
 | Upstream permission | BLOCKED | UNCONFIRMED, [pinned README](https://github.com/wfzheng/AlphaDataCenterCooling/blob/1f4a704cd8ff8c3f2679fd88b1d30bdec04275d2/README.md) requests citation, no root license seen |
 | B5 | BLOCKED | Search log L1–L4, required reference unknown |
@@ -38,8 +41,8 @@ Linux amd64 and Windows x64 each reported four successful warmups and
 pair_high_low minus pair_low_high on Tchw_supply, windows 60–89 and
 144–173 averaged +0.199998545669 and −0.199998539573 K on Linux. Windows
 differed by at most 5.5e-11 K on those means despite different CSV hashes.
-This demonstrates tracking beyond replay noise. Condenser response on
-these pairs still needs measurement.
+This demonstrates tracking beyond replay noise. Condenser return moved −0.480933 and +0.486644 K and supply moved
+−0.277303 and +0.280293 K on the new Linux replay.
 
 [The C01 intervention](../experiments/c01_pilot.py) supplies the only
 candidates, 285.95 and 286.15 K. The [Alpha Gym source](https://github.com/wfzheng/AlphaDataCenterCooling/blob/1f4a704cd8ff8c3f2679fd88b1d30bdec04275d2/AlphaDataCenterCooling_Gym/alphaDataCenterCoolingEnv.py#L295-L300)
@@ -51,6 +54,16 @@ establishes a thermal safety limit. Do not use observed extrema as limits.
 exist. This says nothing about physical feasibility.
 
 ## Target decision and narrower claim
+
+**Narrow to forecasting research.** The direct command achieved 0.000041 K
+MAE on each candidate for chilled supply, better than every Ridge variant.
+For condenser return the full model beat action-only at both setpoints
+but lost to persistence at low (0.445584 vs 0.358144 K). At high, omitting
+flow raised return error from 0.298170 to 0.426049 K. Omitting Mchw gave
+0.288340 K but still failed the flow support check. High-action return
+coverage spanned 76.19–94.05% across models. The full predictor alone
+also fails support. Preselect new independent days covering comparable
+operating regimes before testing any narrowed claim.
 
 Use Tcw_returnPipe as the exploratory primary forecast and Tcw_supply as
 a stress test. Keep Tchw_supply as a tracking control. C02 nominal direct
@@ -100,19 +113,21 @@ local alert then advances one 300 s simulator step under recorded controls
 independent of predictions. It logs wall latency, status and resulting
 temperatures. This is a replay baseline. A validated independent controller,
 alert delivery, response deadline and recovery duration remain open.
-No clean plant common action, interval statistics or recovery is claimed.
+See [the run record](evidence/C03.md) for all intervals and the failed clean intersection.
 
 ## Compute estimate
 
-[C01](../handoffs/C01.yaml) initialization with warmup took 0.262–0.433 s
-and full episodes 9.934–10.092 s. Four runs took 41.126 s versus Windows
-38.890 s. Budget 41.126441 / 4 s per episode. Four C01, three C02 and
-one C03 shadow episode plus two proposed three-day ablations (full only
-and action only) give 14 × 10.282 s × 1.30 ≈ 187 s serial simulator time.
-Cached ablations can reuse observations. Reserve separate time for smoke,
-installation, training and I/O. No measured C03 initialization, decision,
-alert or full-episode times yet. A 300 s sampling interval is no deadline
-approval.
+C01 initialization including warmup took 2.776–4.277 s and complete
+episodes took 185.274–199.025 s on this Mac. The C03 episode took
+262.236 s including 8.452 s initialization. Screening took 0.768 s at
+one decision. No deadline has been approved. Reference C01 totals
+of 41.126 s on Linux and 38.890 s on Windows severely underestimate
+this host's cost. The six timed commands here took 2806.674 s combined
+including C02 model fitting and pytest. Allow two additional three-day
+ablations at 262.236 s per episode plus a 30% buffer over the whole run.
+(2806.674 + 6 × 262.236) × 1.30 ≈ 95 minutes, excluding setup. Cached
+observations reduce costs for purely offline ablations. Measure extra
+training costs separately if fitting additional model families.
 
 ## Literature search log · 22 December 2026
 

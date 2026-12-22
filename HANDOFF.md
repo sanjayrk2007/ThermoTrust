@@ -22,7 +22,14 @@ python -m experiments.c01_pilot --alpha upstream/alpha --out artifacts/c01
 python -m pytest -q
 python -m experiments.c02_pilot --c01-dir artifacts/c01 --alpha upstream/alpha --out artifacts/c02
 python -m experiments.c03_pilot --alpha upstream/alpha
+python -m experiments.c03_support
 ```
+
+The 22 December replay found no supported intersection in 285 day-9
+decisions. Day-9 condenser flow exceeded the day-7 maximum throughout.
+See [measured results](paper/evidence/C03.md) before designing another run.
+Retain all vetoes. Obtain approved limits and independent fallback criteria
+and preselect new, disjoint mechanical days with overlapping flow regimes.
 
 Review local `artifacts/c03/metrics.csv` and `shadow.json` for all 48 rows,
 paired responses, exclusions, decision and fallback logs. Check the full

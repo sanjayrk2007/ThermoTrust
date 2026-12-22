@@ -2,7 +2,7 @@ checkpoint: C03
 previous_checkpoint: C02
 branch: slot-03-sameer
 base_commit: "0c2818fc052fa1d24c27b8244a79b0d4fbc6490c"
-base_source: GitHub main archive, SHA verified against branch page and ZIP comment
+base_source: Fetched origin/main, tree identical to verified GitHub archive
 owner: Sameer
 reviewer: Sanjay
 validator_next_owner: Sameer
@@ -19,14 +19,16 @@ status:
   gate_A: BLOCKED
   handbook_alignment: BLOCKED
   historical_two_machine_replay: PASS
-  local_fmi_replay: NOT RUN
-  simulator_common_action: NOT RUN
-  simulator_fallback: NOT RUN
+  local_fmi_replay: PASS
+  simulator_common_action: BLOCKED
+  simulator_fallback: PASS  # One recorded step only
+  recovery_validation: BLOCKED
   approved_limits: BLOCKED
   tests: PASS
 commands:
   preflight: python -m experiments.c03_pilot --alpha upstream/alpha --preflight
   pilot: python -m experiments.c03_pilot --alpha upstream/alpha
+  support: python -m experiments.c03_support
   tests: python -m pytest -q
 references:
   - HANDOFF.md
@@ -35,3 +37,14 @@ references:
   - paper/evidence/C03.md
   - experiments/c03_pilot.py
   - tests/test_c03.py
+  - experiments/c03_support.py
+results:
+  c01_fmi_ok_steps: 1152
+  c02_subset_runs: 72
+  c02_weak_flags: 10
+  c03_fmi_ok_steps: 288
+  c03_metric_rows: 48
+  candidate_decisions: 285
+  common_actions_available_at_decisions: 0
+  fallback_response_wall_s: 1.321197
+  reason: Day 9 condenser flow outside day 7 range and approved limits missing

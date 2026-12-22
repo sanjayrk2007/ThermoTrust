@@ -107,3 +107,17 @@ def test_pair_order_and_noise(tmp_path):
     result = paired_response(tmp_path)
     assert result["A_Tchw_supply"]["signed_mean_k"] == pytest.approx(.2)
     assert result["B_Tchw_supply"]["signed_mean_k"] == pytest.approx(-.2)
+
+
+def test_flow_shift_vetoes_even_when_flow_omission_is_in_range():
+    from experiments.c03_support import support_summary
+
+    days = fixture()
+    days[-1]["VolumeFlowRate_cw"] = .17
+    models, _ = audit(days)
+    summary = support_summary(days, models, BOX)
+    assert summary["schema_intersection_counts"] == {"none": 77}
+    for action in ACTIONS:
+        counts = summary[str(action)]
+        assert counts["H_omit_VolumeFlowRate_cw"] == 77
+        assert counts["H0_full"] == counts["H_omit_Mchw"] == 0
