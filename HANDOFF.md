@@ -1,3 +1,44 @@
+# C03 · Gate A blocked · Sameer
+
+Sanjay reviews. Sameer retains C03 until Gate A approval. Only then does
+Sanjay take C04. See [decision](paper/gate_A.md), [run record](paper/evidence/C03.md)
+and [manifest](handoffs/C03.yaml). No plant safety or recovery claim.
+
+## Reproduce from a fresh checkout on Linux x86-64 or Windows x64
+
+Use Python 3.12 with the venv activated (Windows PowerShell uses
+`.\.venv\Scripts\Activate.ps1` instead of the source line). Preserve upstream LF.
+Use fresh artifacts because C02 reuses existing disjoint CSVs.
+
+```sh
+git clone -c core.autocrlf=false https://github.com/wfzheng/AlphaDataCenterCooling upstream/alpha
+git -C upstream/alpha checkout 1f4a704cd8ff8c3f2679fd88b1d30bdec04275d2
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install FMPy==0.3.26 numpy==2.5.5 pandas==3.1.2 scipy==1.18.1 scikit-learn==1.10.0 pyyaml==6.0.5 pytest==9.2.0
+python -m experiments.c03_pilot --alpha upstream/alpha --preflight
+python -m experiments.c01_smoke --alpha upstream/alpha
+python -m experiments.c01_pilot --alpha upstream/alpha --out artifacts/c01
+python -m pytest -q
+python -m experiments.c02_pilot --c01-dir artifacts/c01 --alpha upstream/alpha --out artifacts/c02
+python -m experiments.c03_pilot --alpha upstream/alpha
+python -m experiments.c03_support
+python -m experiments.c03_limits
+```
+
+The 22 December replay found no supported intersection in 285 day-9
+decisions. Day-9 condenser flow exceeded the day-7 maximum throughout.
+See [measured results](paper/evidence/C03.md) before designing another run.
+Retain all vetoes. Obtain an approved operating limit and fallback criteria. Confirm the
+calibration plan (one clean day, no degraded days)
+and preselect new, disjoint mechanical days with overlapping flow regimes.
+
+Review local `artifacts/c03/metrics.csv` and `shadow.json` for all 48 rows,
+paired responses, exclusions, decision and fallback logs. Check the full
+command exit status. No files in upstream or artifacts belong in Git.
+A successful shadow replay cannot open the gate. See the missing approvals below
+in the linked decision. The following C02 instructions are historical.
+
 # HANDOFF — C02 (Slot 02, Mukesh covering for Sameer)
 
 - **Checkpoint**: `C02` (branch `slot-02-mukesh`, base `main` commit `622ec035d79651a7d1cbfd67bd12585dfc0cb0d0`)
