@@ -1,25 +1,30 @@
-# C04 · IN_PROGRESS (Real FMU Pilot Verified; Expanded Collection Planned) · Sanjay
+# C04 · IN_PROGRESS (Pilot PASS; Expanded Collection PARTIAL_AUDITED 89/96) · Sanjay
 
 **Gate A remains BLOCKED. Upstream reuse permission remains UNCONFIRMED.**
-C04 real Alpha FMU development pilot (`c04_smoke_01/02`, `c04_real_01/02`) ran on
-Linux amd64 Docker from commit `dbcb46f` with **12/12 episodes (`3,456` `fmi2OK`
-steps, `0` warnings, `0` errors)** in `126.563 s` / `126.348 s` and **exact 100%
-SHA-256 reproducibility** across repeated batches (`experiments/c04_verify.py`).
-All `30` pytest checks pass. Marginal flow overlap showed `5/6` overlapping pairs
-and `1/6` disjoint pair (`dev_chi3_5594700` vs `dev_chi5_3693900`); **3/6**
-action-conditional `q05–q95` pairs are disjoint. The C03 blocker is **not**
-resolved. An expanded `48`-source-window manifest (`data/episode_manifest_expanded.yaml`,
-`96` planned episodes, preserved unchanged) completed **`PARTIAL 89/96`** in
-`artifacts/c04_expanded_01_resumed` (`38` reused from `artifacts/c04_expanded_01`,
-`7` failed, `0` pending, `703.795 s`; **`all_checks_passed: true`** in
-`artifacts/c04_expanded_partial_verify.json`). Failures affected **`5` distinct
-source windows** (`2` nominal-only, `1` seeded-only `exp_chi5_17690700`, `2`
-both-failed), leaving **`43` complete pairs (`86` paired trajectories)** plus
-`3` unpaired successful trajectories (`data/episode_eligibility_expanded_01.yaml`).
-Across the `43` complete pairs, `574/903` (`63.6%`) full-range and `654/903`
-(`72.4%`) `q05–q95` flow pairs are disjoint; the C03 blocker is **not** resolved.
-All `40` pytest checks pass. See [C04 manifest](handoffs/C04.yaml) and
-[C04 evidence record](paper/evidence/C04.md).
+
+| Component | Status |
+|---|---|
+| C04 infrastructure | **PASS** |
+| C04 real pilot (`c04_real_01/02`, commit `dbcb46f`) | **PASS** (`12/12`, `3,456` `fmi2OK` steps) |
+| C04 pilot reproducibility | **PASS** (`100%` exact SHA-256 match) |
+| C04 expanded collection (`artifacts/c04_expanded_01_resumed`) | **PARTIAL_AUDITED** (`89` completed + `7` failed + `0` pending = `96`) |
+| C04 expanded reproducibility | **NOT_RUN** |
+| Complete paired windows / paired / unpaired / failed | `43` / `86` / `3` / `7` |
+| Pytest suite | **PASS** (`42 passed`) |
+| Gate A / Upstream permission | **BLOCKED** / **UNCONFIRMED** |
+
+- **Provenance**: Pilot runs (`c04_smoke_01/02`, `c04_real_01/02`) executed at commit `dbcb46f`. Expanded initial (`38/96`) and resumed (`89/96`) runs executed from an uncommitted working tree; **no fabricated commit hash is recorded for them**.
+- **C05 Handoff Requirements for Sameer** *(do not implement in C04)*:
+  1. Start from [data/episode_eligibility_expanded_01.yaml](data/episode_eligibility_expanded_01.yaml).
+  2. Group nominal and seeded episodes strictly by `source_window_id`.
+  3. Restrict the `3` previously explored C04 pilot windows (`exp_chi3_5594700`, `exp_chi4_6545100`, `exp_chi5_3693900`) to training or exploratory development only.
+  4. Preserve the `4` `fresh_reserved` evaluation windows unopened.
+  5. Evaluate combined training-set multivariate support (not marginal range overlap alone).
+  6. Investigate regime-aware temporal splitting (`63.6%` full-range / `72.4%` `q05–q95` flow pairs are disjoint across the `43` complete pairs).
+  7. Never count repeated trajectories/seeds as independent calibration episodes.
+  8. Preserve the original `40`-episode calibration proposal pending methodology review.
+
+See [C04 manifest](handoffs/C04.yaml) and [C04 evidence record](paper/evidence/C04.md).
 
 ---
 

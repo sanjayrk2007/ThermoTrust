@@ -13,7 +13,7 @@ Ambiguity-aware autonomous recovery of data centre chilled-water cooling plants 
 - `experiments/c02_pilot.py` — C02 second-machine C01 replay comparison, energy-balance audit, and disjoint omit-one Ridge forecasts.
 - `experiments/generate.py` — C04 deterministic action-varied trajectory generator and support diagnostics (CLI: `--alpha`, `--manifest`, `--out`, `--preflight`, `--dry-run`, `--synthetic`, `--seed`).
 - `data/episode_manifest.yaml` — C04 source-window provenance and deterministic episode manifest (no final splits assigned; deferred to C05).
-- `tests/test_c02.py`, `tests/test_c03.py`, `tests/test_c04.py` — Unit tests for C02–C04 (`23 passed`).
+- `tests/test_c02.py`, `tests/test_c03.py`, `tests/test_c04.py` — Unit tests for C02–C04 (`42 passed`).
 - `handoffs/C01.yaml`, `handoffs/C02.yaml`, `handoffs/C03.yaml`, `handoffs/C04.yaml` — Machine-readable checkpoint manifests.
 - `HANDOFF.md` — Human-readable checkpoint handoff and verification instructions for the next owner.
 - `upstream/` *(gitignored, local only)* — Local pinned clone of `AlphaDataCenterCooling` (FMU binary and CSV inputs).
@@ -82,7 +82,7 @@ python -m experiments.c02_pilot --c01-dir artifacts/c01 --alpha upstream/alpha -
 # Synthetic software validation on macOS (NOT Alpha FMU evidence)
 .venv/bin/python -m experiments.generate --manifest data/episode_manifest.yaml --out artifacts/c04_synthetic --synthetic --seed 42 --overwrite
 
-# Full unit & regression suite (23 passed)
+# Full unit & regression suite (42 passed)
 .venv/bin/python -m pytest -q
 ```
 
@@ -97,8 +97,9 @@ Real Alpha FMU execution inside Linux amd64 Docker additionally requires explici
 | Second-machine replay (Mukesh covering slot 02 on Windows 11 x64 `win64/CVODE.dll`) | **PASS** (`5.4e-11 K` agreement) |
 | Sensor inventory (`data/sensors.yaml`) & omit-one Ridge pilot (`C02`) | **PASS** (exploratory; weak subsets flagged) |
 | Gate A (`C03`) | **BLOCKED** (`0/285` Day 9 common actions; flow shift; insufficient calibration) |
-| C04 infrastructure & real pilot (`12/12` ep, `3,456` `fmi2OK` steps, exact repeat match) | **PASS** (exploratory; `IN_PROGRESS` overall) |
-| C04 expanded collection (`data/episode_manifest_expanded.yaml`, `48` windows / `96` ep) | **PLANNED** (not executed) |
+| C04 infrastructure, real pilot & pilot reproducibility (`12/12` ep, `3,456` `fmi2OK` steps) | **PASS** (exploratory; `C04` `IN_PROGRESS`) |
+| C04 expanded collection (`data/episode_manifest_expanded.yaml`, `89` ok + `7` failed + `0` pending = `96`) | **PARTIAL_AUDITED** (`43` complete pairs / `86` paired / `3` unpaired) |
+| C04 expanded reproducibility | **NOT_RUN** |
 | Upstream `AlphaDataCenterCooling` reuse/redistribution permission | **UNCONFIRMED** (no `LICENSE` file in upstream) |
 
 See [HANDOFF.md](HANDOFF.md), [handoffs/C01.yaml](handoffs/C01.yaml), and [handoffs/C02.yaml](handoffs/C02.yaml) for full timings, signed window responses, forecasting metrics, and SHA-256 checksums.

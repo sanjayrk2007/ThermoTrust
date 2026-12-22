@@ -215,6 +215,57 @@ def verify_batch_artifacts(
         if missing_ids:
             errors.append(f"Missing expected episode_ids from manifest: {missing_ids[:5]}")
 
+    # Strict partial-batch accounting when explicit failed/pending lists are present.
+    partial_accounting_verified: bool | None = None
+    partial_accounting_note: str | None = None
+    if allow_partial and expected_episode_map is not None:
+        has_failed_list = isinstance(rt.get("failed_episodes"), list)
+        has_pending_list = isinstance(rt.get("pending_episodes"), list)
+        if not (has_failed_list and has_pending_list):
+            partial_accounting_verified = False
+            partial_accounting_note = (
+                "Historical checkpoint format lacks explicit failed_episodes and/or "
+                "pending_episodes lists; full partial accounting could not be verified."
+            )
+        else:
+            comp_ids = [str(ep["episode_id"]) for ep in episodes]
+            fail_ids = [str(f["episode_id"]) for f in rt["failed_episodes"]]
+            pend_ids = [str(pid) for pid in rt["pending_episodes"]]
+            if len(comp_ids) != len(set(comp_ids)):
+                errors.append("Partial accounting: duplicate IDs in completed episodes")
+            if len(fail_ids) != len(set(fail_ids)):
+                errors.append("Partial accounting: duplicate IDs in failed_episodes")
+            if len(pend_ids) != len(set(pend_ids)):
+                errors.append("Partial accounting: duplicate IDs in pending_episodes")
+            s_comp, s_fail, s_pend = set(comp_ids), set(fail_ids), set(pend_ids)
+            if s_comp & s_fail:
+                errors.append(f"Partial accounting: overlap between completed and failed: {sorted(s_comp & s_fail)[:5]}")
+            if s_comp & s_pend:
+                errors.append(f"Partial accounting: overlap between completed and pending: {sorted(s_comp & s_pend)[:5]}")
+            if s_fail & s_pend:
+                errors.append(f"Partial accounting: overlap between failed and pending: {sorted(s_fail & s_pend)[:5]}")
+            expected_set = set(expected_episode_map.keys())
+            union_set = s_comp | s_fail | s_pend
+            missing_union = sorted(expected_set - union_set)
+            unexpected_union = sorted(union_set - expected_set)
+            if missing_union:
+                errors.append(f"Partial accounting: missing manifest episode IDs: {missing_union[:5]}")
+            if unexpected_union:
+                errors.append(f"Partial accounting: unexpected episode IDs: {unexpected_union[:5]}")
+            if int(rt.get("completed_episodes", -1)) != len(comp_ids):
+                errors.append("Partial accounting: completed_episodes count mismatch")
+            if int(rt.get("failed_episode_count", -1)) != len(fail_ids):
+                errors.append("Partial accounting: failed_episode_count mismatch")
+            if int(rt.get("pending_episode_count", -1)) != len(pend_ids):
+                errors.append("Partial accounting: pending_episode_count mismatch")
+            planned = int(rt.get("planned_episodes", -1))
+            if len(comp_ids) + len(fail_ids) + len(pend_ids) != planned or planned != len(expected_set):
+                errors.append(
+                    f"Partial accounting: {len(comp_ids)}+{len(fail_ids)}+{len(pend_ids)} != planned {planned} "
+                    f"(manifest {len(expected_set)})"
+                )
+            partial_accounting_verified = not any(e.startswith("Partial accounting:") for e in errors)
+
     reused_sources = sorted({str(ep["reused_from"]) for ep in episodes if ep.get("reused") and ep.get("reused_from")})
     return {
         "batch_dir": str(batch_dir),
@@ -228,6 +279,8 @@ def verify_batch_artifacts(
         "reused_sources": reused_sources,
         "failed_episode_count": int(rt.get("failed_episode_count", len(rt.get("failed_episodes", [])))),
         "pending_episode_count": int(rt.get("pending_episode_count", len(rt.get("pending_episodes", [])))),
+        "partial_accounting_verified": partial_accounting_verified,
+        "partial_accounting_note": partial_accounting_note,
         "total_wall_clock_seconds": rt.get("total_wall_clock_seconds"),
         "episode_count": len(episodes),
         "total_measured_steps": total_steps,

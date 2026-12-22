@@ -717,3 +717,90 @@ def test_failure_summary_distinguishes_seeded_only_nominal_only_and_both() -> No
     assert summary["complete_pair_windows"] == ["w_ok"]
     assert summary["complete_pair_count"] == 1
 
+
+def test_cross_mode_checkpoint_reuse_rejected(tmp_path: Path) -> None:
+    from experiments.generate import _validate_and_load_checkpoint
+    from plant.adapter import sha256_file
+
+    m_path = _mini_manifest(tmp_path)
+    syn_ckpt = tmp_path / "syn_ckpt"
+    assert generate_main([
+        "--manifest", str(m_path), "--out", str(syn_ckpt), "--synthetic", "--seed", "42", "--max-episodes", "1",
+        "--progress-every-steps", "0",
+    ]) == 0
+    manifest_sha = sha256_file(m_path)
+    # synthetic -> alpha_fmu must be rejected
+    with pytest.raises(ValueError, match="execution_mode mismatch"):
+        _validate_and_load_checkpoint(
+            syn_ckpt, manifest_sha256=manifest_sha, seed=42, expected_execution_mode="alpha_fmu"
+        )
+    # alpha_fmu -> synthetic must also be rejected
+    rt_path = syn_ckpt / "runtime.json"
+    rt = json.loads(rt_path.read_text(encoding="utf-8"))
+    rt["execution_mode"] = "alpha_fmu"
+    rt_path.write_text(json.dumps(rt), encoding="utf-8")
+    with pytest.raises(ValueError, match="execution_mode mismatch"):
+        _validate_and_load_checkpoint(
+            syn_ckpt, manifest_sha256=manifest_sha, seed=42, expected_execution_mode="synthetic"
+        )
+
+
+def test_strict_partial_batch_accounting_negative_cases(tmp_path: Path) -> None:
+    from experiments.c04_verify import verify_batch_artifacts
+
+    m_path = _mini_manifest(tmp_path)
+    manifest = load_episode_manifest(m_path)
+    validated = validate_episode_manifest(manifest)
+    ep_map = {e["episode_id"]: e for e in validated["episodes"]}
+    out = tmp_path / "p1"
+    assert generate_main([
+        "--manifest", str(m_path), "--out", str(out), "--synthetic", "--seed", "42", "--max-episodes", "2",
+        "--progress-every-steps", "0",
+    ]) == 0
+    rt_path = out / "runtime.json"
+    base_rt = json.loads(rt_path.read_text(encoding="utf-8"))
+    base_rt["status"] = "PARTIAL"
+    base_rt["planned_episodes"] = 4
+    base_rt["failed_episodes"] = [{"episode_id": "win_a__seed_0"}]
+    base_rt["failed_episode_count"] = 1
+    base_rt["pending_episodes"] = ["win_b__seed_0"]
+    base_rt["pending_episode_count"] = 1
+    rt_path.write_text(json.dumps(base_rt), encoding="utf-8")
+
+    # Valid partial accounting: 2 + 1 + 1 == 4
+    ok = verify_batch_artifacts(out, 4, set(), expected_episode_map=ep_map, allow_partial=True)
+    assert ok["passed"] is True
+    assert ok["partial_accounting_verified"] is True
+
+    # 1. Overlap between completed and failed
+    bad1 = dict(base_rt, failed_episodes=[{"episode_id": "win_a__nom"}])
+    rt_path.write_text(json.dumps(bad1), encoding="utf-8")
+    r1 = verify_batch_artifacts(out, 4, set(), expected_episode_map=ep_map, allow_partial=True)
+    assert r1["passed"] is False and r1["partial_accounting_verified"] is False
+    assert any("overlap" in e for e in r1["errors"])
+
+    # 2. Missing manifest episode ID
+    bad2 = dict(base_rt, pending_episodes=[], pending_episode_count=0)
+    rt_path.write_text(json.dumps(bad2), encoding="utf-8")
+    r2 = verify_batch_artifacts(out, 4, set(), expected_episode_map=ep_map, allow_partial=True)
+    assert r2["passed"] is False and any("missing manifest episode IDs" in e for e in r2["errors"])
+
+    # 3. Duplicate ID in failed_episodes
+    bad3 = dict(base_rt, failed_episodes=[{"episode_id": "win_a__seed_0"}, {"episode_id": "win_a__seed_0"}], failed_episode_count=2)
+    rt_path.write_text(json.dumps(bad3), encoding="utf-8")
+    r3 = verify_batch_artifacts(out, 4, set(), expected_episode_map=ep_map, allow_partial=True)
+    assert r3["passed"] is False and any("duplicate IDs in failed_episodes" in e for e in r3["errors"])
+
+    # 4. Unexpected ID in pending_episodes
+    bad4 = dict(base_rt, pending_episodes=["win_b__seed_0", "bogus_ep"], pending_episode_count=2)
+    rt_path.write_text(json.dumps(bad4), encoding="utf-8")
+    r4 = verify_batch_artifacts(out, 4, set(), expected_episode_map=ep_map, allow_partial=True)
+    assert r4["passed"] is False and any("unexpected episode IDs" in e for e in r4["errors"])
+
+    # 5. Historical format lacking explicit failed/pending lists
+    old_rt = {k: v for k, v in base_rt.items() if k not in ("failed_episodes", "pending_episodes")}
+    rt_path.write_text(json.dumps(old_rt), encoding="utf-8")
+    r5 = verify_batch_artifacts(out, 4, set(), expected_episode_map=ep_map, allow_partial=True)
+    assert r5["partial_accounting_verified"] is False
+    assert r5["partial_accounting_note"] is not None
+

@@ -617,13 +617,23 @@ def _validate_and_load_checkpoint(
     resume_dir: Path,
     manifest_sha256: str,
     seed: int,
+    expected_execution_mode: str,
     alpha_revision: str | None = None,
+    alpha_resources_manifest_sha256: str | None = None,
+    expected_episode_specs: Mapping[str, Mapping[str, Any]] | None = None,
+    expected_schedule_hashes: Mapping[str, str] | None = None,
 ) -> dict[str, dict[str, Any]]:
-    """Validate checkpoint runtime.json and SHA-256 of every completed episode pair."""
+    """Validate checkpoint runtime.json, execution mode, provenance, and SHA-256 of completed pairs."""
     rt_path = resume_dir / "runtime.json"
     if not rt_path.is_file():
         raise FileNotFoundError(f"Checkpoint runtime.json not found: {rt_path}")
     rt = json.loads(rt_path.read_text(encoding="utf-8"))
+    actual_mode = rt.get("execution_mode")
+    if actual_mode != expected_execution_mode:
+        raise ValueError(
+            f"Checkpoint execution_mode mismatch: checkpoint={actual_mode!r}, "
+            f"requested={expected_execution_mode!r}. Cross-mode reuse is forbidden."
+        )
     if rt.get("episode_manifest_sha256") != manifest_sha256:
         raise ValueError(
             f"Checkpoint manifest SHA-256 mismatch: checkpoint={rt.get('episode_manifest_sha256')}, "
@@ -639,12 +649,41 @@ def _validate_and_load_checkpoint(
         raise ValueError(
             f"Checkpoint alpha_revision mismatch: checkpoint={rt.get('alpha_revision')}, current={alpha_revision}"
         )
+    if (
+        alpha_resources_manifest_sha256 is not None
+        and rt.get("alpha_resources_manifest_sha256") != alpha_resources_manifest_sha256
+    ):
+        raise ValueError(
+            f"Checkpoint alpha_resources_manifest_sha256 mismatch: "
+            f"checkpoint={rt.get('alpha_resources_manifest_sha256')}, "
+            f"current={alpha_resources_manifest_sha256}"
+        )
 
     verified: dict[str, dict[str, Any]] = {}
     for ep in rt.get("episodes", []):
         eid = str(ep["episode_id"])
         if eid in verified:
             raise ValueError(f"Corrupted checkpoint: duplicate episode_id {eid}")
+        if expected_episode_specs is not None:
+            if eid not in expected_episode_specs:
+                raise ValueError(f"Corrupted checkpoint: unexpected episode_id {eid} not in manifest")
+            exp = expected_episode_specs[eid]
+            if str(ep.get("source_window_id")) != str(exp["source_window_id"]):
+                raise ValueError(
+                    f"Corrupted checkpoint: {eid} source_window_id {ep.get('source_window_id')} "
+                    f"!= manifest {exp['source_window_id']}"
+                )
+            exp_seed = int(seed) + int(exp.get("seed_offset", 0))
+            if int(ep.get("seed", -1)) != exp_seed:
+                raise ValueError(
+                    f"Corrupted checkpoint: {eid} seed {ep.get('seed')} != expected {exp_seed}"
+                )
+        if expected_schedule_hashes is not None and eid in expected_schedule_hashes:
+            if ep.get("schedule_sha256") != expected_schedule_hashes[eid]:
+                raise ValueError(
+                    f"Corrupted checkpoint: {eid} schedule_sha256 {ep.get('schedule_sha256')} "
+                    f"!= expected {expected_schedule_hashes[eid]}"
+                )
         obs_path = resume_dir / ep["observation_file"]
         eval_path = resume_dir / ep["evaluator_file"]
         if not obs_path.is_file() or not eval_path.is_file():
@@ -1636,11 +1675,18 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.resume_from is not None:
         try:
+            expected_mode = "synthetic" if args.synthetic else "alpha_fmu"
+            ep_spec_map = {e["episode_id"]: e for e in episodes}
+            sched_hash_map = {eid: _sha256_json(s) for eid, s in schedules.items()}
             verified_checkpoint = _validate_and_load_checkpoint(
                 args.resume_from,
                 manifest_sha256=ep_manifest_sha256,
                 seed=args.seed,
+                expected_execution_mode=expected_mode,
                 alpha_revision=None if args.synthetic else alpha_revision,
+                alpha_resources_manifest_sha256=None if args.synthetic else input_manifest_sha256,
+                expected_episode_specs=ep_spec_map,
+                expected_schedule_hashes=sched_hash_map,
             )
         except Exception as exc:
             print(f"ERROR: Checkpoint validation failed: {exc}", file=sys.stderr)
