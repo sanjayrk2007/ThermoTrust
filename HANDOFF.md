@@ -1,3 +1,29 @@
+# C06 · Mukesh → Sanjay for review
+
+Gate A **BLOCKED**. Upstream permission **UNCONFIRMED**. [C06 record](handoffs/C06.yaml) · [C06 evidence](paper/evidence/C06.md) · [quality manifest](data/quality_manifest.yaml).
+
+Synchronized from C05 merge `8395626664ee9052d7e4e98434b192be2f891bdb` on Windows (`core.autocrlf=false`, LF preserved). Normalized `inputs={p.as_posix(): digest(p) ...}` in `experiments/c05_split.py` so Windows reproduces the frozen logical SHA-256 `1f66d1d4d15a12d04f132982491c16e680535eaf2f7821345414d5451cc69201` identically with POSIX.
+
+Implemented C06 deliverables without expanding authorized experimental scope:
+- `recovery/nominal.py` (`B0_nominal_recorded`): Deterministic passive recorded-control replay (`action=None`, `setpoint_override=0`, 300 s interval, 288-step synthetic horizon), distinguishes nominal recorded setpoints (`286.05 K`, `286.35 K`, etc.) from `{285.95, 286.15}` K overrides, raises `InvalidNominalInputError` on missing/invalid inputs or leaked evaluator keys, explicitly marks `is_approved_safety_fallback=False`, and leaves real Alpha FMU B0 execution pending Sanjay's scope reconciliation.
+- `experiments/scoring.py`: Independent offline evaluator separated from runtime policy inputs, reporting completion/FMI/legality/tracking/missingness/variation-proxy metrics, exploratory condenser-return thresholds `(30, 33, 35, 37) °C` (not safety limits), `status="UNAVAILABLE"` (`None`) for unapproved limits, unverified energy, recovery time, and availability, source-window grouping, and C04 `89/96` (`7` failed) batch accounting.
+- `models/quality_fixtures.py` & `data/quality_manifest.yaml`: `10` deterministic development-only fixtures on C05 `train` (`3` windows) and `tune` (`7` windows) covering all `8` categories (`clean`, `missing_observation`, `invalid_quality_flag`, `constant_offset`, `gradual_drift`, `frozen_stale`, `isolated_spike`, `increased_noise`), separating benign quality from single-sensor faults, keeping `calibration` and `fresh_reserved` untouched, and providing `build_leakage_safe_episode()` so targets `y` always come from immutable clean reference observations rather than corrupted runtime frames.
+- `tests/test_c06.py`: Added 6 C06 regression tests (including hand-calculated scoring assertions, truth isolation, and leakage-guard checks). Total suite passes **69 tests**.
+
+Verify from a clean LF checkout:
+
+```bash
+python -m experiments.c05_split
+python -m models.quality_fixtures --verify-manifest
+python -m recovery.nominal --synthetic --out artifacts/c06/nominal_demo --overwrite
+python -m experiments.scoring --batch-dir artifacts/c06/nominal_demo/run_a --out artifacts/c06/nominal_demo/score_a.json
+python -m pytest -q
+```
+
+Next: Sanjay reviews C06 before advancing to C07; real Alpha FMU B0 replay awaits Sanjay's scope reconciliation and authorization.
+
+---
+
 # C05 · Sameer → Sanjay for review
 
 Gate A **BLOCKED**. Upstream permission **UNCONFIRMED**. [C05 record](handoffs/C05.yaml) · [method and environment](paper/evidence/C05.md) · [support audit](paper/evidence/C05_support.md).

@@ -1,5 +1,9 @@
 # ThermoTrust — Idea Summary (Sparse Draft)
 
+## Current question · C06
+
+With B0 nominal baseline (`recovery/nominal.py`), independent offline evaluation (`experiments/scoring.py`), and development-only observation-quality fixtures (`models/quality_fixtures.py`, `data/quality_manifest.yaml`) now software-verified (69 total pytest passing; real FMU B0 pending scope reconciliation), how do C05 forecasting hypotheses degrade across unseen temporal regimes (`Q1/Q2 -> Q3`) and single-sensor corruptions when clean prediction targets are strictly isolated from corrupted runtime inputs? Gate A remains **BLOCKED**, upstream permission **UNCONFIRMED**, and final evaluation **PENDING**.
+
 ## Current question · C05
 
 Can histories of the remaining channels and a candidate command support next-step condenser-return prediction in later regimes? The [grouped design](../evidence/C05.md) separates 43 complete source pairs into 26 training, eight tuning and nine calibration windows. All 17 held-out quarter/chiller combinations are unseen in training. The official [joint support audit](../evidence/C05_support.md) confirms severe Q3 shift (`H0_full` calibration support `16/5,130`, `12/525` at `285.95 K`, `4/444` at `286.15 K`; `H_omit_Tchw_r` exploratory sensitivity `125/525` and `62/444`, with no evidence of sensor failure). No redundancy, calibration, exchangeability or safety claim follows. C06 is scoped to exploratory forecasting and temporal distribution-shift evaluation after merge. Gate A remains **BLOCKED**, upstream permission **UNCONFIRMED**, and final evaluation **PENDING**.

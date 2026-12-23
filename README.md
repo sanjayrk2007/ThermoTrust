@@ -2,6 +2,10 @@
 
 Ambiguity-aware autonomous recovery of data centre chilled-water cooling plants under untrusted sensor telemetry.
 
+## C06 baseline, evaluator and quality fixtures (synthetic software verified)
+
+Run `python -m recovery.nominal --synthetic --out artifacts/c06/nominal_demo --overwrite` for the deterministic 288-step B0 nominal baseline demo (`recovery/nominal.py`), `python -m experiments.scoring --batch-dir artifacts/c06/nominal_demo/run_a` for independent offline evaluation (`experiments/scoring.py`), and `python -m models.quality_fixtures --verify-manifest` to check [development observation-quality fixtures](data/quality_manifest.yaml). See [C06 evidence](paper/evidence/C06.md) and [C06 handoff](handoffs/C06.yaml). Real Alpha FMU B0 execution remains pending scope reconciliation; Gate A remains **BLOCKED**, upstream permission **UNCONFIRMED**, and final evaluation **PENDING**.
+
 ## C05 development pipeline
 
 Run `python -m experiments.c05_split` to validate [grouped splits](data/splits.yaml), `python -m pytest -q` for regression checks (63 passed), and `python -m experiments.c05_support` for the local multivariate support audit (completed; gitignored `artifacts/c05/support.json`). [Causal features](models/features.py) use observations only. See the [evidence](paper/evidence/C05.md), [support report](paper/evidence/C05_support.md) and [handoff](handoffs/C05.yaml). Severe Q3 shift confirmed (`H0_full` calibration support `16/5,130`); Gate A remains **BLOCKED**, upstream permission **UNCONFIRMED**, and final evaluation **PENDING**.

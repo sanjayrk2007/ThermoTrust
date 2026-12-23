@@ -2,6 +2,10 @@
 
 This directory holds tracked, lightweight research documentation and run-level evidence summaries for **ThermoTrust**. It contains **no** raw trajectories, FMU binaries, upstream clones, or private evaluator CSVs.
 
+## C06
+
+[Nominal baseline, evaluator, and quality fixtures](evidence/C06.md) (`recovery/nominal.py`, `experiments/scoring.py`, `models/quality_fixtures.py`, `data/quality_manifest.yaml`) are software-verified with deterministic synthetic demonstrations and 6 new tests (`69` total pytest passing). Real Alpha FMU B0 execution stays pending scope reconciliation; Gate A remains **BLOCKED**, upstream permission **UNCONFIRMED**, and final evaluation **PENDING**.
+
 ## C05
 
 [Development features and splits](evidence/C05.md) and [action and regime support](evidence/C05_support.md) record the completed official local support audit (`H0_full` cal support `16/5,130`, severe Q3 shift). Keep raw inputs, verification backups and generated audit JSON outside Git.
@@ -32,6 +36,7 @@ This directory holds tracked, lightweight research documentation and run-level e
 
 | Item | Status |
 |---|---|
+| C06 | `69` tests passed (synthetic B0, offline evaluator, `10` quality fixtures across `8` categories); real FMU B0 pending |
 | C05 | 63 tests passed, official real support PASS (`H0_full` cal `16/5,130`), final evaluation pending |
 | `C02` evidence tier | **Exploratory** |
 | `C03` / Gate A | **BLOCKED** (`0/285` Day 9 common actions; see `paper/gate_A.md`) |

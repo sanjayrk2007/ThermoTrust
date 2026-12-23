@@ -1,0 +1,91 @@
+checkpoint: C06
+previous_checkpoint: C05
+branch: slot-02-mukesh
+base_commit: "8395626664ee9052d7e4e98434b192be2f891bdb"
+base_source: Synchronized fast-forward with origin/main (C05 merge PR #5)
+owner: Mukesh
+reviewer: Sanjay
+next_checkpoint: C07
+next_owner: Sanjay
+mentor: Prof. T. S. Pradeep Kumar
+sign_off: PENDING
+
+upstream_source:
+  revision: "1f4a704cd8ff8c3f2679fd88b1d30bdec04275d2"
+  input_checksums_verified: 5
+  permission: UNCONFIRMED
+
+status:
+  exploratory: true
+  gate_a: BLOCKED
+  upstream_permission: UNCONFIRMED
+  final_evaluation: PENDING
+  independence_verified: false
+  c04_expanded_repeatability: NOT_RUN
+  calibration_sufficiency: BLOCKED
+  real_b0_fmu_execution: PENDING_SCOPE_RECONCILIATION
+  b0_nominal_software: PASS_SYNTHETIC
+  independent_evaluator: PASS
+  observation_quality_fixtures: PASS_SYNTHETIC
+  tests: PASS
+
+scope_reconciliation:
+  handbook_role: "CPS/data: Establish baseline and quality fixtures"
+  merged_c05_restriction: "Exploratory forecasting and temporal distribution-shift evaluation only"
+  handling: >
+    Implemented B0 nominal baseline, independent offline evaluator, and synthetic
+    observation-quality fixtures with strict synthetic verification and leakage
+    safeguards while keeping real Alpha FMU execution pending Sanjay's scope
+    reconciliation and Gate A / upstream permission resolution.
+
+commands:
+  split_check: ".\\.venv\\Scripts\\python.exe -m experiments.c05_split"
+  quality_manifest_verify: ".\\.venv\\Scripts\\python.exe -m models.quality_fixtures --verify-manifest"
+  quality_fixtures_demo: ".\\.venv\\Scripts\\python.exe -m models.quality_fixtures --write-manifest --synthetic-demo --out artifacts/c06/fixtures"
+  b0_synthetic_demo: ".\\.venv\\Scripts\\python.exe -m recovery.nominal --synthetic --out artifacts/c06/nominal_demo --overwrite"
+  scoring_synthetic_demo: ".\\.venv\\Scripts\\python.exe -m experiments.scoring --batch-dir artifacts/c06/nominal_demo/run_a --out artifacts/c06/nominal_demo/score_a.json"
+  tests: ".\\.venv\\Scripts\\python.exe -m pytest -q"
+
+references:
+  - HANDOFF.md
+  - README.md
+  - paper/evidence/C06.md
+  - data/splits.yaml
+  - data/quality_manifest.yaml
+  - recovery/__init__.py
+  - recovery/nominal.py
+  - experiments/scoring.py
+  - models/quality_fixtures.py
+  - tests/test_c06.py
+
+results:
+  pytest_total_passed: 69
+  c05_split_logical_sha256: "1f66d1d4d15a12d04f132982491c16e680535eaf2f7821345414d5451cc69201"
+  b0_synthetic_horizon_steps: 288
+  b0_synthetic_interval_s: 300.0
+  b0_synthetic_determinism_rows_match: true
+  b0_synthetic_determinism_sha_match: true
+  b0_non_candidate_recorded_setpoints_count: 172
+  b0_is_approved_safety_fallback: false
+  scoring_exploratory_thresholds_c: [30.0, 33.0, 35.0, 37.0]
+  scoring_unapproved_metrics_status: UNAVAILABLE
+  c04_preserved_planned_episodes: 96
+  c04_preserved_completed_episodes: 89
+  c04_preserved_failed_episodes: 7
+  c04_preserved_failed_windows: 5
+  c04_preserved_complete_pairs: 43
+  quality_manifest_fixture_count: 10
+  quality_manifest_categories_covered: 8
+  quality_manifest_distinct_source_windows: 10
+  quality_manifest_calibration_fixtures: 0
+  quality_manifest_fresh_reserved_fixtures: 0
+
+tracked_checksums_sha256:
+  data/splits.yaml: "eda4a50c57ccfdf2174139d990fe7167f1ea84a08964027ef2d2a35eef98bd66"
+  data/quality_manifest.yaml: "7869ca2d878919386f4cb9b69cf5f5092779d962a929a41e87b8a4147af174db"
+  experiments/c05_split.py: "e0009e76b7b1a3355cd3aad3ceee98d3a3709ca151d13bc27c22a320bfd5b892"
+  recovery/__init__.py: "9bb6c6fc3a1b35324a5158c0f39c5606c85788efbd71402699f5243b1f24cc1d"
+  recovery/nominal.py: "34d3a6e2fc2c8aa8415c24894a41ade20c1a4948c8edf57ee797fc6cf0326667"
+  experiments/scoring.py: "9b5afa85688029bb3cabdf0964c6bebaf1f7ba8a90eb1e86c8e8a82b0e21fd38"
+  models/quality_fixtures.py: "2d16beb0a2fe04f9a010b6bdad9e46ed572332afc36a9ed31890c39665c473de"
+  tests/test_c06.py: "b1e8b4e2cfbe0c9da5660c3b28b27ce62c1552a3b8f296aa7ac459e9f09dd8ed"

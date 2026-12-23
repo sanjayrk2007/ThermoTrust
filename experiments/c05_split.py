@@ -88,7 +88,7 @@ def freeze():
         gate_a="BLOCKED",
         upstream_permission="UNCONFIRMED",
         final_evaluation="PENDING",
-        inputs={str(p): digest(p) for p in (ELIGIBILITY, MANIFEST, Path("data/sensors.yaml"))},
+        inputs={p.as_posix(): digest(p) for p in (ELIGIBILITY, MANIFEST, Path("data/sensors.yaml"))},
         coverage=0.95,
         minimum_independent_per_group=40,
         independence_verified=False,
