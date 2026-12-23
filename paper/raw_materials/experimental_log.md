@@ -1,5 +1,18 @@
 # Experimental Log
 
+## Gate A Computational Feasibility & Scientific Reassessment (Pre-C08)
+
+- **Protocol**: `configs/gate_a_protocol.yaml` (`sha256: d1331d74b3a3e6035c7ce553c1c695f110ae23ce71c34bbd5579446a635a9a3e`)
+- **Evidence**: [gate_A_reassessment.md](../gate_A_reassessment.md) · [gate_A_feasibility.md](../evidence/gate_A_feasibility.md) · [literature_gap.md](../evidence/literature_gap.md)
+- **Key results** (**115** pytest passed; bitwise reproducible `gate_a_audit_01` vs `02`; `0` calibration/`fresh_reserved` opened):
+  - 8-hypothesis intersection (`n=4,560`): `H0` at-least-one `2,384 (52.28%)` vs 8-hyp `2,322 (50.92%, -62 / 1.36 pp, 97.40% retention)`; `low=2,312`, `high=795`, `both=785 (17.21%)`, `neither=2,238`. Zero-support windows: `exp_chi3_17863500`, `exp_chi5_17172300`. Dominant unique vetoer: `H_omit_VolumeFlowRate_cw` (`LOO +41 any / +251 both`).
+  - Criterion 4 preserved **`PASS`** (with noted limitations); Criterion 5 **`PARTIAL`** (`omit_one_infrastructure: PASS`, `omit_one_empirical_feasibility: PENDING_C08`).
+  - Reproducibility: 7 deterministic artifacts bitwise identical across `gate_a_audit_01` (`6.5975 s`), `gate_a_audit_02` (`6.5374 s`), and `gate_a_manual_01` (`6.5565 s`); `audit_manifest.json` & `gate_a_summary.json` differ only in `runtime_s`. New `hypothesis_support_per_origin.csv` verified across `gate_a_final_01/02`.
+  - Calibration shortfall: clean `31` (`9/40`, `k=10>9`), degraded `40` (`0/40`).
+  - Status: Gate A **BLOCKED** · `C08` **READY_FOR_EXPLORATORY_IMPLEMENTATION** · Recommended **Route B**.
+
+---
+
 ## C07A — Supplementary Physics-Informed Ridge/ARX & Grey-Box Feasibility Audit
 
 - **Classification**: **Exploratory supplementary negative result** (`0` calibration/`fresh_reserved` opened)

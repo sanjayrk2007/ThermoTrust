@@ -1,3 +1,16 @@
+# Gate A Reassessment · Pre-C08 feasibility audit (Sanjay → Sameer for C08)
+
+Gate A **BLOCKED**. Upstream permission **UNCONFIRMED**. Mentor signoff **PENDING**. Final evaluation **PENDING**. [Reassessment](paper/gate_A_reassessment.md) · [Feasibility evidence](paper/evidence/gate_A_feasibility.md) · [Literature map](paper/evidence/literature_gap.md) · [Manifest](handoffs/gate_A_reassessment.yaml).
+
+- **C07A checksum fix**: Corrected stale `experiments/c07a_physics.py` hash in `handoffs/C07A.yaml` to verified disk SHA-256 `5d05a91633f35b3f7aa0f82774c114f60594a564d4f62d5076cc9da44457cb25` and updated test count (`102` -> `115` with new Gate A tests).
+- **8-hypothesis tune support** (`n = 4,560`, `0` calibration/`fresh_reserved` opened, `H0_full` matches C07 identically): `H0` at-least-one `2,384` (`52.28%`) vs 8-hypothesis intersection `2,322` (`50.92%`, `-62` origins / `1.36 pp`, `97.40%` retention — feature-space support only, not safety); `common_low=2,312`, `common_high=795`, `both=785` (`17.21%`), `neither=2,238`. Zero-support windows: `exp_chi3_17863500`, `exp_chi5_17172300`. Dominant unique vetoer: `H_omit_VolumeFlowRate_cw` (`LOO +41 any / +251 both`; do not drop).
+- **Criteria reconciliation**: Criterion 4 preserved **`PASS`** (historical `paper/gate_A.md` + noted limitations); Criterion 5 **`PARTIAL`** (`omit_one_infrastructure: PASS`, `omit_one_empirical_feasibility: PENDING_C08`).
+- **Reproducibility**: 7 original deterministic artifacts match bitwise across `gate_a_audit_01` (`6.5975 s`), `gate_a_audit_02` (`6.5374 s`), and `gate_a_manual_01` (`6.5565 s`); `audit_manifest.json` & `gate_a_summary.json` differ only in `runtime_s`. New `hypothesis_support_per_origin.csv` verified across `gate_a_final_01` (`6.40 s`) and `gate_a_final_02` (`6.35 s`).
+- **Calibration shortfall**: Clean `9/40` (shortfall `31`, `k=10>9` infeasible); degraded `0/40` (shortfall `40`).
+- **Recommended route**: **Route B** (restricted decision-support research after `C08`). **C08 readiness**: `READY_FOR_EXPLORATORY_IMPLEMENTATION` using `models.predictor.RidgeActionPredictor`.
+
+---
+
 # C07A · Supplementary physics-informed forecasting audit (Sanjay → Sameer for C08)
 
 Gate A **BLOCKED**. Upstream permission **UNCONFIRMED**. Final evaluation **PENDING**. Statistical independence verified **FALSE**. [C07A record](handoffs/C07A.yaml) · [C07A evidence](paper/evidence/C07A.md) · [predeclared config](configs/c07a_physics.yaml).

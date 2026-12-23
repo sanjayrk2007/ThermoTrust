@@ -2,6 +2,10 @@
 
 This directory holds tracked, lightweight research documentation and run-level evidence summaries for **ThermoTrust**. It contains **no** raw trajectories, FMU binaries, upstream clones, or private evaluator CSVs.
 
+## Gate A Reassessment (Pre-C08)
+
+[Gate A reassessment](gate_A_reassessment.md), [computational feasibility evidence](evidence/gate_A_feasibility.md), and [literature gap map](evidence/literature_gap.md) (`115` pytest passing; bitwise reproducible `gate_a_audit_01` vs `02`). Gate A remains **BLOCKED**; **Route B** recommended; `C08` is `READY_FOR_EXPLORATORY_IMPLEMENTATION`.
+
 ## C07A
 
 [Supplementary physics-informed forecasting & grey-box feasibility audit](evidence/C07A.md) (`configs/c07a_physics.yaml`, `models/physics_features.py`, `models/physics_predictor.py`, `experiments/c07a_physics.py`, **96** pytest passing). Negative result: `M2a`/`M2b` degrade both clean Q3 tune MAE (`0.2744` / `0.3034` vs `M1 0.2636 K`) and sensor-corruption robustness (`+0.2271` / `+0.3351` vs `M1 +0.1114 K`). `M3` grey-box: `NOT_FEASIBLE_WITH_CURRENT_OBSERVABLES`. Recommends retaining `M1` for C08.

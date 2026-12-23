@@ -2,6 +2,10 @@
 
 Ambiguity-aware autonomous recovery of data centre chilled-water cooling plants under untrusted sensor telemetry.
 
+## Gate A feasibility reassessment (pre-C08)
+
+Run `.venv/bin/python -m experiments.gate_a_feasibility --out artifacts/gate_a_audit_01` to reproduce the 8-hypothesis support audit, common-action intersection (`785/4,560` both, `2,322/4,560` at-least-one), calibration shortfall, temperature sensitivity, and failure accounting under [configs/gate_a_protocol.yaml](configs/gate_a_protocol.yaml). See [paper/gate_A_reassessment.md](paper/gate_A_reassessment.md) and [paper/evidence/gate_A_feasibility.md](paper/evidence/gate_A_feasibility.md). Suite passes **115 tests**. Gate A remains **BLOCKED**; **Route B** recommended for exploratory `C08`.
+
 ## C07A supplementary physics-informed audit
 
 Run `.venv/bin/python -m experiments.c07a_physics --out artifacts/c07a_real_01` to compare `M0` (persistence), `M1` (C07 Ridge), `M2a` (+14 physics features), and `M2b` (+4 action interactions) under the predeclared protocol [configs/c07a_physics.yaml](configs/c07a_physics.yaml). Both `M2a` and `M2b` underperform `M1` on Q3 tune MAE and amplify sensor corruption (`2×–3×`); `M3` grey-box is `NOT_FEASIBLE_WITH_CURRENT_OBSERVABLES`. See [C07A evidence](paper/evidence/C07A.md) and [C07A handoff](handoffs/C07A.yaml). Suite passes **96 tests**.

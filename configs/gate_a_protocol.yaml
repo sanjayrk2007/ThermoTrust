@@ -1,0 +1,82 @@
+schema_version: "1.0"
+audit_id: GATE_A_REASSESSMENT
+classification: EXPLORATORY_FEASIBILITY_REASSESSMENT
+base_commit: "eb90c8639fd6dba6ff4d015f2f89e8da86e70fa9"
+c07_baseline_commit: "db27065cd4e13537cf4fe0b0391347d603a413c3"
+
+research_questions:
+  original: "Do we need to identify which sensor is faulty before making a justified cooling decision?"
+  proposed_operational_refinement: >
+    Under ambiguous sensor reliability in data-centre cooling, when does retaining
+    multiple plausible sensor hypotheses improve the trade-off between thermal constraint
+    satisfaction, decision availability and unnecessary interventions compared with
+    committing to a single fault diagnosis?
+
+governance:
+  gate_a_status: BLOCKED
+  upstream_permission: UNCONFIRMED
+  mentor_signoff: PENDING
+  final_evaluation: PENDING
+  statistical_independence_verified: false
+  expanded_c04_repeatability: NOT_RUN
+
+dataset_contract:
+  c05_split_logical_sha256: "1f66d1d4d15a12d04f132982491c16e680535eaf2f7821345414d5451cc69201"
+  c05_split_physical_sha256: "eda4a50c57ccfdf2174139d990fe7167f1ea84a08964027ef2d2a35eef98bd66"
+  allowed_dev_splits: ["train", "tune"]
+  protected_splits_never_opened: ["calibration", "fresh_reserved", "historical_reference"]
+  excluded_trajectories_never_opened: true
+  train_windows: 26
+  train_trajectories: 52
+  train_rows_per_target: 14820
+  tune_windows: 8
+  tune_trajectories: 16
+  tune_rows_per_target: 4560
+  calibration_windows_metadata_only: 9
+  calibration_trajectories_metadata_only: 18
+  fresh_reserved_windows_protected: 4
+
+forecasting_contract:
+  horizon_s: 300.0
+  communication_interval_s: 300.0
+  candidate_actions_k: [285.95, 286.15]
+  targets: ["Tcw_returnPipe", "Tcw_supply", "Tchw_supply"]
+  primary_target: "Tcw_returnPipe"
+  feature_contract: "original_C05_base_only (no C07A physics extensions)"
+  hypotheses:
+    - H0_full
+    - H_omit_Tchw_supply
+    - H_omit_Tcw_supply
+    - H_omit_Tcw_returnPipe
+    - H_omit_VolumeFlowRate_cw
+    - H_omit_Twb_outside
+    - H_omit_Mchw
+    - H_omit_Tchw_r
+
+support_methodology:
+  method: "c05_support.joint_reference (training-only action-specific reference, leave-one-source-window-out 95th-pct radius + marginal range)"
+  common_action_rule: "A_common(x) = intersection of A_h(x) across all 8 hypotheses; unavailable/insufficient treated conservatively as unsupported"
+  disclaimer: "Common feature-space support is NOT constraint satisfaction, calibrated safety, or validated control feasibility."
+
+calibration_planning_contract:
+  proposed_coverage_target: 0.95
+  minimum_independent_episodes_per_group: 40
+  rank_formula: "ceil((n + 1) * 0.95)"
+  sample_sizes_to_audit: [9, 15, 18, 19, 20, 30, 40, 50, 80]
+
+exploratory_temperature_scenarios_c:
+  channel: Tcw_returnPipe
+  interval_s: 300.0
+  thresholds_c: [30.0, 33.0, 35.0, 37.0]
+  classification: "EXPLORATORY_SENSITIVITY_THRESHOLDS_NOT_APPROVED_SAFETY_LIMITS"
+
+observation_space_bounds_not_safety_limits_k:
+  Tchw_supply: [282.15, 295.15]
+  Tcw_returnPipe: [273.15, 318.15]
+  Tcw_supply: [273.15, 318.15]
+
+limitations:
+  - "No calibration or fresh_reserved observation CSVs are opened."
+  - "No new Alpha FMU simulations are executed."
+  - "Multiple seeds/trajectories/fixtures from one source window are never counted as independent calibration episodes."
+  - "Development tuning split (8 windows) has already been inspected in C05–C07A; results are exploratory."

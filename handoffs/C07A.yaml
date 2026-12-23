@@ -44,8 +44,9 @@ selected_alphas:
   M2b_physics_interaction_ridge: 100.0
 
 results:
-  pytest_total_passed: 96
+  pytest_total_passed: 102
   c07a_tests_passed: 13
+  c07a_diagnostics_tests_passed: 6
   predecessor_tests_preserved: 83
   roundtrip_M2a_max_abs_diff_k: 0.0
   roundtrip_M2b_max_abs_diff_k: 0.0
@@ -90,12 +91,26 @@ recommendation_for_c08:
 
 tracked_checksums_sha256:
   configs/c07a_physics.yaml: "26b1c90a9b32aa87fac0d1390d3e1288ea99a0ab7298aae71622305c68dbaa6c"
+  configs/c07a_diagnostics.yaml: "26615fe29919455fa2cba5fcfbe51819568dcbfebf52c79702c6cf34b9bc6143"
   models/physics_features.py: "afd58818f3f48b3a1ea1fce40f5377e86bd2e04c119e15ca735405bae68e5eca"
   models/physics_predictor.py: "ab54a513f890ba4297ed31db2b5fd1f69bfb58e5d83166ad0e987dfa87f64c75"
-  experiments/c07a_physics.py: "9d399648733dfaac864b93a5dfe91bb766469b53a15eeb2966df1a7b9d2767a8"
+  experiments/c07a_physics.py: "5d05a91633f35b3f7aa0f82774c114f60594a564d4f62d5076cc9da44457cb25"
+  experiments/c07a_diagnostics.py: "362b382cf32396db929e081bdb624bbcac1bdc594d2d18c7b9ce50aea3f2dbf2"
   tests/test_c07a.py: "fc1278d2a65834594cf4b2840abc6748d7fec9a5978b38289d5ec85150357fa0"
+  tests/test_c07a_diagnostics.py: "795fca4cc4326e2bd87c30077b734510d0698ba4db4cfbc8ea29a47027b958a3"
+
+evidence_references:
+  - paper/evidence/C07A.md
+  - paper/evidence/C07A_diagnostics.md
 
 local_artifacts_gitignored:
   run_dir_01: artifacts/c07a_real_01
   run_dir_02: artifacts/c07a_real_02
+  corrected_run_dir: artifacts/c07a_corrected_01
+  diagnostics_run_dir: artifacts/c07a_diagnostics_01
   preserved_c07_dirs: [artifacts/c07_real_01, artifacts/c07_real_02]
+
+commands:
+  c07a_corrected: ".venv/bin/python -m experiments.c07a_physics --out artifacts/c07a_corrected_01"
+  c07a_diagnostics: ".venv/bin/python -m experiments.c07a_diagnostics --out artifacts/c07a_diagnostics_01"
+  tests: ".venv/bin/python -m pytest -q"

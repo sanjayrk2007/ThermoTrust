@@ -1,0 +1,66 @@
+audit_id: GATE_A_REASSESSMENT
+base_commit: "eb90c8639fd6dba6ff4d015f2f89e8da86e70fa9"
+branch: slot-01-sanjay
+owner: Sanjay
+next_checkpoint: C08
+next_owner: Sameer
+mentor: Prof. T. S. Pradeep Kumar
+
+status:
+  gate_a_status: BLOCKED
+  gate_a_criterion_4: PASS
+  gate_a_criterion_5: PARTIAL
+  omit_one_infrastructure: PASS
+  omit_one_empirical_feasibility: PENDING_C08
+  exploratory_development_readiness: PASS
+  c08_implementation_readiness: READY_FOR_EXPLORATORY_IMPLEMENTATION
+  controller_research_readiness: BLOCKED
+  statistical_calibration_readiness: BLOCKED
+  upstream_permission: UNCONFIRMED
+  mentor_signoff: PENDING
+  final_evaluation: PENDING
+  statistical_independence_verified: false
+  recommended_route: ROUTE_B_RESTRICTED_DECISION_SUPPORT_AFTER_C08
+
+protocol_sha256: "d1331d74b3a3e6035c7ce553c1c695f110ae23ce71c34bbd5579446a635a9a3e"
+tests_total_passed: 115
+reproducibility:
+  gate_a_audit_01_runtime_s: 6.5975
+  gate_a_audit_02_runtime_s: 6.5374
+  gate_a_manual_01_runtime_s: 6.5565
+  gate_a_final_01_runtime_s: 6.40
+  gate_a_final_02_runtime_s: 6.35
+  deterministic_artifacts_bitwise_match: true
+  runtime_metadata_files_differ_only_in_runtime_s: true
+  note: "audit_manifest.json and gate_a_summary.json differ only in runtime_s metadata; independent intersection check reused C05/C07 support utilities while bypassing the new Gate A intersection implementation."
+
+key_results:
+  H0_full_matches_c07: true
+  h0_at_least_one_support: 2384
+  h0_at_least_one_support_rate: 0.522807
+  h0_both_support: 1060
+  common_low_8hyp: 2312
+  common_high_8hyp: 795
+  common_both_8hyp: 785
+  common_low_only_8hyp: 1527
+  common_high_only_8hyp: 10
+  common_exactly_one_8hyp: 1537
+  common_at_least_one_8hyp: 2322
+  common_at_least_one_rate_8hyp: 0.509211
+  availability_reduction_origins_vs_h0: 62
+  availability_reduction_pp_vs_h0: 1.36
+  retention_of_h0_at_least_one: 0.973993
+  common_neither_8hyp: 2238
+  zero_common_support_windows: [exp_chi3_17863500, exp_chi5_17172300]
+  top_unique_vetoer: H_omit_VolumeFlowRate_cw
+  top_vetoer_loo_gain_at_least_one: 41
+  top_vetoer_loo_gain_both: 251
+  clean_calibration_shortfall_windows: 31
+  degraded_calibration_shortfall_windows: 40
+  calibration_files_opened: 0
+  fresh_reserved_files_opened: 0
+
+tracked_checksums_sha256:
+  configs/gate_a_protocol.yaml: "d1331d74b3a3e6035c7ce553c1c695f110ae23ce71c34bbd5579446a635a9a3e"
+  experiments/gate_a_feasibility.py: "7ebeda4aac4f2dff37910cf198e785f5df5c6cef9932460d7bb58cff3b424b5f"
+  tests/test_gate_a_feasibility.py: "de54879a7a97b4dbf4f835bd412a5af2d3e6c8ad1ffb2a35226b9a6a4a9bfaf7"

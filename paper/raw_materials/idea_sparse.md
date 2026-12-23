@@ -1,5 +1,9 @@
 # ThermoTrust — Idea Summary (Sparse Draft)
 
+## Current status · Pre-C08 Gate A Reassessment
+
+Under the proposed operational refinement (*multi-hypothesis retention vs single fault diagnosis*), the 8-hypothesis conservative tune intersection (`n=4,560`, `0` calibration opened) yields `785` both-supported (`17.21%`) and `2,322` at-least-one-supported (`50.92%`) origins, with `H_omit_VolumeFlowRate_cw` as dominant unique vetoer (`+251` both LOO). Calibration remains infeasible under the 40-window/group minimum (`9/40` clean, `0/40` degraded). Gate A remains **BLOCKED**; **Route B** (restricted decision-support research) is recommended after `C08`.
+
 ## Current question · C07A
 
 Do physics-informed thermal proxies (`M2a`, +14 features) or centered candidate-action interactions (`M2b`, +4 interactions) improve upon C07 Ridge (`M1`) under Q3 shift and sensor corruption? **Negative result**: both worsen `Tcw_returnPipe` tune MAE (`M2a 0.2744`, `M2b 0.3034` vs `M1 0.2636 K` and `M0 0.2292 K`) and amplify **silent** sensor corruptions (`constant_offset`, `gradual_drift`, `frozen_stale`) across the tested architectures and fixtures (benign missingness was dampened by mean imputation). Post-hoc audit ([C07A_diagnostics.md](../evidence/C07A_diagnostics.md)) isolates `Q_chw`/`Q_cw` proxies as the main driver and shows `M1` beats `M0` on large transitions (`n=222`, `82.2%` of `M0` SSE) while `M0` wins on stable periods (`n=3,387`). `M3` grey-box is `NOT_FEASIBLE_WITH_CURRENT_OBSERVABLES`. Retain `M1` for C08.
