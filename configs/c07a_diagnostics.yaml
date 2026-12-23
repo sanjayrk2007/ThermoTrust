@@ -1,0 +1,100 @@
+schema_version: "1.0"
+checkpoint: C07A_DIAGNOSTICS
+classification: POST_HOC_EXPLORATORY_DIAGNOSTIC
+base_commit: "3303a7b7c4b19797edacf8e5f290e1bb41193cee"
+predeclared_c07a_config_sha256: "26b1c90a9b32aa87fac0d1390d3e1288ea99a0ab7298aae71622305c68dbaa6c"
+
+governance:
+  gate_a_status: BLOCKED
+  upstream_permission: UNCONFIRMED
+  final_evaluation: PENDING
+  statistical_independence_verified: false
+  calibration_files_opened: 0
+  fresh_reserved_files_opened: 0
+
+dataset_contract:
+  c05_split_logical_sha256: "1f66d1d4d15a12d04f132982491c16e680535eaf2f7821345414d5451cc69201"
+  c05_split_physical_sha256: "eda4a50c57ccfdf2174139d990fe7167f1ea84a08964027ef2d2a35eef98bd66"
+  allowed_dev_splits: ["train", "tune"]
+  horizon_s: 300.0
+  targets: ["Tcw_returnPipe", "Tcw_supply", "Tchw_supply"]
+  primary_target: "Tcw_returnPipe"
+
+diagnostic_a_feature_family_ablation:
+  fixed_alpha: 0.1
+  variants:
+    A0_M1_base:
+      include_features: []
+      include_interactions: false
+    A1_linear_diffs_and_rates:
+      include_features:
+        - phys_dT_chw_k
+        - phys_dT_cw_k
+        - phys_approach_cw_wb_k
+        - phys_track_err_prev_k
+        - phys_d1_Tcw_ret_k
+        - phys_d1_Tcw_sup_k
+        - phys_d1_Tchw_sup_k
+        - phys_d1_Twb_k
+      include_interactions: false
+    A2_heat_proxies_only:
+      include_features: [phys_Q_chw_mw, phys_Q_cw_mw]
+      include_interactions: false
+    A3_Q_diff_and_Q_ratio_only:
+      include_features: [phys_Q_diff_mw, phys_Q_ratio]
+      include_interactions: false
+    A4_M2a_minus_Q_ratio:
+      include_features:
+        - phys_dT_chw_k
+        - phys_dT_cw_k
+        - phys_approach_cw_wb_k
+        - phys_track_err_prev_k
+        - phys_d1_Tcw_ret_k
+        - phys_d1_Tcw_sup_k
+        - phys_d1_Tchw_sup_k
+        - phys_d1_Twb_k
+        - phys_Q_chw_mw
+        - phys_Q_cw_mw
+        - phys_d1_Q_chw_mw
+        - phys_d1_Q_cw_mw
+        - phys_Q_diff_mw
+      include_interactions: false
+    A5_M2a_minus_Q_ratio_and_Q_diff:
+      include_features:
+        - phys_dT_chw_k
+        - phys_dT_cw_k
+        - phys_approach_cw_wb_k
+        - phys_track_err_prev_k
+        - phys_d1_Tcw_ret_k
+        - phys_d1_Tcw_sup_k
+        - phys_d1_Tchw_sup_k
+        - phys_d1_Twb_k
+        - phys_Q_chw_mw
+        - phys_Q_cw_mw
+        - phys_d1_Q_chw_mw
+        - phys_d1_Q_cw_mw
+      include_interactions: false
+    A6_M2a_full:
+      include_features: all_physics
+      include_interactions: false
+    A7_M2b_full:
+      include_features: all_physics
+      include_interactions: true
+
+diagnostic_b_delta_ridge:
+  model_id: M4_delta_ridge
+  fixed_alpha: 0.1
+  alpha_grid: [0.01, 0.1, 1.0, 10.0, 100.0, 1000.0]
+  target_definition: "delta_y(t+1) = y_clean(t+1) - y_runtime(t)"
+  reconstruction: "y_hat(t+1) = y_runtime(t) + delta_y_hat(t+1)"
+  anchor_missing_rule: "Prediction marked available=False (NaN) if runtime anchor y_runtime(t) is missing or invalid; never substitute clean reference."
+
+diagnostic_d_transition_regimes:
+  threshold_source: train_only
+  quantiles: [0.50, 0.90]
+  labels: ["stable_le_q50", "moderate_q50_to_q90", "large_gt_q90"]
+  note: "Actual future abs(y(t+1) - y(t)) used ONLY for retrospective offline evaluation."
+
+diagnostic_e_corruption_propagation:
+  quality_manifest: "data/quality_manifest.yaml"
+  note: "Uses the existing 10 frozen C06 dev-only fixtures; no new fixture magnitudes generated."

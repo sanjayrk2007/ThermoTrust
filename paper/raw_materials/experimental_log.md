@@ -11,6 +11,7 @@
   - `M2b` response (`Tcw_returnPipe`, `285.95 -> 286.15 K`): mean `-0.0719 K`, std `0.0313 K`, `corr(delta_y, Q_chw) = -0.944`.
   - `M3` grey-box verdict: `NOT_FEASIBLE_WITH_CURRENT_OBSERVABLES`.
   - **C08 recommendation**: Retain `M1` (`RidgeActionPredictor`).
+  - **Pre-merge audit** ([C07A_diagnostics.md](../evidence/C07A_diagnostics.md)): Fixed config validation, dynamic window count, and independent paired availability (`102` pytest passed). Verified all 3 manual CSVs against raw C04 (`diff = 0.0`). Ablation isolates `Q_chw`/`Q_cw` proxies as primary driver of Q3 MAE and silent-corruption amplification (`constant_offset`/`gradual_drift`/`frozen_stale`), whereas benign missingness showed smaller `ΔMAE` in `M2a`/`M2b` than `M1`. `M4_delta_ridge` (`alpha=1000`) reaches `0.2465 K` `Tcw_returnPipe` MAE (not target-omission compatible). Stable vs transient analysis explains `M0` winning MAE (`0.0866` vs `0.1586 K` on `stable_le_q50`, `n=3,387`) vs `M1` winning RMSE (`1.6658` vs `1.9516 K` on `large_gt_q90`, `n=222`, `82.2%` of `M0` SSE).
 
 ---
 

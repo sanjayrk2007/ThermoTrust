@@ -23,6 +23,8 @@ status:
   m3_greybox_residual: NOT_FEASIBLE_WITH_CURRENT_OBSERVABLES
   reproducibility_bitwise: PASS
   tests: PASS
+  premerge_audit_fixes: PASS
+  independent_ground_truth_verification: PASS
   gate_a_status: BLOCKED
   upstream_permission: UNCONFIRMED
   final_evaluation: PENDING

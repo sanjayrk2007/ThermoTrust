@@ -58,6 +58,8 @@ from models.features import TARGETS, Episode, build_episode
 from models.physics_features import (
     CANDIDATE_CENTER_K,
     CP_WATER_J_PER_KG_K,
+    INTERACTION_FEATURES,
+    PHYSICS_FEATURES,
     Q_RATIO_MIN_DENOM_MW,
     RHO_WATER_KG_PER_M3,
     SCHEMA_VERSION,
@@ -94,6 +96,95 @@ def _git_head() -> str | None:
         return subprocess.check_output(["git", "rev-parse", "HEAD"], stderr=subprocess.DEVNULL, text=True).strip()
     except Exception:
         return None
+
+
+def load_and_validate_c07a_config(config_path: Path) -> dict[str, Any]:
+    """Load and strictly validate ``configs/c07a_physics.yaml`` against the runtime contract.
+
+    Prevents a modified or inconsistent config file from producing misleading provenance
+    while silently executing unchanged parameters.
+    """
+    raw = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    if not isinstance(raw, dict):
+        raise ValueError(f"Config must be a YAML mapping: {config_path}")
+    if str(raw.get("schema_version")) != "1.0" or raw.get("checkpoint") != "C07A":
+        raise ValueError("Invalid schema_version or checkpoint in C07A config.")
+
+    ds = raw.get("dataset_contract")
+    if not isinstance(ds, dict):
+        raise ValueError("Missing dataset_contract in C07A config.")
+    if ds.get("c05_split_logical_sha256") != EXPECTED_LOGICAL_SPLITS_SHA256:
+        raise ValueError("Config c05_split_logical_sha256 disagrees with frozen C05 contract.")
+    if ds.get("c05_split_physical_sha256") != EXPECTED_PHYSICAL_SPLITS_SHA256:
+        raise ValueError("Config c05_split_physical_sha256 disagrees with frozen C05 contract.")
+    if tuple(ds.get("allowed_dev_splits", ())) != ("train", "tune"):
+        raise ValueError("Config allowed_dev_splits must be ['train', 'tune'].")
+    if not math.isclose(float(ds.get("horizon_s", -1)), 300.0, abs_tol=1e-6):
+        raise ValueError("Config horizon_s must be 300.0.")
+    if tuple(float(x) for x in ds.get("candidate_actions_k", ())) != tuple(CANDIDATE_ACTIONS_K):
+        raise ValueError("Config candidate_actions_k disagrees with runtime contract.")
+    if tuple(ds.get("targets", ())) != tuple(TARGETS):
+        raise ValueError("Config targets ordering disagrees with runtime contract.")
+    if ds.get("primary_target") != PRIMARY_TARGET:
+        raise ValueError(f"Config primary_target must be {PRIMARY_TARGET!r}.")
+
+    pc = raw.get("physical_constants_uncalibrated_water_approx")
+    if not isinstance(pc, dict):
+        raise ValueError("Missing physical_constants_uncalibrated_water_approx in C07A config.")
+    if not math.isclose(float(pc.get("cp_water_j_per_kg_k", -1)), CP_WATER_J_PER_KG_K, abs_tol=1e-9):
+        raise ValueError("Config cp_water_j_per_kg_k disagrees with models.physics_features.")
+    if not math.isclose(float(pc.get("rho_water_kg_per_m3", -1)), RHO_WATER_KG_PER_M3, abs_tol=1e-9):
+        raise ValueError("Config rho_water_kg_per_m3 disagrees with models.physics_features.")
+    if not math.isclose(float(pc.get("q_ratio_min_denom_mw", -1)), Q_RATIO_MIN_DENOM_MW, abs_tol=1e-9):
+        raise ValueError("Config q_ratio_min_denom_mw disagrees with models.physics_features.")
+
+    hp = raw.get("hyperparameter_protocol")
+    if not isinstance(hp, dict):
+        raise ValueError("Missing hyperparameter_protocol in C07A config.")
+    alpha_grid = tuple(float(a) for a in hp.get("alpha_grid", ()))
+    if not alpha_grid or any((not math.isfinite(a) or a < 0.0) for a in alpha_grid):
+        raise ValueError("Config alpha_grid must be non-empty finite non-negative numbers.")
+    fixed_alpha = float(hp.get("fixed_comparison_alpha", -1))
+    if fixed_alpha not in alpha_grid:
+        raise ValueError("Config fixed_comparison_alpha must appear in alpha_grid.")
+    if hp.get("shared_alpha_across_targets") is not True:
+        raise ValueError("Config shared_alpha_across_targets must be true.")
+    if hp.get("refit_on_train_plus_tune") is not False:
+        raise ValueError("Config refit_on_train_plus_tune must be false.")
+    if hp.get("selection_criterion") != SELECTION_CRITERION or hp.get("tie_breaker") != TIE_BREAKER:
+        raise ValueError("Config selection_criterion or tie_breaker disagrees with C07 contract.")
+
+    if raw.get("physics_features_schema_version") != SCHEMA_VERSION:
+        raise ValueError(f"Config physics_features_schema_version must be {SCHEMA_VERSION!r}.")
+    cfg_phys = raw.get("physics_features")
+    if not isinstance(cfg_phys, list) or [item.get("name") for item in cfg_phys] != [s.name for s in PHYSICS_FEATURES]:
+        raise ValueError("Config physics_features list/order disagrees with models.physics_features.PHYSICS_FEATURES.")
+    cfg_int = raw.get("action_interactions")
+    if not isinstance(cfg_int, list) or [item.get("name") for item in cfg_int] != [s.name for s in INTERACTION_FEATURES]:
+        raise ValueError("Config action_interactions list/order disagrees with models.physics_features.INTERACTION_FEATURES.")
+    for item, spec in zip(cfg_int, INTERACTION_FEATURES):
+        if item.get("context_feature") != spec.context_feature:
+            raise ValueError(f"Config interaction {spec.name} context_feature mismatch.")
+
+    mvars = raw.get("model_variants")
+    if not isinstance(mvars, dict):
+        raise ValueError("Missing model_variants in C07A config.")
+    for req in ("M0_persistence", "M1_ridge_H0_full", "M2a_physics_ridge", "M2b_physics_interaction_ridge"):
+        if req not in mvars:
+            raise ValueError(f"Config model_variants missing required variant {req!r}.")
+    m2b_center = float(mvars["M2b_physics_interaction_ridge"].get("candidate_center_k", -1))
+    if not math.isclose(m2b_center, CANDIDATE_CENTER_K, abs_tol=1e-9):
+        raise ValueError("Config M2b candidate_center_k disagrees with models.physics_features.CANDIDATE_CENTER_K.")
+
+    return {
+        "raw": raw,
+        "alpha_grid": alpha_grid,
+        "fixed_comparison_alpha": fixed_alpha,
+        "candidate_center_k": m2b_center,
+        "primary_target": str(ds["primary_target"]),
+        "targets": tuple(ds["targets"]),
+        "horizon_s": float(ds["horizon_s"]),
+    }
 
 
 def _physical_feasibility_audit(
@@ -319,6 +410,97 @@ def _action_response_diagnostics(
     }
 
 
+def _paired_clean_degraded_target_stats(
+    c_pred: pd.DataFrame,
+    d_pred: pd.DataFrame,
+    target: str,
+) -> dict[str, Any]:
+    """Strictly align clean & degraded predictions on unique keys and report availability independently."""
+    base_key = ["episode_id", "source_window_id", "origin_s", "target_s", "target"]
+    key = (["fixture_id"] + base_key) if ("fixture_id" in c_pred.columns and "fixture_id" in d_pred.columns) else base_key
+    cs = c_pred[c_pred["target"] == target]
+    ds = d_pred[d_pred["target"] == target]
+    if cs.duplicated(subset=key).any() or ds.duplicated(subset=key).any():
+        raise ValueError(f"Duplicate prediction keys detected for target={target!r}")
+    merged = cs[key + ["y_true", "error_k", "available"]].merge(
+        ds[key + ["y_true", "error_k", "available"] + (["derived_all_valid"] if "derived_all_valid" in ds.columns else [])],
+        on=key,
+        suffixes=("_clean", "_deg"),
+        how="outer",
+        validate="one_to_one",
+    )
+    if len(merged) != len(cs) or len(merged) != len(ds):
+        raise ValueError(f"Clean/degraded key mismatch for target={target!r}: {len(cs)} vs {len(ds)} vs {len(merged)}")
+
+    y_c = pd.to_numeric(merged["y_true_clean"], errors="coerce").to_numpy(dtype=float)
+    y_d = pd.to_numeric(merged["y_true_deg"], errors="coerce").to_numpy(dtype=float)
+    both_y = np.isfinite(y_c) & np.isfinite(y_d)
+    if both_y.any() and not np.allclose(y_c[both_y], y_d[both_y], rtol=0.0, atol=1e-9):
+        raise ValueError(f"Ground-truth y_true mismatch between clean and degraded frames for target={target!r}")
+
+    c_avail = merged["available_clean"].fillna(False).to_numpy(dtype=bool)
+    d_avail = merged["available_deg"].fillna(False).to_numpy(dtype=bool)
+    both = c_avail & d_avail
+    clean_only = c_avail & ~d_avail
+    deg_only = ~c_avail & d_avail
+    neither = ~c_avail & ~d_avail
+
+    c_all_err = merged["error_k_clean"].to_numpy(dtype=float)[c_avail]
+    d_all_err = merged["error_k_deg"].to_numpy(dtype=float)[d_avail]
+    c_pair_err = merged["error_k_clean"].to_numpy(dtype=float)[both]
+    d_pair_err = merged["error_k_deg"].to_numpy(dtype=float)[both]
+
+    n_tot = int(len(merged))
+    derived_invalid = int((~merged["derived_all_valid"].fillna(False).to_numpy(dtype=bool)).sum()) if "derived_all_valid" in merged.columns else 0
+
+    if int(both.sum()) == 0:
+        return {
+            "status": "UNAVAILABLE",
+            "reason": "zero_paired_available_rows",
+            "total_rows": n_tot,
+            "clean_available_rows": int(c_avail.sum()),
+            "clean_unavailable_rows": int((~c_avail).sum()),
+            "degraded_available_rows": int(d_avail.sum()),
+            "degraded_unavailable_rows": int((~d_avail).sum()),
+            "paired_available_rows": 0,
+            "clean_only_available_rows": int(clean_only.sum()),
+            "degraded_only_available_rows": int(deg_only.sum()),
+            "neither_available_rows": int(neither.sum()),
+            "clean_all_available_mae_k": float(np.abs(c_all_err).mean()) if c_all_err.size else None,
+            "degraded_all_available_mae_k": float(np.abs(d_all_err).mean()) if d_all_err.size else None,
+            "clean_mae_k": None,
+            "degraded_mae_k": None,
+            "delta_mae_k": None,
+            "clean_rmse_k": None,
+            "degraded_rmse_k": None,
+            "degraded_derived_invalid_rows": derived_invalid,
+        }
+
+    c_st = _compute_error_stats(c_pair_err, n_tot)
+    d_st = _compute_error_stats(d_pair_err, n_tot)
+    return {
+        "status": "AVAILABLE",
+        "reason": None,
+        "total_rows": n_tot,
+        "clean_available_rows": int(c_avail.sum()),
+        "clean_unavailable_rows": int((~c_avail).sum()),
+        "degraded_available_rows": int(d_avail.sum()),
+        "degraded_unavailable_rows": int((~d_avail).sum()),
+        "paired_available_rows": int(both.sum()),
+        "clean_only_available_rows": int(clean_only.sum()),
+        "degraded_only_available_rows": int(deg_only.sum()),
+        "neither_available_rows": int(neither.sum()),
+        "clean_all_available_mae_k": float(np.abs(c_all_err).mean()) if c_all_err.size else None,
+        "degraded_all_available_mae_k": float(np.abs(d_all_err).mean()) if d_all_err.size else None,
+        "clean_mae_k": c_st["mae_k"],
+        "degraded_mae_k": d_st["mae_k"],
+        "delta_mae_k": float(d_st["mae_k"] - c_st["mae_k"]),
+        "clean_rmse_k": c_st["rmse_k"],
+        "degraded_rmse_k": d_st["rmse_k"],
+        "degraded_derived_invalid_rows": derived_invalid,
+    }
+
+
 def _evaluate_robustness(
     models: Mapping[str, tuple[str, Any]],
     clean_frames: Mapping[str, pd.DataFrame],
@@ -326,12 +508,21 @@ def _evaluate_robustness(
     manifest_path: Path,
 ) -> dict[str, Any]:
     fix_report = load_and_validate_quality_manifest(manifest_path)
+    fixtures = fix_report["fixtures"]
+    fixture_ids = [f.fixture_id for f in fixtures]
+    if len(fixture_ids) != len(set(fixture_ids)):
+        raise ValueError("Duplicate fixture_id values detected in quality manifest.")
+    unique_windows = sorted({f.source_window_id for f in fixtures})
+    train_windows = sorted({f.source_window_id for f in fixtures if f.split == "train"})
+    tune_windows = sorted({f.source_window_id for f in fixtures if f.split == "tune"})
+    unique_episodes = sorted({f.source_episode_id for f in fixtures})
+
     results_by_model: dict[str, Any] = {}
     agg_clean: dict[str, list[pd.DataFrame]] = {k: [] for k in models}
     agg_deg: dict[str, list[pd.DataFrame]] = {k: [] for k in models}
     per_fixture_by_model: dict[str, list[dict[str, Any]]] = {k: [] for k in models}
 
-    for fix_spec in fix_report["fixtures"]:
+    for fix_spec in fixtures:
         eid = fix_spec.source_episode_id
         clean_df = clean_frames[eid]
         ep_spec = specs[eid]
@@ -348,30 +539,18 @@ def _evaluate_robustness(
                 c_pred = build_physics_episode_predictions(model, clean_df, clean_df, ep_spec, model_name=mname)
                 d_pred = build_physics_episode_predictions(model, corrupted_df, clean_df, ep_spec, model_name=mname)
 
+            c_pred = c_pred.copy()
+            d_pred = d_pred.copy()
+            c_pred["fixture_id"] = fix_spec.fixture_id
+            d_pred["fixture_id"] = fix_spec.fixture_id
             agg_clean[mname].append(c_pred)
             agg_deg[mname].append(d_pred)
-            by_t: dict[str, Any] = {}
-            for t in TARGETS:
-                cs = c_pred[c_pred["target"] == t]
-                ds = d_pred[d_pred["target"] == t]
-                both = cs["available"].to_numpy() & ds["available"].to_numpy()
-                c_err = cs["error_k"].to_numpy(dtype=float)[both]
-                d_err = ds["error_k"].to_numpy(dtype=float)[both]
-                c_st = _compute_error_stats(c_err, len(cs))
-                d_st = _compute_error_stats(d_err, len(ds))
-                by_t[t] = {
-                    "clean_mae_k": c_st["mae_k"],
-                    "degraded_mae_k": d_st["mae_k"],
-                    "delta_mae_k": (d_st["mae_k"] - c_st["mae_k"]) if (c_st["mae_k"] is not None and d_st["mae_k"] is not None) else None,
-                    "clean_rmse_k": c_st["rmse_k"],
-                    "degraded_rmse_k": d_st["rmse_k"],
-                    "clean_available_rows": c_st["available_rows"],
-                    "degraded_available_rows": d_st["available_rows"],
-                    "degraded_derived_invalid_rows": int((~ds["derived_all_valid"]).sum()) if "derived_all_valid" in ds.columns else 0,
-                }
+            by_t = {t: _paired_clean_degraded_target_stats(c_pred, d_pred, t) for t in TARGETS}
             per_fixture_by_model[mname].append(
                 {
                     "fixture_id": fix_spec.fixture_id,
+                    "source_episode_id": eid,
+                    "source_window_id": fix_spec.source_window_id,
                     "split": fix_spec.split,
                     "transformation_type": fix_spec.transformation_type,
                     "affected_sensor": fix_spec.affected_sensor,
@@ -382,43 +561,39 @@ def _evaluate_robustness(
     for mname in models:
         ac = pd.concat(agg_clean[mname], ignore_index=True)
         ad = pd.concat(agg_deg[mname], ignore_index=True)
-        ov: dict[str, Any] = {}
-        for t in TARGETS:
-            cs = ac[ac["target"] == t]
-            ds = ad[ad["target"] == t]
-            both = cs["available"].to_numpy() & ds["available"].to_numpy()
-            c_st = _compute_error_stats(cs["error_k"].to_numpy(dtype=float)[both], len(cs))
-            d_st = _compute_error_stats(ds["error_k"].to_numpy(dtype=float)[both], len(ds))
-            ov[t] = {
-                "paired_available_rows": int(both.sum()),
-                "clean_mae_k": c_st["mae_k"],
-                "degraded_mae_k": d_st["mae_k"],
-                "delta_mae_k": float(d_st["mae_k"] - c_st["mae_k"]),
-                "clean_rmse_k": c_st["rmse_k"],
-                "degraded_rmse_k": d_st["rmse_k"],
-                "degraded_available_rows": int(ds["available"].sum()),
-                "degraded_unavailable_rows": int((~ds["available"]).sum()),
-            }
+        ov = {t: _paired_clean_degraded_target_stats(ac, ad, t) for t in TARGETS}
         results_by_model[mname] = {"overall_by_target": ov, "per_fixture": per_fixture_by_model[mname]}
 
-    # Compute corruption amplification relative to M1_ridge_H0_full
     amp: dict[str, Any] = {}
-    m1_ov = results_by_model["M1_ridge_H0_full"]["overall_by_target"]
-    for mname in models:
-        if mname == "M1_ridge_H0_full":
-            continue
-        m_ov = results_by_model[mname]["overall_by_target"]
-        amp[mname] = {
-            t: {
-                "delta_mae_k": m_ov[t]["delta_mae_k"],
-                "m1_delta_mae_k": m1_ov[t]["delta_mae_k"],
-                "amplification_vs_m1_k": float(m_ov[t]["delta_mae_k"] - m1_ov[t]["delta_mae_k"]),
+    if "M1_ridge_H0_full" in results_by_model:
+        m1_ov = results_by_model["M1_ridge_H0_full"]["overall_by_target"]
+        for mname in models:
+            if mname == "M1_ridge_H0_full":
+                continue
+            m_ov = results_by_model[mname]["overall_by_target"]
+            amp[mname] = {
+                t: {
+                    "delta_mae_k": m_ov[t]["delta_mae_k"],
+                    "m1_delta_mae_k": m1_ov[t]["delta_mae_k"],
+                    "model_paired_rows": m_ov[t]["paired_available_rows"],
+                    "m1_paired_rows": m1_ov[t]["paired_available_rows"],
+                    "population_differs": bool(m_ov[t]["paired_available_rows"] != m1_ov[t]["paired_available_rows"]),
+                    "amplification_vs_m1_k": (
+                        float(m_ov[t]["delta_mae_k"] - m1_ov[t]["delta_mae_k"])
+                        if (m_ov[t]["delta_mae_k"] is not None and m1_ov[t]["delta_mae_k"] is not None)
+                        else None
+                    ),
+                }
+                for t in TARGETS
             }
-            for t in TARGETS
-        }
     return {
-        "fixture_count": len(fix_report["fixtures"]),
-        "distinct_source_windows": 10,
+        "fixture_count": len(fixtures),
+        "unique_fixture_ids": len(set(fixture_ids)),
+        "unique_source_episodes": len(unique_episodes),
+        "distinct_source_windows": len(unique_windows),
+        "train_source_windows": len(train_windows),
+        "tune_source_windows": len(tune_windows),
+        "repeated_source_window_fixtures": int(len(fixtures) - len(unique_windows)),
         "by_model": results_by_model,
         "corruption_amplification_vs_M1": amp,
     }
@@ -473,8 +648,12 @@ def run_c07a_pipeline(
     if out_dir.exists() and any(out_dir.iterdir()) and not overwrite:
         raise FileExistsError(f"{out_dir} exists and is non-empty; pass --overwrite or use a fresh path.")
 
+    validated_cfg = load_and_validate_c07a_config(config_path)
     cfg_sha = _sha256_file(config_path)
-    print(f"[C07A] Predeclared config SHA-256: {cfg_sha}")
+    alpha_grid = validated_cfg["alpha_grid"]
+    fixed_alpha = validated_cfg["fixed_comparison_alpha"]
+    candidate_center_k = validated_cfg["candidate_center_k"]
+    print(f"[C07A] Validated config SHA-256: {cfg_sha}")
 
     t0 = time.perf_counter()
     contract, specs, windows = c05_split.checked()
@@ -502,7 +681,7 @@ def run_c07a_pipeline(
 
     # Alpha grid for M1, M2a, M2b
     t0 = time.perf_counter()
-    print(f"[C07A] Running alpha grid {ALPHA_GRID} for M1, M2a, M2b...")
+    print(f"[C07A] Running alpha grid {alpha_grid} for M1, M2a, M2b...")
     variant_grids: dict[str, list[dict[str, Any]]] = {"M1_ridge_H0_full": [], "M2a_physics_ridge": [], "M2b_physics_interaction_ridge": []}
     fixed_models: dict[str, Any] = {}
     selected_models: dict[str, Any] = {}
@@ -511,10 +690,10 @@ def run_c07a_pipeline(
     for mname, factory in (
         ("M1_ridge_H0_full", lambda a: RidgeActionPredictor(PredictorConfig(subset=HYPOTHESIS_FULL, alpha=a, include_candidate_action=True))),
         ("M2a_physics_ridge", lambda a: PhysicsRidgeActionPredictor(PhysicsPredictorConfig(subset=HYPOTHESIS_FULL, alpha=a, include_physics=True, include_interactions=False, include_candidate_action=True))),
-        ("M2b_physics_interaction_ridge", lambda a: PhysicsRidgeActionPredictor(PhysicsPredictorConfig(subset=HYPOTHESIS_FULL, alpha=a, include_physics=True, include_interactions=True, include_candidate_action=True, candidate_center_k=CANDIDATE_CENTER_K))),
+        ("M2b_physics_interaction_ridge", lambda a: PhysicsRidgeActionPredictor(PhysicsPredictorConfig(subset=HYPOTHESIS_FULL, alpha=a, include_physics=True, include_interactions=True, include_candidate_action=True, candidate_center_k=candidate_center_k))),
     ):
         models_a: dict[float, Any] = {}
-        for alpha in ALPHA_GRID:
+        for alpha in alpha_grid:
             ta = time.perf_counter()
             mdl = factory(alpha).fit(train_eps, specs, split_sha256=contract["sha256"])
             models_a[alpha] = mdl
@@ -534,12 +713,12 @@ def run_c07a_pipeline(
             )
         win_row = _select_best_alpha(variant_grids[mname])
         best_a = float(win_row["alpha"])
-        fixed_models[mname] = models_a[FIXED_ALPHA]
+        fixed_models[mname] = models_a[fixed_alpha]
         selected_models[mname] = models_a[best_a]
         selected_alphas[mname] = best_a
         print(
             f"  {mname}: selected_alpha={best_a:g} | tune wb MAE Tcw_ret={win_row['tune_window_balanced'][PRIMARY_TARGET]['mae_k']:.6f} K | "
-            f"fixed(0.1)={[r for r in variant_grids[mname] if r['alpha']==FIXED_ALPHA][0]['tune_window_balanced'][PRIMARY_TARGET]['mae_k']:.6f} K"
+            f"fixed({fixed_alpha:g})={[r for r in variant_grids[mname] if r['alpha']==fixed_alpha][0]['tune_window_balanced'][PRIMARY_TARGET]['mae_k']:.6f} K"
         )
     timings["alpha_grids_s"] = round(time.perf_counter() - t0, 4)
 
@@ -650,7 +829,7 @@ def run_c07a_pipeline(
     _write_json(out_dir / "diagnostics" / "dependency_registry.json", dep_registry)
     _write_json(out_dir / "diagnostics" / "physical_feasibility_audit.json", feas_audit)
     _write_json(out_dir / "diagnostics" / "roundtrip_check.json", roundtrip)
-    _write_json(out_dir / "metrics" / "alpha_grids.json", {"alpha_grid": list(ALPHA_GRID), "fixed_comparison_alpha": FIXED_ALPHA, "selected_alphas": selected_alphas, "selection_criterion": SELECTION_CRITERION, "tie_breaker": TIE_BREAKER, "grids": variant_grids})
+    _write_json(out_dir / "metrics" / "alpha_grids.json", {"alpha_grid": list(alpha_grid), "fixed_comparison_alpha": fixed_alpha, "selected_alphas": selected_alphas, "selection_criterion": SELECTION_CRITERION, "tie_breaker": TIE_BREAKER, "grids": variant_grids})
     _write_json(out_dir / "metrics" / "model_comparison.json", {"selected_alphas": selected_alphas, "summaries": model_summaries, "paired_tune_vs_M1": paired_vs_m1, "paired_tune_vs_M0": paired_vs_m0, "support_stratified_tune": sup_strat})
     _write_json(out_dir / "metrics" / "action_responses.json", action_responses)
     _write_json(out_dir / "metrics" / "support_summary.json", support_summary)
@@ -702,7 +881,7 @@ def run_c07a_pipeline(
         [
             ("M0 Persist", "#64748b", [paired_vs_m0["M1_ridge_H0_full"]["Tcw_returnPipe"]["by_source_window"][w]["ref_mae_k"] for w in wins]),
             ("M1 Ridge", "#2563eb", [paired_vs_m1["M2a_physics_ridge"]["Tcw_returnPipe"]["by_source_window"][w]["ref_mae_k"] for w in wins]),
-            ("M2a Phys", "#0f766e", [paired_vs_m1["M2a_physics_ridge"]["Tcw_returnPipe"]["Tcw_returnPipe"]["cand_mae_k"] if False else paired_vs_m1["M2a_physics_ridge"]["Tcw_returnPipe"]["by_source_window"][w]["cand_mae_k"] for w in wins]),
+            ("M2a Phys", "#0f766e", [paired_vs_m1["M2a_physics_ridge"]["Tcw_returnPipe"]["by_source_window"][w]["cand_mae_k"] for w in wins]),
             ("M2b Interact", "#7c3aed", [paired_vs_m1["M2b_physics_interaction_ridge"]["Tcw_returnPipe"]["by_source_window"][w]["cand_mae_k"] for w in wins]),
         ],
         "MAE (K)",

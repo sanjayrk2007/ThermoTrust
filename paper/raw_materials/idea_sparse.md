@@ -2,7 +2,7 @@
 
 ## Current question · C07A
 
-Do physics-informed thermal proxies (`M2a`, +14 features) or centered candidate-action interactions (`M2b`, +4 interactions) improve upon C07 Ridge (`M1`) under Q3 shift and sensor corruption? **Negative result**: both worsen `Tcw_returnPipe` tune MAE (`M2a 0.2744`, `M2b 0.3034` vs `M1 0.2636 K` and `M0 0.2292 K`) and **amplify sensor corruption `2×–3×`** across 10 frozen C06 fixtures (`+0.2271` / `+0.3351` vs `M1 +0.1114 K`). `M3` grey-box is `NOT_FEASIBLE_WITH_CURRENT_OBSERVABLES`. Retain `M1` for C08.
+Do physics-informed thermal proxies (`M2a`, +14 features) or centered candidate-action interactions (`M2b`, +4 interactions) improve upon C07 Ridge (`M1`) under Q3 shift and sensor corruption? **Negative result**: both worsen `Tcw_returnPipe` tune MAE (`M2a 0.2744`, `M2b 0.3034` vs `M1 0.2636 K` and `M0 0.2292 K`) and amplify **silent** sensor corruptions (`constant_offset`, `gradual_drift`, `frozen_stale`) across the tested architectures and fixtures (benign missingness was dampened by mean imputation). Post-hoc audit ([C07A_diagnostics.md](../evidence/C07A_diagnostics.md)) isolates `Q_chw`/`Q_cw` proxies as the main driver and shows `M1` beats `M0` on large transitions (`n=222`, `82.2%` of `M0` SSE) while `M0` wins on stable periods (`n=3,387`). `M3` grey-box is `NOT_FEASIBLE_WITH_CURRENT_OBSERVABLES`. Retain `M1` for C08.
 
 ## Current question · C07
 
