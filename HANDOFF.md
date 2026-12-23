@@ -1,3 +1,31 @@
+# C06 · Pre-merge corrections complete (Mukesh original owner; Sanjay reviewer & contributor)
+
+Gate A **BLOCKED**. Upstream permission **UNCONFIRMED**. Final evaluation **PENDING**. Real Alpha FMU B0 execution **PENDING**. Statistical independence verified **FALSE**. [C06 record](handoffs/C06.yaml) · [C06 evidence](paper/evidence/C06.md) · [quality manifest](data/quality_manifest.yaml).
+
+Pre-merge review corrections applied directly on existing branch `slot-02-mukesh` (PR #6, reviewed commit `f3a9cf0b8c1d478a1d7a69d45095eadd63a28bca`):
+- `recovery/nominal.py`: Strict execution-mode validation against actual adapter implementation (`AlphaFMUAdapter` vs `SyntheticPlantAdapter` / explicit synthetic test double) before execution or artifact writes.
+- `models/quality_fixtures.py`: Restricted C06 fixtures strictly to `("train", "tune")`, rejecting `calibration`, `fresh_reserved`, `historical_reference`, failed, excluded, and unpaired sources across all entry points including `build_leakage_safe_episode()`; preserves C05's clean `models.features.build_episode()`.
+- `experiments/scoring.py`: Enforced strict clock integrity (`INVALID` status distinct from FMU `FAILED` and valid `PARTIAL`, unclipped completion ratios, positive `planned_steps`, explicit `planned_steps`/`steps` in `score_batch_directory()`) and strict clean-reference alignment (`ReferenceAlignmentError` on reversed, shifted, wrong-window, wrong-mode, truncated, mismatched-control, or mismatched-provenance references).
+- `experiments/c06_diagnostics.py`: Implemented reusable exploratory 300 s persistence baseline (`y_hat(t+300s) = x(t)`, `285` aligned rows/episode) strictly on `train` and `tune` with observable-flag and omit-one handling, row-weighted and source-window-balanced metrics, per-action results, clean-vs-degraded comparisons, and train-vs-tune temporal shift summaries.
+- `tests/test_c06.py`: Added 5 regression test suites covering Fixes 1–5. Total suite passes **74 tests**.
+- **Real verified C04 dev-only diagnostics** (`68` episodes: `52` train / `16` tune, `0` calibration / `0` `fresh_reserved` / `0` excluded CSVs opened): `Tcw_returnPipe` MAE `0.377 K -> 0.229 K` (target shift `-3.61 K`, SMD `-1.57`), `Tcw_supply` `0.238 K -> 0.158 K` (`-4.03 K`, SMD `-1.99`), `Tchw_supply` `0.073 K -> 0.108 K` (`+1.22 K`, SMD `+1.59`).
+
+Verify from a clean LF checkout:
+
+```bash
+.venv/bin/python -m experiments.c05_split
+.venv/bin/python -m models.quality_fixtures --verify-manifest
+.venv/bin/python -m recovery.nominal --synthetic --out artifacts/c06_premerge/nominal_demo --overwrite
+.venv/bin/python -m experiments.scoring --batch-dir artifacts/c06_premerge/nominal_demo/run_a --out artifacts/c06_premerge/nominal_scored.json
+.venv/bin/python -m experiments.c06_diagnostics --synthetic --out artifacts/c06_premerge/diagnostics_synthetic.json
+.venv/bin/python -m experiments.c06_diagnostics --real --out artifacts/c06_premerge/diagnostics_real_dev.json
+.venv/bin/python -m pytest -q
+```
+
+Next: Sanjay reviews C06 before advancing to C07; real Alpha FMU B0 replay awaits Sanjay's scope reconciliation and authorization.
+
+---
+
 # C05 · Sameer → Sanjay for review
 
 Gate A **BLOCKED**. Upstream permission **UNCONFIRMED**. [C05 record](handoffs/C05.yaml) · [method and environment](paper/evidence/C05.md) · [support audit](paper/evidence/C05_support.md).

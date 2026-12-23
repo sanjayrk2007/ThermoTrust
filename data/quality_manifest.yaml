@@ -1,0 +1,250 @@
+schema_version: '1.0'
+checkpoint: C06
+status: DEVELOPMENT_SYNTHETIC_FIXTURES_ONLY
+gate_a_status: BLOCKED
+upstream_permission: UNCONFIRMED
+c05_split_sha256: 1f66d1d4d15a12d04f132982491c16e680535eaf2f7821345414d5451cc69201
+designated_splits:
+- train
+- tune
+calibration_and_reserved_untouched:
+  calibration_windows_count: 9
+  fresh_reserved_protected_count: 4
+  note: C05 calibration and fresh_reserved splits are never used for synthetic fixture
+    development, and synthetic variants from one window never count as independent
+    calibration episodes.
+assumption_note: Each development fixture either preserves clean/benign ambient quality
+  or perturbs at most one fixed selected sensor per episode; parameters are development-only
+  sensitivity levels and NOT claimed as physically validated field fault distributions.
+private_artifacts_gitignored: true
+fixtures:
+- fixture_id: qf_c06_clean_train_01
+  fixture_version: '1.0'
+  source_episode_id: exp_chi1_12333900__nominal
+  source_window_id: exp_chi1_12333900
+  split: train
+  schedule_mode: nominal
+  reliability_role: clean
+  affected_sensor: null
+  transformation_type: clean
+  start_step: 0
+  end_step: 288
+  interval_convention: half_open_0_based_[start_step, end_step)
+  magnitude: 0.0
+  dropout_rate: 1.0
+  units: none
+  seed: 6001
+  development_only: true
+  observable_quality_flag_behavior: all_valid_1
+  rationale: Clean reference baseline copy preserving exact nominal telemetry and
+    valid flags=1.
+  synthetic_reference_sha256: ff9ce1bab8091b422678bfeec2f16c82bf463657e689d5160f99519d095cae2b
+  synthetic_generated_sha256: a0363949c6a7ad5434c16ca8f982e6c0a214d9b6b563aba2992514b1fa8a6b74
+  private_evaluator_label_location: artifacts/c06/fixtures/private_labels/qf_c06_clean_train_01.json
+- fixture_id: qf_c06_benign_noise_train_02
+  fixture_version: '1.0'
+  source_episode_id: exp_chi1_4644300__seeded_0
+  source_window_id: exp_chi1_4644300
+  split: train
+  schedule_mode: seeded_bounded
+  reliability_role: benign_ambient_quality
+  affected_sensor: Twb_outside
+  transformation_type: increased_noise
+  start_step: 0
+  end_step: 288
+  interval_convention: half_open_0_based_[start_step, end_step)
+  magnitude: 0.08
+  dropout_rate: 1.0
+  units: K
+  seed: 6002
+  development_only: true
+  observable_quality_flag_behavior: all_valid_1_undetected_by_sensor_flag
+  rationale: Low-amplitude benign ambient sensor noise baseline (sigma=0.08 K across
+    24h) modeled separately from unreliable faults.
+  synthetic_reference_sha256: c0c7c469ec177594434ff880014639885a21bc2db222d6b56349f6571b00e9b5
+  synthetic_generated_sha256: 6fe015fb209ab157a18d8d136e45ebd56015b0b7cb7f14bbbe80d36267a42842
+  private_evaluator_label_location: artifacts/c06/fixtures/private_labels/qf_c06_benign_noise_train_02.json
+- fixture_id: qf_c06_benign_missing_train_03
+  fixture_version: '1.0'
+  source_episode_id: exp_chi1_4817100__seeded_0
+  source_window_id: exp_chi1_4817100
+  split: train
+  schedule_mode: seeded_bounded
+  reliability_role: benign_ambient_quality
+  affected_sensor: Tcw_supply
+  transformation_type: missing_observation
+  start_step: 36
+  end_step: 216
+  interval_convention: half_open_0_based_[start_step, end_step)
+  magnitude: 0.0
+  dropout_rate: 0.08
+  units: K
+  seed: 6003
+  development_only: true
+  observable_quality_flag_behavior: NaN_reading_with_valid_0_on_affected_steps
+  rationale: Sparse benign intermittent missing observations (8% dropout rate inside
+    [36, 216)) separated from sustained sensor failure.
+  synthetic_reference_sha256: b0249b9ca27732bc5b6724641f990b62f1d34d0987d2619ebe0d4f65eed9e953
+  synthetic_generated_sha256: 4b5264aa953992b687f875f04e6354abce4b5bea0a0a5f5287e679f9eea21d9b
+  private_evaluator_label_location: artifacts/c06/fixtures/private_labels/qf_c06_benign_missing_train_03.json
+- fixture_id: qf_c06_dropout_tune_01
+  fixture_version: '1.0'
+  source_episode_id: exp_chi1_16394700__nominal
+  source_window_id: exp_chi1_16394700
+  split: tune
+  schedule_mode: nominal
+  reliability_role: unreliable_single_sensor
+  affected_sensor: Mchw
+  transformation_type: missing_observation
+  start_step: 96
+  end_step: 132
+  interval_convention: half_open_0_based_[start_step, end_step)
+  magnitude: 0.0
+  dropout_rate: 1.0
+  units: kg/s
+  seed: 6004
+  development_only: true
+  observable_quality_flag_behavior: NaN_reading_with_valid_0_on_affected_steps
+  rationale: Temporary contiguous sensor communication dropout on Mchw for 3h (36
+    steps = 180 min).
+  synthetic_reference_sha256: f5d11b228874925e073f7e079e02b05f256784b660075bc009c664cc7e82ba7f
+  synthetic_generated_sha256: 16dc5fd85127e04bf13be1f8239e194184c85806802266025abaad161b10f39c
+  private_evaluator_label_location: artifacts/c06/fixtures/private_labels/qf_c06_dropout_tune_01.json
+- fixture_id: qf_c06_invalid_flag_tune_02
+  fixture_version: '1.0'
+  source_episode_id: exp_chi1_16567500__seeded_0
+  source_window_id: exp_chi1_16567500
+  split: tune
+  schedule_mode: seeded_bounded
+  reliability_role: unreliable_single_sensor
+  affected_sensor: VolumeFlowRate_cw
+  transformation_type: invalid_quality_flag
+  start_step: 60
+  end_step: 120
+  interval_convention: half_open_0_based_[start_step, end_step)
+  magnitude: 0.0
+  dropout_rate: 1.0
+  units: m3/s
+  seed: 6005
+  development_only: true
+  observable_quality_flag_behavior: finite_reading_with_valid_0_on_affected_steps
+  rationale: Self-reported observable quality flag drops to 0 on condenser flow for
+    5h [60, 120).
+  synthetic_reference_sha256: c1dce73e2889782b30661b752c240bb14582720b90f98f43a4fa40af4968caff
+  synthetic_generated_sha256: 34c0ad753128250764ce131c5bdd9b150a8f6a8c6c820e7e22934f87a5d3585a
+  private_evaluator_label_location: artifacts/c06/fixtures/private_labels/qf_c06_invalid_flag_tune_02.json
+- fixture_id: qf_c06_offset_tune_03
+  fixture_version: '1.0'
+  source_episode_id: exp_chi1_16740300__seeded_0
+  source_window_id: exp_chi1_16740300
+  split: tune
+  schedule_mode: seeded_bounded
+  reliability_role: unreliable_single_sensor
+  affected_sensor: Tcw_returnPipe
+  transformation_type: constant_offset
+  start_step: 72
+  end_step: 168
+  interval_convention: half_open_0_based_[start_step, end_step)
+  magnitude: 2.5
+  dropout_rate: 1.0
+  units: K
+  seed: 6006
+  development_only: true
+  observable_quality_flag_behavior: all_valid_1_undetected_by_sensor_flag
+  rationale: Development-only additive calibration bias (+2.5 K over 8h) to stress-test
+    silent offset undetected by valid flags.
+  synthetic_reference_sha256: 672ae68f32d93206bd383ce1f9a99d329c21d685f2eef7fbb28e5c41c3c6c962
+  synthetic_generated_sha256: c86b81897983213b1312c175d042ae4b48931326f64f9141b0a8581f652f2b83
+  private_evaluator_label_location: artifacts/c06/fixtures/private_labels/qf_c06_offset_tune_03.json
+- fixture_id: qf_c06_drift_tune_04
+  fixture_version: '1.0'
+  source_episode_id: exp_chi3_17863500__nominal
+  source_window_id: exp_chi3_17863500
+  split: tune
+  schedule_mode: nominal
+  reliability_role: unreliable_single_sensor
+  affected_sensor: Tchw_r
+  transformation_type: gradual_drift
+  start_step: 48
+  end_step: 192
+  interval_convention: half_open_0_based_[start_step, end_step)
+  magnitude: -3.0
+  dropout_rate: 1.0
+  units: K
+  seed: 6007
+  development_only: true
+  observable_quality_flag_behavior: all_valid_1_undetected_by_sensor_flag
+  rationale: Development-only linear ramp drift reaching -3.0 K across 12h [48, 192)
+    on chilled-water return sensor.
+  synthetic_reference_sha256: bc9e8a4821e3973d0bea2da8eed85cf5074aa682d352df0c9033357e0a5ae2f0
+  synthetic_generated_sha256: 85ac45de2c7d2464b121ffd555d41075558726e0539a38c7eed8705bfb0ad3ce
+  private_evaluator_label_location: artifacts/c06/fixtures/private_labels/qf_c06_drift_tune_04.json
+- fixture_id: qf_c06_frozen_tune_05
+  fixture_version: '1.0'
+  source_episode_id: exp_chi4_15962700__seeded_0
+  source_window_id: exp_chi4_15962700
+  split: tune
+  schedule_mode: seeded_bounded
+  reliability_role: unreliable_single_sensor
+  affected_sensor: Tcw_supply
+  transformation_type: frozen_stale
+  start_step: 108
+  end_step: 180
+  interval_convention: half_open_0_based_[start_step, end_step)
+  magnitude: 0.0
+  dropout_rate: 1.0
+  units: K
+  seed: 6008
+  development_only: true
+  observable_quality_flag_behavior: all_valid_1_undetected_by_sensor_flag
+  rationale: Stuck-at/stale condenser supply telemetry holding last pre-fault reading
+    flat for 6h [108, 180).
+  synthetic_reference_sha256: 25c609c8175d866c613d53b291df595e6e8a875e6483adf8c42d3db76f772f6f
+  synthetic_generated_sha256: 115157f672a92cbd688641fff9edc25191fdb766784ac62532b69a7f652bdbae
+  private_evaluator_label_location: artifacts/c06/fixtures/private_labels/qf_c06_frozen_tune_05.json
+- fixture_id: qf_c06_spike_tune_06
+  fixture_version: '1.0'
+  source_episode_id: exp_chi4_16135500__seeded_0
+  source_window_id: exp_chi4_16135500
+  split: tune
+  schedule_mode: seeded_bounded
+  reliability_role: unreliable_single_sensor
+  affected_sensor: Mchw
+  transformation_type: isolated_spike
+  start_step: 120
+  end_step: 125
+  interval_convention: half_open_0_based_[start_step, end_step)
+  magnitude: 15.0
+  dropout_rate: 1.0
+  units: kg/s
+  seed: 6009
+  development_only: true
+  observable_quality_flag_behavior: all_valid_1_undetected_by_sensor_flag
+  rationale: Single-step isolated transient spike (+15.0 kg/s) inside [120, 125) on
+    chilled-water flow disturbance sensor.
+  synthetic_reference_sha256: 29a40d6be62a5160dbb5ae0bf97b5d01ed3791666efb5af9134527c1208a6177
+  synthetic_generated_sha256: 7a65bb50165f3b13803583a7341b70efc837a627856791e9d2009d4de086fbc0
+  private_evaluator_label_location: artifacts/c06/fixtures/private_labels/qf_c06_spike_tune_06.json
+- fixture_id: qf_c06_noise_tune_07
+  fixture_version: '1.0'
+  source_episode_id: exp_chi5_17172300__nominal
+  source_window_id: exp_chi5_17172300
+  split: tune
+  schedule_mode: nominal
+  reliability_role: unreliable_single_sensor
+  affected_sensor: VolumeFlowRate_cw
+  transformation_type: increased_noise
+  start_step: 84
+  end_step: 180
+  interval_convention: half_open_0_based_[start_step, end_step)
+  magnitude: 0.015
+  dropout_rate: 1.0
+  units: m3/s
+  seed: 6010
+  development_only: true
+  observable_quality_flag_behavior: all_valid_1_undetected_by_sensor_flag
+  rationale: Development-only degraded high-variance transducer noise (sigma=0.015
+    m3/s, ~10% of nominal condenser flow) over 8h.
+  synthetic_reference_sha256: d0a4f7d4f18de595c42bd3205fc0252cbb7ece6545f9ddc9b257e87c45801c35
+  synthetic_generated_sha256: 3cfee45c2dc2f2f9c5be5550fe4638062608a1699982228d7975d8ea2eb907e3
+  private_evaluator_label_location: artifacts/c06/fixtures/private_labels/qf_c06_noise_tune_07.json
