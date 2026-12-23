@@ -124,3 +124,7 @@ Real Alpha FMU execution inside Linux amd64 Docker additionally requires explici
 | Upstream `AlphaDataCenterCooling` reuse/redistribution permission | **UNCONFIRMED** (no `LICENSE` file in upstream) |
 
 See [HANDOFF.md](HANDOFF.md), [handoffs/C01.yaml](handoffs/C01.yaml), and [handoffs/C02.yaml](handoffs/C02.yaml) for full timings, signed window responses, forecasting metrics, and SHA-256 checksums.
+
+## C08 · Exploratory forecasting
+
+See [method and commands](paper/evidence/C08.md). The eight-member M1 bank uses train and tune only. Empirical evaluation awaits Sanjay. Gate A remains BLOCKED.

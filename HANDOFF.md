@@ -1,3 +1,7 @@
+## C08 · Sameer to Sanjay for validation
+
+See [C08](handoffs/C08.yaml) and [replay instructions](paper/evidence/C08.md). Execute the two real runs and verification with the original C04 provenance. No controller, calibration or protected-data use. Defer Mukesh’s C09 start until scientific review and merge.
+
 # Gate A Reassessment · Pre-C08 feasibility audit (Sanjay → Sameer for C08)
 
 Gate A **BLOCKED**. Upstream permission **UNCONFIRMED**. Mentor signoff **PENDING**. Final evaluation **PENDING**. [Reassessment](paper/gate_A_reassessment.md) · [Feasibility evidence](paper/evidence/gate_A_feasibility.md) · [Literature map](paper/evidence/literature_gap.md) · [Manifest](handoffs/gate_A_reassessment.yaml).

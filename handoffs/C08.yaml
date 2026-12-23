@@ -1,0 +1,36 @@
+checkpoint: C08
+owner: Sameer
+reviewer: Sanjay
+branch: slot-03-sameer
+base_sha: f561dd3af0840292686cde94cc188238102dccf2
+next_checkpoint: C09
+next_owner: Mukesh
+next_condition: Sanjay reviews implementation, empirical outputs and limitations before handoff
+implementation_status: SOFTWARE_VERIFIED
+empirical_status: PENDING_SANJAY_LOCAL_EXECUTION
+baseline_passed: 118
+c08_suite: {passed: 141, failed: 0, new: 23}
+synthetic_replay: PASS
+gate_a_status: BLOCKED
+gate_a_criterion_5: PARTIAL
+controller_research_readiness: BLOCKED
+statistical_calibration_readiness: BLOCKED
+upstream_permission: UNCONFIRMED
+mentor_signoff: PENDING
+final_evaluation: PENDING
+statistical_independence_verified: false
+calibration: {coverage: 0.95, minimum_independent_per_group: 40}
+model: {family: RidgeActionPredictor, alpha: 0.1, horizon_s: 300, hypotheses: 8}
+config_sha256: cd2df867a013cbbb1023ad23511a18f18bde8314771145aed4c5dba5a5aa222e
+split_sha256: 1f66d1d4d15a12d04f132982491c16e680535eaf2f7821345414d5451cc69201
+evidence: paper/evidence/C08.md
+review_milestone: M_C08
+tracked_sha256:
+  configs/c08.yaml: cd2df867a013cbbb1023ad23511a18f18bde8314771145aed4c5dba5a5aa222e
+  experiments/c08_figures.py: ef4b26dff559351b3676e0b34463f596394fd182638429f250f1e9e14141301b
+  experiments/c08_metrics.py: faad820c0fb7e6d5ee3d5789680bc2d05addc43fcce5ca0408fd6f9d94295a57
+  experiments/c08_train.py: 834e818c655a5d5d9341c90f92823da647216f072913af0806fb8ba5a2c5d006
+  experiments/c08_verify.py: f0b8454f574c290b9bdc4619986685f96f0a4940847e5c19f282cd3355ae4a35
+  models/subsets.py: 959fd05c66a7fb7d17459630899c9f171f36037ff9402f6a3681a00bb47c65e2
+  paper/evidence/C08.md: f1cec4f6cfe6286729cfb38f37ed38cb58a44b52018da60d455a7a41bb90865a
+  tests/test_c08.py: c2a1938c0062b25ae421d1c5705601e0bf89b93c67f2f4dac3be5fc18190f726

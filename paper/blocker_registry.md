@@ -38,3 +38,7 @@ Every subsequent checkpoint (`C08` onward) must:
 1. Review all existing entries in `handoffs/blockers.yaml` relevant to that checkpoint.
 2. Record any newly discovered blockers, negative scientific findings, or implementation defects with a unique stable ID.
 3. Document any status transition with verifiable supporting repository evidence (never silently close a blocker or fabricate approvals).
+
+## M_C08 · Preliminary review
+
+PENDING_SANJAY_LOCAL_EXECUTION. All thirteen statuses unchanged. Recheck BLK-001 and BLK-002 with per-feature violations and distance vetoes, BLK-003 with matched healthy and corrupted omission results and BLK-005 with per-window persistence comparisons. Retain BLK-013 alignment safeguards. No new verified finding or implementation defect. See [C08](evidence/C08.md).

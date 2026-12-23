@@ -57,3 +57,7 @@ This directory holds tracked, lightweight research documentation and run-level e
 | Sensor inventory & omit-one Ridge pilot (`C02`) | **PASS** (`data/sensors.yaml`, `72` runs across `3` splits, `4` unit tests pass) |
 | Upstream reuse permission | **UNCONFIRMED** (verified no `LICENSE` file in `upstream/alpha`) |
 | V3.1 handbook | Reconciled locally via `Trust_Beyond_Authentication_Sequential_Handbook_V3_1.docx` (not committed to Git) |
+
+## C08 · Forecasting audit
+
+[C08 evidence](evidence/C08.md) distinguishes prior support from pending C08 measurements. Keep all generated files private.
