@@ -2,6 +2,10 @@
 
 Ambiguity-aware autonomous recovery of data centre chilled-water cooling plants under untrusted sensor telemetry.
 
+## C07 full-channel action predictor
+
+Run `.venv/bin/python -m experiments.c07_train --out artifacts/c07_real_01` to fit the full-channel (`H0_full`) Ridge/ARX predictor (`models/predictor.py`) strictly on verified C04 `train` data (`26` windows / `52` trajectories) and evaluate on `tune` (`8` windows / `16` trajectories; `0` calibration/`fresh_reserved` CSVs opened). See [C07 evidence](paper/evidence/C07.md) and [C07 handoff](handoffs/C07.yaml). Suite passes **83 tests**. Gate A remains **BLOCKED**, upstream permission **UNCONFIRMED**, and final evaluation **PENDING**.
+
 ## C06 baseline, evaluator, quality fixtures and exploratory diagnostics
 
 Run `python -m recovery.nominal --synthetic --out artifacts/c06_premerge/nominal_demo --overwrite` for the deterministic 288-step B0 nominal baseline demo (`recovery/nominal.py`), `python -m experiments.scoring --batch-dir artifacts/c06_premerge/nominal_demo/run_a` for independent offline evaluation (`experiments/scoring.py`), `python -m models.quality_fixtures --verify-manifest` to check [development observation-quality fixtures](data/quality_manifest.yaml), and `python -m experiments.c06_diagnostics --synthetic` (or `--real` locally with verified C04 train/tune artifacts) for exploratory 300 s persistence and temporal-shift diagnostics (`experiments/c06_diagnostics.py`). See [C06 evidence](paper/evidence/C06.md) and [C06 handoff](handoffs/C06.yaml). Suite passes **74 tests**. Real Alpha FMU B0 execution remains pending scope reconciliation; Gate A remains **BLOCKED**, upstream permission **UNCONFIRMED**, and final evaluation **PENDING**.

@@ -1,3 +1,24 @@
+# C07 · Full-channel action predictor (Sanjay → Sameer for C08)
+
+Gate A **BLOCKED**. Upstream permission **UNCONFIRMED**. Final evaluation **PENDING**. Statistical independence verified **FALSE**. [C07 record](handoffs/C07.yaml) · [C07 evidence](paper/evidence/C07.md).
+
+- **Implemented**: [models/predictor.py](models/predictor.py) (`RidgeActionPredictor`, `PredictorConfig`, JSON+NPZ portable serialization, strict schema/split/integrity guards, reusable for C08 `H_omit_*` subsets), [experiments/c07_train.py](experiments/c07_train.py) (alpha grid, persistence comparison, action-feature ablation, candidate swap, C05 train-only row-level support, C06 fixture robustness, residual exports, 9 SVG figures), and [tests/test_c07.py](tests/test_c07.py) (**83** total pytest passing).
+- **Verified real C04 dev-only run** (`artifacts/c07_real_01`, `12.20 s`, `52` train / `16` tune episodes, `0` calibration / `0` `fresh_reserved` / `0` excluded CSVs opened):
+  - Selected `alpha = 0.1` (predeclared `Tcw_returnPipe` window-balanced tune MAE criterion; no refit on `train+tune`).
+  - **Tune MAE** (Ridge `H0_full` vs Persistence vs No-action ablation): `Tcw_returnPipe` `0.2636` vs `0.2292` (worse, `+15.0%`) vs `0.2793 K`; `Tcw_supply` `0.2050` vs `0.1578` (worse, `+29.9%`) vs `0.2081 K`; `Tchw_supply` `0.0572` vs `0.1082` (better, `-47.2%`) vs `0.1099 K`.
+  - **Action-conditional support** (train-only C05 method): logged `410/4,560` (`8.99%`), common both-candidate `1,060/4,560` (`23.25%`).
+  - **Reproducibility**: Bitwise SHA-256 match between `c07_real_01` and `c07_real_02` on `arrays.npz`, `metadata.json`, metrics JSONs (excluding timings), and residual CSVs; round-trip reload diff `0.0 K`.
+- **Next**: Sameer starts **C08** by extending `models.predictor.RidgeActionPredictor` into the omit-one predictor bank (`H_omit_*`) using `data/sensors.yaml` and C05 `SUBSETS` without rewriting the predictor layer.
+
+```bash
+.venv/bin/python -m experiments.c05_split
+.venv/bin/python -m models.quality_fixtures --verify-manifest
+.venv/bin/python -m experiments.c07_train --out artifacts/c07_real_01
+.venv/bin/python -m pytest -q
+```
+
+---
+
 # C06 · Pre-merge corrections complete (Mukesh original owner; Sanjay reviewer & contributor)
 
 Gate A **BLOCKED**. Upstream permission **UNCONFIRMED**. Final evaluation **PENDING**. Real Alpha FMU B0 execution **PENDING**. Statistical independence verified **FALSE**. [C06 record](handoffs/C06.yaml) · [C06 evidence](paper/evidence/C06.md) · [quality manifest](data/quality_manifest.yaml).

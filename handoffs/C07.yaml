@@ -1,0 +1,168 @@
+checkpoint: C07
+previous_checkpoint: C06
+branch: slot-01-sanjay
+base_commit: "e3d05f799be5c5ec4a2c01102ea55640e4ed86cf"
+base_source: Synchronized with origin/main (C06 merge PR #6)
+owner: Sanjay
+next_checkpoint: C08
+next_owner: Sameer
+mentor: Prof. T. S. Pradeep Kumar
+sign_off: PENDING
+
+upstream_source:
+  revision: "1f4a704cd8ff8c3f2679fd88b1d30bdec04275d2"
+  permission: UNCONFIRMED
+
+status:
+  overall_development_verdict: READY_FOR_REVIEW
+  software_implementation: PASS
+  real_data_training: PASS
+  frozen_split_integrity: PASS
+  persistence_evaluation: PASS
+  action_feature_dependence: PASS_MATHEMATICAL_LINEAR_ONLY
+  supported_action_validation: INCONCLUSIVE_PARTIAL_SUPPORT
+  model_artifact_verification: PASS
+  robustness_diagnostics: PASS_EXPLORATORY
+  scientific_acceptance: PENDING_REVIEW
+  gate_a_status: BLOCKED
+  upstream_permission: UNCONFIRMED
+  final_evaluation: PENDING
+  statistical_independence_verified: false
+
+planning_targets:
+  proposed_coverage_target: 0.95
+  minimum_independent_episodes_per_group: 40
+
+predictor_interface:
+  module: models/predictor.py
+  class: RidgeActionPredictor
+  config_class: PredictorConfig
+  hypothesis: H0_full
+  model_family: ridge_arx_linear
+  targets: ["Tcw_returnPipe", "Tcw_supply", "Tchw_supply"]
+  target_units: {Tcw_returnPipe: "K", Tcw_supply: "K", Tchw_supply: "K"}
+  horizon_s: 300.0
+  candidate_actions_k: [285.95, 286.15]
+  action_encoding: "candidate_k in Kelvin (K)"
+  n_preprocessor_features: 65
+  n_model_features: 65
+  residual_convention: "observed_clean_minus_predicted"
+  signed_error_convention: "predicted_minus_observed_clean"
+  serialization_format: "JSON metadata (metadata.json) + numeric NPZ arrays (arrays.npz), allow_pickle=False"
+
+dataset_counts:
+  c05_split_logical_sha256: "1f66d1d4d15a12d04f132982491c16e680535eaf2f7821345414d5451cc69201"
+  c05_split_physical_sha256: "eda4a50c57ccfdf2174139d990fe7167f1ea84a08964027ef2d2a35eef98bd66"
+  train_source_windows: 26
+  train_trajectories: 52
+  train_rows_per_target: 14820
+  tune_source_windows: 8
+  tune_trajectories: 16
+  tune_rows_per_target: 4560
+  calibration_files_opened: 0
+  fresh_reserved_files_opened: 0
+  excluded_files_opened: 0
+
+hyperparameter_selection:
+  alpha_grid: [0.01, 0.1, 1.0, 10.0, 100.0, 1000.0]
+  reference_alpha_c02: 10.0
+  selected_alpha: 0.1
+  shared_alpha_across_targets: true
+  selection_criterion: "minimum_source_window_balanced_tune_mae_k_on_Tcw_returnPipe"
+  tie_breaker: "closest_abs_log10_distance_to_10.0_then_larger_alpha"
+  refit_on_train_plus_tune: false
+
+results:
+  pytest_total_passed: 83
+  c07_tests_passed: 9
+  predecessor_tests_preserved: 74
+  roundtrip_max_abs_prediction_diff_k: 0.0
+  reproducibility_bitwise_match_arrays_npz: true
+  reproducibility_bitwise_match_metadata_json: true
+  reproducibility_bitwise_match_benchmark_summary: true
+  reproducibility_bitwise_match_residuals: true
+  pipeline_wall_clock_s: 12.2043
+  persistence_mae_k:
+    Tcw_returnPipe: {train: 0.377286, tune: 0.229237}
+    Tcw_supply: {train: 0.238375, tune: 0.157802}
+    Tchw_supply: {train: 0.073190, tune: 0.108239}
+  ridge_H0_full_selected_mae_k:
+    Tcw_returnPipe: {train: 0.339316, tune: 0.263635, tune_rmse: 0.461128, tune_ratio_vs_persist: 1.150052}
+    Tcw_supply: {train: 0.236128, tune: 0.205025, tune_rmse: 0.407039, tune_ratio_vs_persist: 1.299257}
+    Tchw_supply: {train: 0.036404, tune: 0.057163, tune_rmse: 0.104260, tune_ratio_vs_persist: 0.528119}
+  ablation_no_candidate_action_tune_mae_k:
+    Tcw_returnPipe: 0.279298
+    Tcw_supply: 0.208073
+    Tchw_supply: 0.109934
+  candidate_action_effect_285_95_to_286_15_k:
+    Tchw_supply: {coef_per_k: 0.586450, delta_y_k: 0.117290, max_num_ana_diff_k: 5.43e-14}
+    Tcw_returnPipe: {coef_per_k: -0.553130, delta_y_k: -0.110626, max_num_ana_diff_k: 3.43e-14}
+    Tcw_supply: {coef_per_k: -0.170885, delta_y_k: -0.034177, max_num_ana_diff_k: 4.59e-14}
+  tune_action_conditional_support:
+    logged_supported_rows: 410
+    logged_unsupported_rows: 4150
+    logged_support_rate: 0.089912
+    cand_285_95K_supported_rows: 2384
+    cand_286_15K_supported_rows: 1060
+    common_both_candidates_supported_rows: 1060
+    only_one_candidate_supported_rows: 1324
+    neither_candidate_supported_rows: 2176
+    distinct_common_supported_windows: 7
+  robustness_fixtures_overall_delta_mae_k:
+    Tcw_returnPipe: {clean: 0.300771, degraded: 0.412218, delta: 0.111447}
+    Tcw_supply: {clean: 0.231673, degraded: 0.283291, delta: 0.051617}
+    Tchw_supply: {clean: 0.055642, degraded: 0.059555, delta: 0.003913}
+
+local_artifacts_gitignored:
+  run_dir: artifacts/c07_real_01
+  repro_run_dir: artifacts/c07_real_02
+  model_dir: artifacts/c07_real_01/model
+  arrays_sha256: "3a9d0c0bcae968bb7a7a57b880183827ff6639496cd5afb5b33e75cf9cad27a9"
+  metadata_sha256: "23c6323c104a39dcd1d70c262a18ef800f77f3bb6580d4a398f585865688fa70"
+
+input_provenance_sha256:
+  data/splits.yaml: "eda4a50c57ccfdf2174139d990fe7167f1ea84a08964027ef2d2a35eef98bd66"
+  data/quality_manifest.yaml: "7869ca2d878919386f4cb9b69cf5f5092779d962a929a41e87b8a4147af174db"
+  data/episode_manifest_expanded.yaml: "648553d9ce67cda171e24bf462232a540cd4fbea8ff6fda115203450bcef6ec8"
+  data/episode_eligibility_expanded_01.yaml: "cc7fa77d589d656b0e4cf7dfa847ee2d6c8e934f00feff9aa1561b28b7c814b1"
+  c04_runtime_json: "c1c4b9e9332a56445faaead6bea66343e191b5339540a3061a073b20a3c0d02c"
+  c04_verify_report: "6643469144d34d63ad95633d4ce39abd04ba7ff793715a30611c4ee1e74ae927"
+
+tracked_checksums_sha256:
+  models/predictor.py: "9675dbedb9e6e531511e2d6d4952b09e315de71deaaa388259a4d97f3d3a29b9"
+  experiments/c07_train.py: "88f5c0e63c7a0dbf55711d204bbb0b5c3eb229ed0b7bf3e603b4af58f5c3ae55"
+  tests/test_c07.py: "56ed7663b9c63fa991320be84172efac140d84442ed646b3a22cd2b23a1dd32e"
+
+commands:
+  split_check: ".venv/bin/python -m experiments.c05_split"
+  quality_manifest_verify: ".venv/bin/python -m models.quality_fixtures --verify-manifest"
+  train_real: ".venv/bin/python -m experiments.c07_train --out artifacts/c07_real_01"
+  repro_check: ".venv/bin/python -m experiments.c07_train --out artifacts/c07_real_02"
+  tests: ".venv/bin/python -m pytest -q"
+
+environment:
+  python: "3.14.6"
+  numpy: "2.5.5"
+  pandas: "3.1.2"
+  scipy: "1.18.1"
+  scikit_learn: "1.10.0"
+  pyyaml: "6.0.5"
+  pytest: "9.2.0"
+
+limitations:
+  - "Ridge H0_full trails 300 s persistence MAE on Q3 tune condenser targets (Tcw_returnPipe +15.0%, Tcw_supply +29.9%) under severe quarter x chiller temporal distribution shift."
+  - "Linear additive candidate-action effect is constant across all origins; non-zero coefficient proves mathematical action dependence, NOT causal intervention effect or context-sensitive adaptation."
+  - "Selected-model tune metrics are development results subject to alpha-selection bias, not unbiased final test performance."
+  - "Only 410/4,560 (8.99%) tune origins have C05 logged-action support; 2,176/4,560 have neither candidate supported."
+  - "Single fixture per corruption type is exploratory robustness diagnostic only, not a representative failure distribution."
+  - "Calibration and fresh_reserved splits were never opened; Gate A remains BLOCKED."
+
+c08_handoff_for_sameer:
+  next_checkpoint: C08
+  next_owner: Sameer
+  reuse_interface: "models.predictor.RidgeActionPredictor(PredictorConfig(subset='H_omit_<sensor>', alpha=...))"
+  notes: >
+    Extend RidgeActionPredictor into the omit-one predictor bank using data/sensors.yaml
+    and the C05 SUBSETS mapping without rewriting models/predictor.py. Remember that
+    H_omit_* drops the omitted sensor's lag0..lag2 readings and masks; Head_required is
+    already excluded in every C05 subset. Do not fit on tune, calibration, or fresh_reserved.

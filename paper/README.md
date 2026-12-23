@@ -2,6 +2,10 @@
 
 This directory holds tracked, lightweight research documentation and run-level evidence summaries for **ThermoTrust**. It contains **no** raw trajectories, FMU binaries, upstream clones, or private evaluator CSVs.
 
+## C07
+
+[Full-channel Ridge/ARX action predictor](evidence/C07.md) (`models/predictor.py`, `experiments/c07_train.py`, `tests/test_c07.py`, **83** total pytest passing) trained strictly on verified C04 `train` (`52` eps) and evaluated on `tune` (`16` eps; `0` calibration/`fresh_reserved` files opened). Selected `alpha=0.1` trails persistence MAE on Q3 condenser targets (`+15.0%` / `+29.9%`) and improves `Tchw_supply` (`-47.2%`); bitwise reproducible across two runs. Gate A **BLOCKED**, upstream permission **UNCONFIRMED**, final evaluation **PENDING**.
+
 ## C06
 
 [Nominal baseline, evaluator, quality fixtures, and exploratory persistence diagnostics](evidence/C06.md) (`recovery/nominal.py`, `experiments/scoring.py`, `models/quality_fixtures.py`, `experiments/c06_diagnostics.py`, `data/quality_manifest.yaml`) are verified on PR #6 (`slot-02-mukesh`, **74** total pytest passing), including real-data C04 `train`/`tune` persistence and shift diagnostics (`0` calibration/`fresh_reserved` files opened). Real Alpha FMU B0 execution stays pending scope reconciliation; Gate A remains **BLOCKED**, upstream permission **UNCONFIRMED**, and final evaluation **PENDING**.

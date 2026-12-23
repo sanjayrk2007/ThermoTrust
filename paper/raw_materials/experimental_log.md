@@ -1,5 +1,20 @@
 # Experimental Log
 
+## C07 — Full-Channel Action-Conditioned Ridge/ARX Predictor (`H0_full`)
+
+- **Classification**: **Exploratory development** (`train` fit / `tune` eval under Q3 shift; `0` calibration/`fresh_reserved` opened)
+- **Checkpoint / Branch**: `C07` (`slot-01-sanjay`, base `e3d05f799be5c5ec4a2c01102ea55640e4ed86cf`)
+- **Owner / Next**: Sanjay / Sameer (`C08`)
+- **Evidence record**: [paper/evidence/C07.md](../evidence/C07.md)
+- **Key results** (`alpha=0.1` selected by `Tcw_returnPipe` window-balanced tune MAE; **83** pytest passed; bitwise reproducible `c07_real_01` vs `c07_real_02`):
+  - Train MAE: `Tcw_returnPipe` `0.3393` vs persist `0.3773 K`; `Tcw_supply` `0.2361` vs `0.2384 K`; `Tchw_supply` `0.0364` vs `0.0732 K`.
+  - Tune MAE (Q3 shift): `Tcw_returnPipe` `0.2636` vs persist `0.2292 K` (`1.150×`) vs ablation `0.2793 K`; `Tcw_supply` `0.2050` vs persist `0.1578 K` (`1.299×`) vs ablation `0.2081 K`; `Tchw_supply` `0.0572` vs persist `0.1082 K` (`0.528×`) vs ablation `0.1099 K`.
+  - Candidate swap (`285.95 -> 286.15 K`): constant linear effect `Tchw_supply` `+0.1173 K`, `Tcw_returnPipe` `-0.1106 K`, `Tcw_supply` `-0.0342 K` (mathematical dependence only, not causal).
+  - Support (train-only C05): logged `410/4,560` (`8.99%`), common both-candidate `1,060/4,560` (`23.25%`).
+  - Quality fixtures (`10` dev-only): `Tcw_returnPipe` `0.3008 -> 0.4122 K`, `Tcw_supply` `0.2317 -> 0.2833 K`, `Tchw_supply` `0.0556 -> 0.0596 K`.
+
+---
+
 ## C01 — Exploratory Alpha FMU Replay & Paired Setpoint Pilot
 
 - **Classification**: **Exploratory** (initial harness validation, single machine)
