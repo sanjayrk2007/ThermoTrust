@@ -47,6 +47,7 @@ from plant.adapter import (
     COMMUNICATION_INTERVAL_S,
     DISTURBANCE_VARS,
     HEAD_REQUIRED_VAR,
+    AlphaFMUAdapter,
     fmi_status_label,
     sha256_file,
 )
@@ -91,6 +92,66 @@ POLICY_METADATA: dict[str, Any] = {
 
 class InvalidNominalInputError(ValueError):
     """Raised when a recorded action, setpoint, or runtime observation is invalid."""
+
+
+def _validate_adapter_execution_mode(
+    adapter: Any,
+    execution_mode: str,
+) -> tuple[str, str]:
+    """Validate execution_mode against the concrete adapter implementation.
+
+    Reuses the C04 AlphaFMUAdapter / SyntheticPlantAdapter separation so that:
+    - Synthetic adapters (or explicit synthetic test doubles) cannot produce Alpha FMU evidence.
+    - AlphaFMUAdapter instances cannot be mislabeled as synthetic.
+    - Unknown adapters cannot automatically claim Alpha FMU evidence or silently bypass validation.
+    Returns (validated_execution_mode, evidence_tier).
+    """
+    if execution_mode not in ("synthetic", "alpha_fmu"):
+        raise ValueError(f"Invalid execution_mode={execution_mode!r}; expected 'synthetic' or 'alpha_fmu'")
+
+    is_alpha = isinstance(adapter, AlphaFMUAdapter)
+    is_exact_alpha = type(adapter) is AlphaFMUAdapter
+    is_synthetic = isinstance(adapter, SyntheticPlantAdapter)
+    declared_mode = getattr(adapter, "execution_mode", None)
+    declared_synthetic_flag = getattr(adapter, "is_synthetic", None)
+
+    if is_alpha and is_synthetic:
+        raise InvalidNominalInputError(
+            f"Ambiguous adapter type {type(adapter).__name__}: cannot inherit from both "
+            "AlphaFMUAdapter and SyntheticPlantAdapter."
+        )
+
+    if execution_mode == "alpha_fmu":
+        if is_synthetic or declared_synthetic_flag is True or declared_mode == "synthetic":
+            raise InvalidNominalInputError(
+                f"Execution mode integrity violation: synthetic adapter {type(adapter).__name__} "
+                "cannot run with execution_mode='alpha_fmu' or produce Alpha FMU evidence."
+            )
+        if not is_alpha or not is_exact_alpha:
+            raise InvalidNominalInputError(
+                f"Execution mode integrity violation: adapter {type(adapter).__name__} is not a "
+                "verified AlphaFMUAdapter instance and cannot claim execution_mode='alpha_fmu'."
+            )
+        if declared_mode not in (None, "alpha_fmu") or declared_synthetic_flag is not False and declared_synthetic_flag is not None:
+            raise InvalidNominalInputError(
+                f"Execution mode integrity violation: adapter {type(adapter).__name__} declares "
+                f"incompatible mode metadata (execution_mode={declared_mode!r}, is_synthetic={declared_synthetic_flag!r})."
+            )
+        return "alpha_fmu", "alpha_fmu_real"
+
+    # execution_mode == "synthetic"
+    if is_alpha or declared_mode == "alpha_fmu" or declared_synthetic_flag is False:
+        raise InvalidNominalInputError(
+            f"Execution mode integrity violation: Alpha/non-synthetic adapter {type(adapter).__name__} "
+            "cannot be mislabeled with execution_mode='synthetic'."
+        )
+    if not is_synthetic and declared_mode != "synthetic" and declared_synthetic_flag is not True:
+        raise InvalidNominalInputError(
+            f"Execution mode integrity violation: unknown adapter {type(adapter).__name__} "
+            "cannot run under execution_mode='synthetic' without inheriting SyntheticPlantAdapter "
+            "or explicitly declaring is_synthetic=True or execution_mode='synthetic'."
+        )
+    return "synthetic", "synthetic_software_validation"
 
 
 def _validate_positive_finite_scalar(value: Any, name: str) -> float:
@@ -336,6 +397,9 @@ def run_nominal_episode(
         )
     if execution_mode not in ("synthetic", "alpha_fmu"):
         raise ValueError(f"Invalid execution_mode={execution_mode!r}")
+    validated_mode, evidence_tier = _validate_adapter_execution_mode(adapter, execution_mode)
+    is_alpha_evidence = validated_mode == "alpha_fmu"
+    adapter_class_name = type(adapter).__name__
 
     policy_obj = policy or NominalBaselinePolicy(step_size_s=step_size_s)
     obs_rows: list[dict[str, Any]] = []
@@ -381,8 +445,8 @@ def run_nominal_episode(
         res = NominalEpisodeResult(
             episode_id=episode_id,
             source_window_id=source_window_id,
-            execution_mode=execution_mode,
-            is_alpha_fmu_evidence=(execution_mode == "alpha_fmu"),
+            execution_mode=validated_mode,
+            is_alpha_fmu_evidence=is_alpha_evidence,
             is_approved_safety_fallback=False,
             status="FAILED",
             start_time_s=start_time_s,
@@ -400,7 +464,11 @@ def run_nominal_episode(
             observation_sha256=None,
             evaluator_file=None,
             evaluator_sha256=None,
-            metadata=dict(POLICY_METADATA),
+            metadata={
+                **POLICY_METADATA,
+                "adapter_class": adapter_class_name,
+                "evidence_tier": evidence_tier,
+            },
             failure_diagnostics=diag,
         )
         return res, []
@@ -447,8 +515,8 @@ def run_nominal_episode(
             res = NominalEpisodeResult(
                 episode_id=episode_id,
                 source_window_id=source_window_id,
-                execution_mode=execution_mode,
-                is_alpha_fmu_evidence=(execution_mode == "alpha_fmu"),
+                execution_mode=validated_mode,
+                is_alpha_fmu_evidence=is_alpha_evidence,
                 is_approved_safety_fallback=False,
                 status="FAILED",
                 start_time_s=start_time_s,
@@ -466,7 +534,11 @@ def run_nominal_episode(
                 observation_sha256=None,
                 evaluator_file=None,
                 evaluator_sha256=None,
-                metadata=dict(POLICY_METADATA),
+                metadata={
+                    **POLICY_METADATA,
+                    "adapter_class": adapter_class_name,
+                    "evidence_tier": evidence_tier,
+                },
                 failure_diagnostics=diag,
             )
             return res, obs_rows
@@ -523,6 +595,8 @@ def run_nominal_episode(
 
     meta = {
         **POLICY_METADATA,
+        "adapter_class": adapter_class_name,
+        "evidence_tier": evidence_tier,
         "warmup_step_separate_from_measured": True,
         "non_candidate_recorded_setpoint_count": sum(
             1
@@ -537,8 +611,8 @@ def run_nominal_episode(
     res = NominalEpisodeResult(
         episode_id=episode_id,
         source_window_id=source_window_id,
-        execution_mode=execution_mode,
-        is_alpha_fmu_evidence=(execution_mode == "alpha_fmu"),
+        execution_mode=validated_mode,
+        is_alpha_fmu_evidence=is_alpha_evidence,
         is_approved_safety_fallback=False,
         status=final_status,
         start_time_s=start_time_s,

@@ -2,7 +2,7 @@
 
 ## Current question · C06
 
-With B0 nominal baseline (`recovery/nominal.py`), independent offline evaluation (`experiments/scoring.py`), and development-only observation-quality fixtures (`models/quality_fixtures.py`, `data/quality_manifest.yaml`) now software-verified (69 total pytest passing; real FMU B0 pending scope reconciliation), how do C05 forecasting hypotheses degrade across unseen temporal regimes (`Q1/Q2 -> Q3`) and single-sensor corruptions when clean prediction targets are strictly isolated from corrupted runtime inputs? Gate A remains **BLOCKED**, upstream permission **UNCONFIRMED**, and final evaluation **PENDING**.
+With B0 nominal baseline (`recovery/nominal.py`), independent offline evaluation (`experiments/scoring.py`), development-only observation-quality fixtures (`models/quality_fixtures.py`, `data/quality_manifest.yaml`), and exploratory 300 s persistence diagnostics (`experiments/c06_diagnostics.py`) hardened and verified (**74** pytest passing; real Alpha FMU B0 pending scope reconciliation), how strongly do temporal regime shifts (`Q1/Q2 -> Q3`) and single-sensor corruptions alter next-step forecasting errors? Real verified C04 `train`/`tune` diagnostics (`68` episodes, `0` calibration/`fresh_reserved` files opened) confirm large target mean shifts across `train -> tune` (`Tcw_returnPipe` `-3.61 K`, `Tcw_supply` `-4.03 K`, `Tchw_supply` `+1.22 K`) and persistence MAE shifts (`0.377 -> 0.229 K`, `0.238 -> 0.158 K`, `0.073 -> 0.108 K`). Gate A remains **BLOCKED**, upstream permission **UNCONFIRMED**, and final evaluation **PENDING**.
 
 ## Current question · C05
 

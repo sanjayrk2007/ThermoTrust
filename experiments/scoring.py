@@ -160,34 +160,352 @@ def _longest_consecutive_run(mask: np.ndarray) -> int:
     return best
 
 
-def _validate_single_episode_clock(df: pd.DataFrame, step_size_s: float = COMMUNICATION_INTERVAL_S) -> dict[str, Any]:
+class ReferenceAlignmentError(ValueError):
+    """Raised when clean_reference_frame or supplied metadata disagrees with runtime observations."""
+
+
+IMMUTABLE_ALIGNMENT_STRING_FIELDS: tuple[str, ...] = (
+    "source_window_id",
+    "schedule_mode",
+)
+
+IMMUTABLE_ALIGNMENT_NUMERIC_FIELDS: tuple[str, ...] = (
+    "step_idx",
+    "action_time_s",
+    "obs_time_s",
+    "Tchws_set_CHI_commanded",
+    "Tchws_set_CHI_recorded",
+    "Tchws_set_CHI_applied",
+    "setpoint_override",
+)
+
+
+def _validate_single_episode_clock(
+    df: pd.DataFrame,
+    step_size_s: float = COMMUNICATION_INTERVAL_S,
+    *,
+    planned_steps: int | None = None,
+) -> dict[str, Any]:
+    """Validate single-episode step indices, monotonicity, spacing, duplicates, and length."""
+    if not math.isfinite(step_size_s) or step_size_s <= 0.0:
+        raise ValueError(f"step_size_s must be finite and > 0, got {step_size_s!r}")
     if len(df) == 0:
-        return {"valid": False, "reason": "empty_frame", "duplicated_terminal_step": False}
+        return {
+            "valid": False,
+            "reason": "empty_frame",
+            "reasons": ["empty_frame"],
+            "duplicated_terminal_step": False,
+            "duplicated_intermediate_step": False,
+            "duplicate_step_idx": False,
+            "duplicate_timestamps": False,
+            "non_monotonic_timestamps": False,
+            "unexpected_gaps": False,
+            "excess_measured_rows": False,
+            "contiguous_step_idx": False,
+            "obs_minus_action_300s": False,
+            "contiguous_300s_diffs": False,
+        }
+    if df.columns.has_duplicates:
+        return {
+            "valid": False,
+            "reason": "duplicate_columns",
+            "reasons": ["duplicate_columns"],
+            "duplicated_terminal_step": False,
+            "duplicated_intermediate_step": False,
+            "duplicate_step_idx": False,
+            "duplicate_timestamps": False,
+            "non_monotonic_timestamps": False,
+            "unexpected_gaps": False,
+            "excess_measured_rows": False,
+            "contiguous_step_idx": False,
+            "obs_minus_action_300s": False,
+            "contiguous_300s_diffs": False,
+        }
     required = ("step_idx", "action_time_s", "obs_time_s")
     if not all(col in df.columns for col in required):
-        return {"valid": False, "reason": "missing_clock_columns", "duplicated_terminal_step": False}
+        return {
+            "valid": False,
+            "reason": "missing_clock_columns",
+            "reasons": ["missing_clock_columns"],
+            "duplicated_terminal_step": False,
+            "duplicated_intermediate_step": False,
+            "duplicate_step_idx": False,
+            "duplicate_timestamps": False,
+            "non_monotonic_timestamps": False,
+            "unexpected_gaps": False,
+            "excess_measured_rows": False,
+            "contiguous_step_idx": False,
+            "obs_minus_action_300s": False,
+            "contiguous_300s_diffs": False,
+        }
 
-    step_idx = df["step_idx"].to_numpy()
-    action_t = df["action_time_s"].to_numpy(dtype=float)
-    obs_t = df["obs_time_s"].to_numpy(dtype=float)
+    step_idx_raw = pd.to_numeric(df["step_idx"], errors="coerce").to_numpy(dtype=float)
+    action_t = pd.to_numeric(df["action_time_s"], errors="coerce").to_numpy(dtype=float)
+    obs_t = pd.to_numeric(df["obs_time_s"], errors="coerce").to_numpy(dtype=float)
 
-    if not (np.isfinite(action_t).all() and np.isfinite(obs_t).all()):
-        return {"valid": False, "reason": "non_finite_timestamps", "duplicated_terminal_step": False}
-    dup_steps = len(step_idx) != len(np.unique(step_idx))
-    dup_terminal = bool(len(obs_t) >= 2 and math.isclose(float(obs_t[-1]), float(obs_t[-2]), abs_tol=1e-6))
-    expected_idx = np.arange(len(df))
-    contiguous_idx = bool(np.array_equal(step_idx, expected_idx))
+    if not (np.isfinite(step_idx_raw).all() and np.isfinite(action_t).all() and np.isfinite(obs_t).all()):
+        return {
+            "valid": False,
+            "reason": "non_finite_timestamps",
+            "reasons": ["non_finite_timestamps"],
+            "duplicated_terminal_step": False,
+            "duplicated_intermediate_step": False,
+            "duplicate_step_idx": False,
+            "duplicate_timestamps": False,
+            "non_monotonic_timestamps": False,
+            "unexpected_gaps": False,
+            "excess_measured_rows": False,
+            "contiguous_step_idx": False,
+            "obs_minus_action_300s": False,
+            "contiguous_300s_diffs": False,
+        }
+
+    reasons: list[str] = []
+    step_idx_is_int = bool(np.all(step_idx_raw == np.floor(step_idx_raw)))
+    if not step_idx_is_int:
+        reasons.append("non_integer_step_idx")
+    step_idx = step_idx_raw.astype(np.int64) if step_idx_is_int else step_idx_raw
+
+    dup_steps = bool(len(step_idx) != len(np.unique(step_idx)))
+    dup_action_t = bool(len(action_t) != len(np.unique(action_t)))
+    dup_obs_t = bool(len(obs_t) != len(np.unique(obs_t)))
+    dup_timestamps = dup_action_t or dup_obs_t
+
+    dup_terminal = bool(
+        len(df) >= 2
+        and (
+            math.isclose(float(obs_t[-1]), float(obs_t[-2]), abs_tol=1e-6)
+            or math.isclose(float(action_t[-1]), float(action_t[-2]), abs_tol=1e-6)
+            or step_idx[-1] == step_idx[-2]
+        )
+    )
+    dup_intermediate = False
+    if len(df) >= 3:
+        for pos in range(len(df) - 2):
+            if (
+                step_idx[pos] == step_idx[pos + 1]
+                or math.isclose(float(action_t[pos]), float(action_t[pos + 1]), abs_tol=1e-6)
+                or math.isclose(float(obs_t[pos]), float(obs_t[pos + 1]), abs_tol=1e-6)
+            ):
+                dup_intermediate = True
+                break
+        if not dup_intermediate and (dup_steps or dup_timestamps) and not dup_terminal:
+            dup_intermediate = True
+
+    expected_idx = np.arange(len(df), dtype=np.int64)
+    contiguous_idx = bool(step_idx_is_int and np.array_equal(step_idx, expected_idx))
     interval_ok = bool(np.allclose(obs_t - action_t, step_size_s, atol=1e-6))
-    diffs_ok = bool(len(df) <= 1 or np.allclose(np.diff(action_t), step_size_s, atol=1e-6))
-    valid = (not dup_steps) and (not dup_terminal) and contiguous_idx and interval_ok and diffs_ok
+
+    if len(df) <= 1:
+        action_diffs_ok = True
+        obs_diffs_ok = True
+        non_monotonic = False
+        unexpected_gaps = not interval_ok
+    else:
+        adiff = np.diff(action_t)
+        odiff = np.diff(obs_t)
+        non_monotonic = bool(np.any(adiff <= 0.0) or np.any(odiff <= 0.0))
+        action_diffs_ok = bool(np.allclose(adiff, step_size_s, atol=1e-6))
+        obs_diffs_ok = bool(np.allclose(odiff, step_size_s, atol=1e-6))
+        unexpected_gaps = bool(
+            (not interval_ok)
+            or np.any(adiff > step_size_s + 1e-6)
+            or np.any(odiff > step_size_s + 1e-6)
+            or np.any((adiff > 0.0) & (np.abs(adiff - step_size_s) > 1e-6))
+            or np.any((odiff > 0.0) & (np.abs(odiff - step_size_s) > 1e-6))
+        )
+
+    diffs_ok = action_diffs_ok and obs_diffs_ok
+    excess_rows = bool(planned_steps is not None and len(df) > planned_steps)
+
+    if excess_rows:
+        reasons.append("excess_measured_rows")
+    if dup_terminal:
+        reasons.append("duplicated_terminal_step")
+    if dup_intermediate:
+        reasons.append("duplicated_intermediate_step")
+    if dup_steps:
+        reasons.append("duplicate_step_idx")
+    if dup_timestamps:
+        reasons.append("duplicate_timestamps")
+    if non_monotonic:
+        reasons.append("non_monotonic_timestamps")
+    if not contiguous_idx:
+        reasons.append("non_contiguous_step_idx")
+    if not interval_ok:
+        reasons.append("obs_minus_action_mismatch")
+    if unexpected_gaps:
+        reasons.append("unexpected_gaps")
+    if not diffs_ok and "unexpected_gaps" not in reasons and "non_monotonic_timestamps" not in reasons:
+        reasons.append("invalid_step_spacing")
+
+    valid = (
+        step_idx_is_int
+        and (not dup_steps)
+        and (not dup_timestamps)
+        and (not dup_terminal)
+        and (not dup_intermediate)
+        and (not non_monotonic)
+        and (not unexpected_gaps)
+        and (not excess_rows)
+        and contiguous_idx
+        and interval_ok
+        and diffs_ok
+    )
     return {
         "valid": valid,
+        "reason": reasons[0] if reasons else None,
+        "reasons": reasons,
         "contiguous_step_idx": contiguous_idx,
         "duplicate_step_idx": dup_steps,
+        "duplicate_timestamps": dup_timestamps,
         "duplicated_terminal_step": dup_terminal,
+        "duplicated_intermediate_step": dup_intermediate,
+        "non_monotonic_timestamps": non_monotonic,
+        "unexpected_gaps": unexpected_gaps,
+        "excess_measured_rows": excess_rows,
         "obs_minus_action_300s": interval_ok,
         "contiguous_300s_diffs": diffs_ok,
+        "step_size_s": float(step_size_s),
     }
+
+
+def _validate_frame_metadata_agreement(
+    df: pd.DataFrame,
+    *,
+    frame_name: str,
+    episode_id: str,
+    source_window_id: str,
+    schedule_mode: str | None = None,
+) -> None:
+    """Verify dataframe identity columns agree with supplied episode metadata."""
+    if len(df) == 0:
+        return
+    if "source_window_id" in df.columns:
+        wids = set(df["source_window_id"].astype(str).unique())
+        if wids != {str(source_window_id)}:
+            raise ReferenceAlignmentError(
+                f"{episode_id}: {frame_name} source_window_id {sorted(wids)} "
+                f"does not match metadata {source_window_id!r}"
+            )
+    if "episode_id" in df.columns:
+        eids = set(df["episode_id"].astype(str).unique())
+        if eids != {str(episode_id)}:
+            raise ReferenceAlignmentError(
+                f"{episode_id}: {frame_name} episode_id {sorted(eids)} "
+                f"does not match metadata {episode_id!r}"
+            )
+    if schedule_mode is not None and "schedule_mode" in df.columns:
+        modes = set(df["schedule_mode"].astype(str).unique())
+        if modes != {str(schedule_mode)}:
+            raise ReferenceAlignmentError(
+                f"{episode_id}: {frame_name} schedule_mode {sorted(modes)} "
+                f"does not match metadata {schedule_mode!r}"
+            )
+
+
+def _validate_clean_reference_alignment(
+    obs_df: pd.DataFrame,
+    clean_df: pd.DataFrame,
+    *,
+    episode_id: str,
+    source_window_id: str,
+    schedule_mode: str | None = None,
+    clean_reference_metadata: Mapping[str, Any] | None = None,
+    private_fixture_metadata: Mapping[str, Any] | None = None,
+) -> None:
+    """Strictly verify clean_reference_frame aligns with runtime obs_frame on immutable fields.
+
+    Corrupted sensor channels (SENSOR_CHANNELS) are intentionally NOT required to match.
+    """
+    if clean_df.columns.has_duplicates:
+        raise ReferenceAlignmentError(f"{episode_id}: clean_reference_frame has duplicate columns")
+    if obs_df.columns.has_duplicates:
+        raise ReferenceAlignmentError(f"{episode_id}: obs_frame has duplicate columns")
+
+    _validate_frame_metadata_agreement(
+        clean_df,
+        frame_name="clean_reference_frame",
+        episode_id=episode_id,
+        source_window_id=source_window_id,
+        schedule_mode=schedule_mode,
+    )
+
+    if len(obs_df) > 0 and len(clean_df) != len(obs_df):
+        raise ReferenceAlignmentError(
+            f"{episode_id}: clean_reference_frame length ({len(clean_df)}) "
+            f"!= obs_frame length ({len(obs_df)})"
+        )
+
+    # Check provenance metadata where episode identity is stored outside CSV.
+    for meta_name, meta in (
+        ("clean_reference_metadata", clean_reference_metadata),
+        ("private_fixture_metadata", private_fixture_metadata),
+    ):
+        if meta is None:
+            continue
+        meta_ep = meta.get("source_episode_id", meta.get("episode_id"))
+        if meta_ep is not None and str(meta_ep) != str(episode_id):
+            raise ReferenceAlignmentError(
+                f"{episode_id}: {meta_name} episode identity {meta_ep!r} != {episode_id!r}"
+            )
+        meta_wid = meta.get("source_window_id")
+        if meta_wid is not None and str(meta_wid) != str(source_window_id):
+            raise ReferenceAlignmentError(
+                f"{episode_id}: {meta_name} source_window_id {meta_wid!r} != {source_window_id!r}"
+            )
+        meta_mode = meta.get("schedule_mode")
+        if schedule_mode is not None and meta_mode is not None and str(meta_mode) != str(schedule_mode):
+            raise ReferenceAlignmentError(
+                f"{episode_id}: {meta_name} schedule_mode {meta_mode!r} != {schedule_mode!r}"
+            )
+
+    if len(obs_df) == 0:
+        return
+
+    # Verify episode_id column when present in either/both frames.
+    if "episode_id" in obs_df.columns and "episode_id" in clean_df.columns:
+        if not np.array_equal(obs_df["episode_id"].astype(str).to_numpy(), clean_df["episode_id"].astype(str).to_numpy()):
+            raise ReferenceAlignmentError(
+                f"{episode_id}: episode_id mismatch between obs_frame and clean_reference_frame"
+            )
+
+    for col in IMMUTABLE_ALIGNMENT_STRING_FIELDS:
+        in_obs = col in obs_df.columns
+        in_clean = col in clean_df.columns
+        if in_obs != in_clean:
+            raise ReferenceAlignmentError(
+                f"{episode_id}: immutable column {col!r} missing from "
+                f"{'clean_reference_frame' if in_obs else 'obs_frame'}"
+            )
+        if in_obs and in_clean:
+            obs_vals = obs_df[col].astype(str).to_numpy()
+            clean_vals = clean_df[col].astype(str).to_numpy()
+            if not np.array_equal(obs_vals, clean_vals):
+                raise ReferenceAlignmentError(
+                    f"{episode_id}: immutable field mismatch for {col!r} between obs_frame and clean_reference_frame"
+                )
+
+    for col in IMMUTABLE_ALIGNMENT_NUMERIC_FIELDS:
+        in_obs = col in obs_df.columns
+        in_clean = col in clean_df.columns
+        if in_obs != in_clean:
+            raise ReferenceAlignmentError(
+                f"{episode_id}: immutable column {col!r} missing from "
+                f"{'clean_reference_frame' if in_obs else 'obs_frame'}"
+            )
+        if in_obs and in_clean:
+            obs_num = pd.to_numeric(obs_df[col], errors="coerce").to_numpy(dtype=float)
+            clean_num = pd.to_numeric(clean_df[col], errors="coerce").to_numpy(dtype=float)
+            if not (np.isfinite(obs_num).all() and np.isfinite(clean_num).all()):
+                raise ReferenceAlignmentError(
+                    f"{episode_id}: non-finite values in immutable field {col!r} during clean-reference alignment"
+                )
+            atol = 1e-6 if col in ("action_time_s", "obs_time_s") else 1e-9
+            if not np.allclose(obs_num, clean_num, rtol=0.0, atol=atol):
+                raise ReferenceAlignmentError(
+                    f"{episode_id}: immutable field mismatch for {col!r} between obs_frame and clean_reference_frame"
+                )
 
 
 def _compute_fmi_accounting(
@@ -549,7 +867,9 @@ def score_episode(
     source_window_id: str,
     planned_steps: int = 288,
     step_size_s: float = COMMUNICATION_INTERVAL_S,
+    schedule_mode: str | None = None,
     clean_reference_frame: pd.DataFrame | None = None,
+    clean_reference_metadata: Mapping[str, Any] | None = None,
     eval_frame: pd.DataFrame | None = None,
     warmup_fmi_status: int | None = None,
     execution_error: Mapping[str, Any] | None = None,
@@ -560,10 +880,17 @@ def score_episode(
     """Independently score a single episode without concatenating episodes or leaking truth.
 
     When `clean_reference_frame` is supplied (for corrupted runtime observations),
-    physical temperature statistics, tracking error, and sensitivity metrics are
-    evaluated against `clean_reference_frame` while sensor missingness/validity
-    reflect `obs_frame`.
+    alignment against `obs_frame` and episode metadata is strictly validated BEFORE
+    computing physical temperature statistics, tracking error, sensitivity, or fixture
+    deviation metrics. Malformed clocks or excess rows are classified as `INVALID`
+    (distinct from FMU `FAILED` runs) and never marked `is_complete_without_error=True`.
     """
+    if isinstance(planned_steps, bool) or not isinstance(planned_steps, int) or planned_steps <= 0:
+        raise ValueError(f"{episode_id}: planned_steps must be a positive int, got {planned_steps!r}")
+    if isinstance(step_size_s, bool) or not math.isfinite(float(step_size_s)) or float(step_size_s) <= 0.0:
+        raise ValueError(f"{episode_id}: step_size_s must be finite and > 0, got {step_size_s!r}")
+    step_size_s = float(step_size_s)
+
     completed_steps = len(obs_frame) if obs_frame is not None else 0
     fmi_acc = _compute_fmi_accounting(eval_frame, warmup_fmi_status, execution_error)
 
@@ -572,11 +899,50 @@ def score_episode(
     else:
         obs_df = obs_frame.reset_index(drop=True)
 
-    clock_check = _validate_single_episode_clock(obs_df, step_size_s=step_size_s) if completed_steps > 0 else {
-        "valid": False,
-        "reason": "no_measured_rows",
-        "duplicated_terminal_step": False,
-    }
+    _validate_frame_metadata_agreement(
+        obs_df,
+        frame_name="obs_frame",
+        episode_id=episode_id,
+        source_window_id=source_window_id,
+        schedule_mode=schedule_mode,
+    )
+
+    # Validate clean reference correspondence BEFORE computing any physical/tracking/degradation metrics.
+    if clean_reference_frame is not None:
+        phys_df = clean_reference_frame.reset_index(drop=True)
+        _validate_clean_reference_alignment(
+            obs_df,
+            phys_df,
+            episode_id=episode_id,
+            source_window_id=source_window_id,
+            schedule_mode=schedule_mode,
+            clean_reference_metadata=clean_reference_metadata,
+            private_fixture_metadata=private_fixture_metadata,
+        )
+        basis_label = "clean_reference_frame"
+    else:
+        phys_df = obs_df
+        basis_label = "runtime_obs_frame"
+
+    clock_check = (
+        _validate_single_episode_clock(obs_df, step_size_s=step_size_s, planned_steps=planned_steps)
+        if completed_steps > 0
+        else {
+            "valid": False,
+            "reason": "no_measured_rows",
+            "reasons": ["no_measured_rows"],
+            "duplicated_terminal_step": False,
+            "duplicated_intermediate_step": False,
+            "duplicate_step_idx": False,
+            "duplicate_timestamps": False,
+            "non_monotonic_timestamps": False,
+            "unexpected_gaps": False,
+            "excess_measured_rows": False,
+            "contiguous_step_idx": False,
+            "obs_minus_action_300s": False,
+            "contiguous_300s_diffs": False,
+        }
+    )
 
     has_fmi_error = (
         execution_error is not None
@@ -587,8 +953,19 @@ def score_episode(
         fmi_acc.get("status") == "AVAILABLE" and int(fmi_acc.get("fmi2_warning_steps", 0)) > 0
     ) or warmup_fmi_status == 1
 
-    if has_fmi_error or (completed_steps == 0 and planned_steps > 0):
+    data_validity_diagnostics: dict[str, Any] | None = None
+    if has_fmi_error or completed_steps == 0:
         completion_status = "FAILED"
+    elif completed_steps > planned_steps or not bool(clock_check.get("valid", False)):
+        completion_status = "INVALID"
+        data_validity_diagnostics = {
+            "category": "invalid_observation_data_or_clock",
+            "is_fmu_execution_failure": False,
+            "planned_steps": int(planned_steps),
+            "completed_steps": int(completed_steps),
+            "clock_reasons": list(clock_check.get("reasons", [])),
+            "excess_measured_rows": bool(completed_steps > planned_steps),
+        }
     elif completed_steps < planned_steps:
         completion_status = "PARTIAL"
     elif has_fmi_warn:
@@ -596,20 +973,14 @@ def score_episode(
     else:
         completion_status = "COMPLETED"
 
+    is_complete_without_error = (
+        completion_status in ("COMPLETED", "COMPLETED_WITH_WARNINGS")
+        and completed_steps == planned_steps
+        and bool(clock_check.get("valid", False))
+    )
+
     obs_quality = _compute_observation_quality(obs_df)
     legality, variation = _compute_action_metrics(obs_df, step_size_s=step_size_s)
-
-    if clean_reference_frame is not None:
-        phys_df = clean_reference_frame.reset_index(drop=True)
-        basis_label = "clean_reference_frame"
-        if len(obs_df) > 0 and len(phys_df) != len(obs_df):
-            raise ValueError(
-                f"{episode_id}: clean_reference_frame length ({len(phys_df)}) "
-                f"!= obs_frame length ({len(obs_df)})"
-            )
-    else:
-        phys_df = obs_df
-        basis_label = "runtime_obs_frame"
 
     applied_basis_df = obs_df if len(obs_df) > 0 else phys_df
     temp_stats, tracking, sensitivity = _compute_temperature_metrics(
@@ -654,13 +1025,14 @@ def score_episode(
         "episode_id": episode_id,
         "source_window_id": source_window_id,
         "completion_status": completion_status,
-        "is_complete_without_error": completion_status in ("COMPLETED", "COMPLETED_WITH_WARNINGS"),
+        "is_complete_without_error": is_complete_without_error,
         "planned_steps": int(planned_steps),
         "completed_steps": int(completed_steps),
-        "completion_ratio": float(completed_steps / planned_steps) if planned_steps > 0 else 0.0,
+        "completion_ratio": float(completed_steps / planned_steps),
         "valid_steps": valid_step_count,
         "invalid_or_missing_steps": invalid_step_count,
         "clock_check": clock_check,
+        "data_validity_diagnostics": data_validity_diagnostics,
         "fmi_accounting": fmi_acc,
         "execution_error": dict(execution_error) if execution_error is not None else None,
         "observation_quality": obs_quality,
@@ -691,6 +1063,8 @@ def score_batch(
     seen_ids: set[str] = set()
     complete: list[Mapping[str, Any]] = []
     failed_or_partial: list[Mapping[str, Any]] = []
+    invalid_eps: list[Mapping[str, Any]] = []
+    status_counts: dict[str, int] = defaultdict(int)
     by_window: dict[str, list[Mapping[str, Any]]] = defaultdict(list)
 
     for rep in episode_reports:
@@ -699,18 +1073,40 @@ def score_batch(
             raise ValueError(f"Duplicate episode_id in batch scoring: {eid}")
         seen_ids.add(eid)
         by_window[str(rep["source_window_id"])].append(rep)
-        if rep.get("is_complete_without_error"):
+        status = str(rep.get("completion_status", "INVALID"))
+        status_counts[status] += 1
+        clock_valid = bool(rep.get("clock_check", {}).get("valid", False))
+        planned = rep.get("planned_steps")
+        completed = rep.get("completed_steps")
+        counts_ok = (
+            isinstance(planned, int)
+            and not isinstance(planned, bool)
+            and planned > 0
+            and isinstance(completed, int)
+            and not isinstance(completed, bool)
+            and completed == planned
+        )
+        is_valid_complete = (
+            bool(rep.get("is_complete_without_error"))
+            and status in ("COMPLETED", "COMPLETED_WITH_WARNINGS")
+            and clock_valid
+            and counts_ok
+        )
+        if is_valid_complete:
             complete.append(rep)
         else:
             failed_or_partial.append(rep)
+            if status == "INVALID":
+                invalid_eps.append(rep)
 
     complete_windows = sorted({str(r["source_window_id"]) for r in complete})
     failed_windows = sorted({str(r["source_window_id"]) for r in failed_or_partial})
 
+    complete_ids = {str(r["episode_id"]) for r in complete}
     per_window_summary: dict[str, Any] = {}
     for wid, items in sorted(by_window.items()):
-        comp_items = [x for x in items if x.get("is_complete_without_error")]
-        fail_items = [x for x in items if not x.get("is_complete_without_error")]
+        comp_items = [x for x in items if str(x["episode_id"]) in complete_ids]
+        fail_items = [x for x in items if str(x["episode_id"]) not in complete_ids]
         win_entry: dict[str, Any] = {
             "episode_count_total": len(items),
             "completed_episode_count": len(comp_items),
@@ -752,6 +1148,9 @@ def score_batch(
         "total_episodes": len(episode_reports),
         "completed_episodes_count": len(complete),
         "failed_or_partial_episodes_count": len(failed_or_partial),
+        "invalid_episodes_count": len(invalid_eps),
+        "invalid_episode_ids": sorted(str(x["episode_id"]) for x in invalid_eps),
+        "status_counts": dict(sorted(status_counts.items())),
         "distinct_source_windows_total": len(by_window),
         "distinct_source_windows_with_complete_episodes": len(complete_windows),
         "distinct_source_windows_with_failures": len(failed_windows),
@@ -818,6 +1217,12 @@ def score_batch_directory(batch_dir: Path) -> dict[str, Any]:
     reports: list[dict[str, Any]] = []
     for ep in rt.get("episodes", []):
         eid = str(ep["episode_id"])
+        raw_planned = ep.get("planned_steps", ep.get("steps"))
+        if raw_planned is None:
+            raise ValueError(
+                f"{eid}: missing explicit planned_steps/steps in runtime.json; "
+                "refusing to infer planned horizon from measured row count."
+            )
         obs_df = pd.read_csv(batch_dir / ep["observation_file"])
         eval_rel = ep.get("evaluator_file")
         eval_df = pd.read_csv(batch_dir / eval_rel) if eval_rel and (batch_dir / eval_rel).is_file() else None
@@ -826,18 +1231,21 @@ def score_batch_directory(batch_dir: Path) -> dict[str, Any]:
                 obs_df,
                 episode_id=eid,
                 source_window_id=str(ep["source_window_id"]),
-                planned_steps=int(ep.get("steps", 288)),
+                planned_steps=int(raw_planned),
+                schedule_mode=ep.get("schedule_mode"),
                 eval_frame=eval_df,
                 warmup_fmi_status=ep.get("warmup_fmi_status"),
             )
         )
     for fail in rt.get("failed_episodes", []):
+        raw_fail_planned = fail.get("planned_steps", fail.get("steps", 288))
         reports.append(
             score_episode(
                 None,
                 episode_id=str(fail["episode_id"]),
                 source_window_id=str(fail["source_window_id"]),
-                planned_steps=int(fail.get("planned_steps", 288)),
+                planned_steps=int(raw_fail_planned),
+                schedule_mode=fail.get("schedule_mode"),
                 warmup_fmi_status=fail.get("warmup_fmi_status"),
                 execution_error=fail,
             )

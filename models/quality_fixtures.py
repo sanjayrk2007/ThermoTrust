@@ -34,6 +34,8 @@ from plant.adapter import COMMUNICATION_INTERVAL_S
 
 FIXTURE_VERSION = "1.0"
 INTERVAL_CONVENTION = "half_open_0_based_[start_step, end_step)"
+ALLOWED_DEV_SPLITS: tuple[str, ...] = ("train", "tune")
+PROTECTED_SPLITS: tuple[str, ...] = ("calibration", "fresh_reserved", "historical_reference")
 
 ALLOWED_TRANSFORMATION_TYPES: tuple[str, ...] = (
     "clean",
@@ -148,9 +150,24 @@ def validate_fixture_spec(
     *,
     c05_contract: Mapping[str, Any] | None = None,
     c05_specs: Mapping[str, Mapping[str, Any]] | None = None,
+    c05_windows: Mapping[str, Mapping[str, Any]] | None = None,
     steps_total: int = 288,
 ) -> QualityFixtureSpec:
-    """Strictly validate fixture parameters, split membership, and protected boundaries."""
+    """Strictly validate fixture parameters, split membership, and protected boundaries.
+
+    C06 observation-quality fixtures are restricted exclusively to frozen C05
+    ``train`` and ``tune`` splits. ``calibration``, ``fresh_reserved``,
+    ``historical_reference``, failed, excluded, and unpaired sources are always rejected.
+    """
+    if c05_contract is None or c05_specs is None:
+        loaded_contract, loaded_specs, loaded_windows = c05_split.checked()
+        if c05_contract is None:
+            c05_contract = loaded_contract
+        if c05_specs is None:
+            c05_specs = loaded_specs
+        if c05_windows is None:
+            c05_windows = loaded_windows
+
     required = (
         "fixture_id",
         "source_episode_id",
@@ -188,23 +205,37 @@ def validate_fixture_spec(
     if role not in RELIABILITY_ROLES:
         raise FixtureValidationError(f"{fixture_id}: invalid reliability_role={role!r}")
 
-    if split not in ("train", "tune", "calibration"):
+    if split not in ALLOWED_DEV_SPLITS:
         raise FixtureValidationError(
-            f"{fixture_id}: invalid split={split!r}; protected/final evaluation splits cannot host dev fixtures"
+            f"{fixture_id}: invalid split={split!r}; C06 fixtures are restricted to {ALLOWED_DEV_SPLITS}. "
+            "calibration, fresh_reserved, historical_reference, failed, excluded, and unpaired sources "
+            "cannot host C06 observation-quality fixtures."
         )
 
     if c05_contract is not None:
         protected = set(c05_contract.get("protected", []))
+        calibration_wins = set(c05_contract.get("source_window_ids", {}).get("calibration", []))
+        calibration_eps = set(c05_contract.get("episode_ids", {}).get("calibration", []))
         excluded_failed = set(c05_contract.get("excluded", {}).get("failed_trajectories", []))
         excluded_unpaired = set(c05_contract.get("excluded", {}).get("unpaired_successful_trajectories", []))
         if win_id in protected:
             raise FixtureValidationError(
                 f"{fixture_id}: source_window_id={win_id} is protected (fresh_reserved)"
             )
+        if win_id in calibration_wins or ep_id in calibration_eps:
+            raise FixtureValidationError(
+                f"{fixture_id}: calibration source ({ep_id} / {win_id}) is protected and cannot host C06 fixtures"
+            )
         if ep_id in excluded_failed or ep_id in excluded_unpaired:
             raise FixtureValidationError(
                 f"{fixture_id}: source_episode_id={ep_id} is excluded in C05 split contract"
             )
+        if c05_windows is not None and win_id in c05_windows:
+            prov_tag = c05_windows[win_id].get("provenance_tag")
+            if prov_tag in ("fresh_reserved", "historical_reference"):
+                raise FixtureValidationError(
+                    f"{fixture_id}: source_window_id={win_id} has protected provenance_tag={prov_tag!r}"
+                )
         expected_win_ids = set(c05_contract.get("source_window_ids", {}).get(split, []))
         if win_id not in expected_win_ids:
             raise FixtureValidationError(
@@ -215,6 +246,11 @@ def validate_fixture_spec(
         if ep_id not in c05_specs:
             raise FixtureValidationError(f"{fixture_id}: unknown C05 episode_id={ep_id!r}")
         spec = c05_specs[ep_id]
+        if spec["split"] not in ALLOWED_DEV_SPLITS:
+            raise FixtureValidationError(
+                f"{fixture_id}: episode {ep_id} belongs to protected C05 split={spec['split']!r}; "
+                f"C06 fixtures allow only {ALLOWED_DEV_SPLITS}"
+            )
         if spec["source_window_id"] != win_id:
             raise FixtureValidationError(
                 f"{fixture_id}: episode {ep_id} belongs to window {spec['source_window_id']}, not {win_id}"
@@ -228,12 +264,18 @@ def validate_fixture_spec(
                 f"{fixture_id}: schedule_mode mismatch for {ep_id} ({spec['schedule_mode']} != {mode})"
             )
 
+    if isinstance(steps_total, bool) or not isinstance(steps_total, int) or steps_total <= 0:
+        raise FixtureValidationError(f"{fixture_id}: steps_total must be a positive int, got {steps_total!r}")
     start_step = raw["start_step"]
     end_step = raw["end_step"]
     if isinstance(start_step, bool) or isinstance(end_step, bool):
         raise FixtureValidationError(f"{fixture_id}: boolean step index is invalid")
-    start_i = int(start_step)
-    end_i = int(end_step)
+    if not isinstance(start_step, int) or not isinstance(end_step, int):
+        raise FixtureValidationError(
+            f"{fixture_id}: start_step and end_step must be integers, got ({start_step!r}, {end_step!r})"
+        )
+    start_i = start_step
+    end_i = end_step
     if start_i < 0 or end_i > steps_total or start_i >= end_i:
         raise FixtureValidationError(
             f"{fixture_id}: invalid interval [{start_i}, {end_i}) for steps_total={steps_total}"
@@ -327,11 +369,39 @@ def apply_quality_fixture(
     """Apply a deterministic observation-quality fixture strictly to a COPY of `clean_frame`.
 
     Returns `(runtime_obs_frame, private_fixture_metadata)`.
+    - Restricts execution strictly to frozen C05 ``train`` and ``tune`` episodes.
     - Never mutates `clean_frame`.
     - Adds observable `<sensor>_valid` flags (`1`/`0`) for all `SENSOR_CHANNELS` without
       exposing private fault labels, affected sensor identity, magnitudes, or seeds.
     - Never alters unaffected channels, timestamps, source/episode IDs, or controls.
     """
+    if spec.split not in ALLOWED_DEV_SPLITS:
+        raise FixtureValidationError(
+            f"{spec.fixture_id}: cannot apply C06 fixture to split={spec.split!r}; allowed={ALLOWED_DEV_SPLITS}"
+        )
+    contract, specs, windows = c05_split.checked()
+    if spec.source_episode_id not in specs:
+        raise FixtureValidationError(
+            f"{spec.fixture_id}: unknown or excluded source_episode_id={spec.source_episode_id!r}"
+        )
+    frozen_ep = specs[spec.source_episode_id]
+    if (
+        frozen_ep["split"] not in ALLOWED_DEV_SPLITS
+        or frozen_ep["split"] != spec.split
+        or frozen_ep["source_window_id"] != spec.source_window_id
+        or frozen_ep["schedule_mode"] != spec.schedule_mode
+    ):
+        raise FixtureValidationError(
+            f"{spec.fixture_id}: spec metadata disagrees with frozen C05 contract for {spec.source_episode_id}"
+        )
+    if spec.source_window_id in set(contract.get("protected", [])):
+        raise FixtureValidationError(
+            f"{spec.fixture_id}: source_window_id={spec.source_window_id} is protected (fresh_reserved)"
+        )
+    if windows.get(spec.source_window_id, {}).get("provenance_tag") in ("fresh_reserved", "historical_reference"):
+        raise FixtureValidationError(
+            f"{spec.fixture_id}: source_window_id={spec.source_window_id} has protected provenance"
+        )
     if len(clean_frame) != spec.steps_total:
         raise FixtureValidationError(
             f"{spec.fixture_id}: expected {spec.steps_total} rows, got {len(clean_frame)}"
@@ -341,6 +411,12 @@ def apply_quality_fixture(
         if unique_wids != {spec.source_window_id}:
             raise FixtureValidationError(
                 f"{spec.fixture_id}: frame source_window_id {unique_wids} != spec {spec.source_window_id}"
+            )
+    if "episode_id" in clean_frame.columns:
+        unique_eids = set(clean_frame["episode_id"].astype(str).unique())
+        if unique_eids != {spec.source_episode_id}:
+            raise FixtureValidationError(
+                f"{spec.fixture_id}: frame episode_id {unique_eids} != spec {spec.source_episode_id}"
             )
     if "schedule_mode" in clean_frame.columns:
         unique_modes = set(clean_frame["schedule_mode"].astype(str).unique())
@@ -461,15 +537,40 @@ def build_leakage_safe_episode(
 ) -> Episode:
     """Construct forecasting inputs `x` from `runtime_obs_frame` and targets `y` from
     `clean_reference_frame` (preventing `models/features.py:build_episode()` target corruption).
+
+    Restricted strictly to frozen C05 ``train`` and ``tune`` splits. Clean calibration
+    episodes continue to use C05's original ``models.features.build_episode()``.
     """
     if subset not in SUBSETS:
         raise KeyError(f"Unknown subset: {subset!r}")
-    if spec["split"] not in ("train", "tune", "calibration"):
-        raise ValueError(f"forbidden split: {spec['split']!r}")
+    if spec.get("split") not in ALLOWED_DEV_SPLITS:
+        raise FixtureValidationError(
+            f"forbidden split for C06 leakage-safe fixture episode: {spec.get('split')!r}; "
+            f"allowed={ALLOWED_DEV_SPLITS}"
+        )
     episode_id = str(spec["episode_id"])
     window = str(spec["source_window_id"])
     mode = str(spec["schedule_mode"])
     start = float(spec["start_time_s"])
+
+    contract, c05_specs, c05_windows = c05_split.checked()
+    if episode_id not in c05_specs:
+        raise FixtureValidationError(f"unknown or excluded C05 episode_id: {episode_id!r}")
+    frozen_ep = c05_specs[episode_id]
+    if (
+        frozen_ep["split"] not in ALLOWED_DEV_SPLITS
+        or frozen_ep["split"] != spec["split"]
+        or frozen_ep["source_window_id"] != window
+        or frozen_ep["schedule_mode"] != mode
+        or not math.isclose(float(frozen_ep["start_time_s"]), start, rel_tol=0.0, abs_tol=1e-6)
+    ):
+        raise FixtureValidationError(
+            f"Caller-supplied spec disagrees with frozen C05 contract for {episode_id!r}"
+        )
+    if window in set(contract.get("protected", [])):
+        raise FixtureValidationError(f"source_window_id={window!r} is protected (fresh_reserved)")
+    if c05_windows.get(window, {}).get("provenance_tag") in ("fresh_reserved", "historical_reference"):
+        raise FixtureValidationError(f"source_window_id={window!r} has protected provenance")
 
     validate_clock(clean_reference_frame, window, mode, start)
     validate_clock(runtime_obs_frame, window, mode, start)
@@ -481,7 +582,12 @@ def build_leakage_safe_episode(
             pd.testing.assert_series_equal(runtime_obs_frame[col], clean_reference_frame[col])
 
     # Guard against private fixture columns sneaking into runtime frame.
-    leaked_cols = [c for c in ("fixture_id", "fault_type", "affected_sensor", "corrupted_sensor") if c in runtime_obs_frame.columns]
+    forbidden_cols = sorted(
+        (set(PRIVATE_METADATA_KEYS) - set(NON_CORRUPTIBLE_COLUMNS)).union(
+            {"fault_type", "corrupted_sensor", "evaluator_only", "is_corrupted", "clean_reference"}
+        )
+    )
+    leaked_cols = [c for c in forbidden_cols if c in runtime_obs_frame.columns]
     if leaked_cols:
         raise FixtureValidationError(f"Private fixture columns leaked into runtime_obs_frame: {leaked_cols}")
 
@@ -507,12 +613,17 @@ def load_and_validate_quality_manifest(
 
     contract: dict[str, Any] | None = None
     specs: dict[str, dict[str, Any]] | None = None
+    windows: dict[str, dict[str, Any]] | None = None
     if verify_against_c05:
-        contract, specs, _ = c05_split.checked()
+        contract, specs, windows = c05_split.checked()
         if raw.get("c05_split_sha256") != contract["sha256"]:
             raise FixtureValidationError(
                 f"c05_split_sha256 mismatch: {raw.get('c05_split_sha256')} != {contract['sha256']}"
             )
+    if "designated_splits" in raw and tuple(raw["designated_splits"]) != ALLOWED_DEV_SPLITS:
+        raise FixtureValidationError(
+            f"Manifest designated_splits must be {list(ALLOWED_DEV_SPLITS)}, got {raw['designated_splits']!r}"
+        )
 
     seen_ids: set[str] = set()
     validated: list[QualityFixtureSpec] = []
@@ -520,7 +631,7 @@ def load_and_validate_quality_manifest(
     categories_seen: set[str] = set()
 
     for item in raw.get("fixtures", []):
-        spec = validate_fixture_spec(item, c05_contract=contract, c05_specs=specs)
+        spec = validate_fixture_spec(item, c05_contract=contract, c05_specs=specs, c05_windows=windows)
         if spec.fixture_id in seen_ids:
             raise FixtureValidationError(f"Duplicate fixture_id in manifest: {spec.fixture_id}")
         seen_ids.add(spec.fixture_id)

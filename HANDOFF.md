@@ -1,23 +1,25 @@
-# C06 · Mukesh → Sanjay for review
+# C06 · Pre-merge corrections complete (Mukesh original owner; Sanjay reviewer & contributor)
 
-Gate A **BLOCKED**. Upstream permission **UNCONFIRMED**. [C06 record](handoffs/C06.yaml) · [C06 evidence](paper/evidence/C06.md) · [quality manifest](data/quality_manifest.yaml).
+Gate A **BLOCKED**. Upstream permission **UNCONFIRMED**. Final evaluation **PENDING**. Real Alpha FMU B0 execution **PENDING**. Statistical independence verified **FALSE**. [C06 record](handoffs/C06.yaml) · [C06 evidence](paper/evidence/C06.md) · [quality manifest](data/quality_manifest.yaml).
 
-Synchronized from C05 merge `8395626664ee9052d7e4e98434b192be2f891bdb` on Windows (`core.autocrlf=false`, LF preserved). Normalized `inputs={p.as_posix(): digest(p) ...}` in `experiments/c05_split.py` so Windows reproduces the frozen logical SHA-256 `1f66d1d4d15a12d04f132982491c16e680535eaf2f7821345414d5451cc69201` identically with POSIX.
-
-Implemented C06 deliverables without expanding authorized experimental scope:
-- `recovery/nominal.py` (`B0_nominal_recorded`): Deterministic passive recorded-control replay (`action=None`, `setpoint_override=0`, 300 s interval, 288-step synthetic horizon), distinguishes nominal recorded setpoints (`286.05 K`, `286.35 K`, etc.) from `{285.95, 286.15}` K overrides, raises `InvalidNominalInputError` on missing/invalid inputs or leaked evaluator keys, explicitly marks `is_approved_safety_fallback=False`, and leaves real Alpha FMU B0 execution pending Sanjay's scope reconciliation.
-- `experiments/scoring.py`: Independent offline evaluator separated from runtime policy inputs, reporting completion/FMI/legality/tracking/missingness/variation-proxy metrics, exploratory condenser-return thresholds `(30, 33, 35, 37) °C` (not safety limits), `status="UNAVAILABLE"` (`None`) for unapproved limits, unverified energy, recovery time, and availability, source-window grouping, and C04 `89/96` (`7` failed) batch accounting.
-- `models/quality_fixtures.py` & `data/quality_manifest.yaml`: `10` deterministic development-only fixtures on C05 `train` (`3` windows) and `tune` (`7` windows) covering all `8` categories (`clean`, `missing_observation`, `invalid_quality_flag`, `constant_offset`, `gradual_drift`, `frozen_stale`, `isolated_spike`, `increased_noise`), separating benign quality from single-sensor faults, keeping `calibration` and `fresh_reserved` untouched, and providing `build_leakage_safe_episode()` so targets `y` always come from immutable clean reference observations rather than corrupted runtime frames.
-- `tests/test_c06.py`: Added 6 C06 regression tests (including hand-calculated scoring assertions, truth isolation, and leakage-guard checks). Total suite passes **69 tests**.
+Pre-merge review corrections applied directly on existing branch `slot-02-mukesh` (PR #6, reviewed commit `f3a9cf0b8c1d478a1d7a69d45095eadd63a28bca`):
+- `recovery/nominal.py`: Strict execution-mode validation against actual adapter implementation (`AlphaFMUAdapter` vs `SyntheticPlantAdapter` / explicit synthetic test double) before execution or artifact writes.
+- `models/quality_fixtures.py`: Restricted C06 fixtures strictly to `("train", "tune")`, rejecting `calibration`, `fresh_reserved`, `historical_reference`, failed, excluded, and unpaired sources across all entry points including `build_leakage_safe_episode()`; preserves C05's clean `models.features.build_episode()`.
+- `experiments/scoring.py`: Enforced strict clock integrity (`INVALID` status distinct from FMU `FAILED` and valid `PARTIAL`, unclipped completion ratios, positive `planned_steps`, explicit `planned_steps`/`steps` in `score_batch_directory()`) and strict clean-reference alignment (`ReferenceAlignmentError` on reversed, shifted, wrong-window, wrong-mode, truncated, mismatched-control, or mismatched-provenance references).
+- `experiments/c06_diagnostics.py`: Implemented reusable exploratory 300 s persistence baseline (`y_hat(t+300s) = x(t)`, `285` aligned rows/episode) strictly on `train` and `tune` with observable-flag and omit-one handling, row-weighted and source-window-balanced metrics, per-action results, clean-vs-degraded comparisons, and train-vs-tune temporal shift summaries.
+- `tests/test_c06.py`: Added 5 regression test suites covering Fixes 1–5. Total suite passes **74 tests**.
+- **Real verified C04 dev-only diagnostics** (`68` episodes: `52` train / `16` tune, `0` calibration / `0` `fresh_reserved` / `0` excluded CSVs opened): `Tcw_returnPipe` MAE `0.377 K -> 0.229 K` (target shift `-3.61 K`, SMD `-1.57`), `Tcw_supply` `0.238 K -> 0.158 K` (`-4.03 K`, SMD `-1.99`), `Tchw_supply` `0.073 K -> 0.108 K` (`+1.22 K`, SMD `+1.59`).
 
 Verify from a clean LF checkout:
 
 ```bash
-python -m experiments.c05_split
-python -m models.quality_fixtures --verify-manifest
-python -m recovery.nominal --synthetic --out artifacts/c06/nominal_demo --overwrite
-python -m experiments.scoring --batch-dir artifacts/c06/nominal_demo/run_a --out artifacts/c06/nominal_demo/score_a.json
-python -m pytest -q
+.venv/bin/python -m experiments.c05_split
+.venv/bin/python -m models.quality_fixtures --verify-manifest
+.venv/bin/python -m recovery.nominal --synthetic --out artifacts/c06_premerge/nominal_demo --overwrite
+.venv/bin/python -m experiments.scoring --batch-dir artifacts/c06_premerge/nominal_demo/run_a --out artifacts/c06_premerge/nominal_scored.json
+.venv/bin/python -m experiments.c06_diagnostics --synthetic --out artifacts/c06_premerge/diagnostics_synthetic.json
+.venv/bin/python -m experiments.c06_diagnostics --real --out artifacts/c06_premerge/diagnostics_real_dev.json
+.venv/bin/python -m pytest -q
 ```
 
 Next: Sanjay reviews C06 before advancing to C07; real Alpha FMU B0 replay awaits Sanjay's scope reconciliation and authorization.

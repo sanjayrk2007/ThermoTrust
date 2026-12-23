@@ -2,9 +2,9 @@
 
 Ambiguity-aware autonomous recovery of data centre chilled-water cooling plants under untrusted sensor telemetry.
 
-## C06 baseline, evaluator and quality fixtures (synthetic software verified)
+## C06 baseline, evaluator, quality fixtures and exploratory diagnostics
 
-Run `python -m recovery.nominal --synthetic --out artifacts/c06/nominal_demo --overwrite` for the deterministic 288-step B0 nominal baseline demo (`recovery/nominal.py`), `python -m experiments.scoring --batch-dir artifacts/c06/nominal_demo/run_a` for independent offline evaluation (`experiments/scoring.py`), and `python -m models.quality_fixtures --verify-manifest` to check [development observation-quality fixtures](data/quality_manifest.yaml). See [C06 evidence](paper/evidence/C06.md) and [C06 handoff](handoffs/C06.yaml). Real Alpha FMU B0 execution remains pending scope reconciliation; Gate A remains **BLOCKED**, upstream permission **UNCONFIRMED**, and final evaluation **PENDING**.
+Run `python -m recovery.nominal --synthetic --out artifacts/c06_premerge/nominal_demo --overwrite` for the deterministic 288-step B0 nominal baseline demo (`recovery/nominal.py`), `python -m experiments.scoring --batch-dir artifacts/c06_premerge/nominal_demo/run_a` for independent offline evaluation (`experiments/scoring.py`), `python -m models.quality_fixtures --verify-manifest` to check [development observation-quality fixtures](data/quality_manifest.yaml), and `python -m experiments.c06_diagnostics --synthetic` (or `--real` locally with verified C04 train/tune artifacts) for exploratory 300 s persistence and temporal-shift diagnostics (`experiments/c06_diagnostics.py`). See [C06 evidence](paper/evidence/C06.md) and [C06 handoff](handoffs/C06.yaml). Suite passes **74 tests**. Real Alpha FMU B0 execution remains pending scope reconciliation; Gate A remains **BLOCKED**, upstream permission **UNCONFIRMED**, and final evaluation **PENDING**.
 
 ## C05 development pipeline
 

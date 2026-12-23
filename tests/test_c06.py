@@ -452,3 +452,574 @@ def test_quality_fixture_validation_rejects_invalid_and_protected(c05_frozen) ->
     for bad in bad_cases:
         with pytest.raises(FixtureValidationError):
             validate_fixture_spec(bad, c05_contract=contract, c05_specs=specs)
+
+
+# ---------------------------------------------------------------------------
+# Pre-merge regression tests (Fixes 1–5)
+# ---------------------------------------------------------------------------
+
+
+def _make_valid_obs_frame(
+    n: int = 288,
+    *,
+    wid: str = "win_syn",
+    mode: str = "nominal",
+    start_s: float = 300.0,
+    sp_k: float = 286.05,
+    ret_c: float = 31.0,
+) -> pd.DataFrame:
+    i = np.arange(n, dtype=int)
+    t_act = start_s + 300.0 * i
+    return pd.DataFrame(
+        {
+            "step_idx": i,
+            "action_time_s": t_act,
+            "obs_time_s": t_act + 300.0,
+            "Tchws_set_CHI_commanded": sp_k,
+            "Tchws_set_CHI_applied": sp_k,
+            "Tchws_set_CHI_recorded": sp_k,
+            "Head_required": 16.0,
+            "Tchw_supply": sp_k,
+            "Tcw_supply": 298.15,
+            "Tcw_returnPipe": ret_c + 273.15,
+            "VolumeFlowRate_cw": 0.14,
+            "Twb_outside": 290.15,
+            "Mchw": 120.0,
+            "Tchw_r": 291.15,
+            "setpoint_override": 0,
+            "schedule_mode": mode,
+            "source_window_id": wid,
+        },
+        columns=OBSERVATION_FIELDS,
+    )
+
+
+def test_fix1_execution_mode_and_adapter_integrity(tmp_path: Path) -> None:
+    from plant.adapter import AlphaFMUAdapter
+
+    start_s = 2743500.0
+    actions, dists = _build_synthetic_inputs(start_s, 4, seed=11)
+    out_dir = tmp_path / "blocked_out"
+
+    # SyntheticPlantAdapter MUST NOT claim execution_mode="alpha_fmu" or publish artifacts.
+    with SyntheticPlantAdapter(actions_by_time=actions, disturbances_by_time=dists) as syn_adapter:
+        with pytest.raises(InvalidNominalInputError, match="synthetic adapter"):
+            run_nominal_episode(
+                syn_adapter,
+                episode_id="bad_syn_as_alpha",
+                source_window_id="win_syn",
+                start_time_s=start_s,
+                actions=actions,
+                steps=4,
+                execution_mode="alpha_fmu",
+                out_dir=out_dir,
+            )
+    assert not out_dir.exists()
+
+    # AlphaFMUAdapter instance MUST NOT be mislabeled as synthetic.
+    alpha_stub = object.__new__(AlphaFMUAdapter)
+    with pytest.raises(InvalidNominalInputError, match="cannot be mislabeled"):
+        run_nominal_episode(
+            alpha_stub,
+            episode_id="bad_alpha_as_syn",
+            source_window_id="win_alpha",
+            start_time_s=start_s,
+            actions=actions,
+            steps=4,
+            execution_mode="synthetic",
+            out_dir=out_dir,
+        )
+    assert not out_dir.exists()
+
+    # Subclass spoofing AlphaFMUAdapter MUST NOT claim alpha_fmu evidence.
+    class SpoofAlpha(AlphaFMUAdapter):
+        pass
+
+    with pytest.raises(InvalidNominalInputError, match="not a verified AlphaFMUAdapter"):
+        run_nominal_episode(
+            object.__new__(SpoofAlpha),
+            episode_id="spoof_alpha",
+            source_window_id="win_alpha",
+            start_time_s=start_s,
+            actions=actions,
+            steps=4,
+            execution_mode="alpha_fmu",
+        )
+
+    # Unknown adapter without explicit synthetic contract rejected in both modes.
+    class UnknownAdapter:
+        def reset(self, **kwargs):
+            return {"time_s": start_s}
+
+    with pytest.raises(InvalidNominalInputError):
+        run_nominal_episode(
+            UnknownAdapter(),
+            episode_id="unk_alpha",
+            source_window_id="win_u",
+            start_time_s=start_s,
+            actions=actions,
+            steps=4,
+            execution_mode="alpha_fmu",
+        )
+    with pytest.raises(InvalidNominalInputError):
+        run_nominal_episode(
+            UnknownAdapter(),
+            episode_id="unk_syn",
+            source_window_id="win_u",
+            start_time_s=start_s,
+            actions=actions,
+            steps=4,
+            execution_mode="synthetic",
+        )
+
+    # Explicit synthetic test double works and is marked non-Alpha.
+    class ExplicitSyntheticDouble(SyntheticPlantAdapter):
+        is_synthetic = True
+
+    with ExplicitSyntheticDouble(actions_by_time=actions, disturbances_by_time=dists) as dbl:
+        res, rows = run_nominal_episode(
+            dbl,
+            episode_id="valid_syn_double",
+            source_window_id="win_syn",
+            start_time_s=start_s,
+            actions=actions,
+            steps=4,
+            execution_mode="synthetic",
+        )
+    assert res.status == "COMPLETED"
+    assert res.is_alpha_fmu_evidence is False
+    assert res.execution_mode == "synthetic"
+    assert len(rows) == 4
+
+
+def test_fix2_protect_calibration_and_excluded_sources(c05_frozen) -> None:
+    from models.quality_fixtures import QualityFixtureSpec
+
+    contract, specs, windows = c05_frozen
+    cal_eid = contract["episode_ids"]["calibration"][0]
+    cal_spec = specs[cal_eid]
+    cal_win = cal_spec["source_window_id"]
+    train_eid = contract["episode_ids"]["train"][0]
+    train_spec = specs[train_eid]
+
+    # Calibration episode rejected in validate_fixture_spec (explicit or spoofed split).
+    cal_fx_raw = {
+        "fixture_id": "qf_bad_cal",
+        "source_episode_id": cal_eid,
+        "source_window_id": cal_win,
+        "split": "calibration",
+        "schedule_mode": cal_spec["schedule_mode"],
+        "affected_sensor": "Tcw_returnPipe",
+        "transformation_type": "increased_noise",
+        "start_step": 10,
+        "end_step": 50,
+        "magnitude": 0.5,
+        "units": "K",
+        "seed": 99,
+    }
+    with pytest.raises(FixtureValidationError):
+        validate_fixture_spec(cal_fx_raw)
+    with pytest.raises(FixtureValidationError):
+        validate_fixture_spec({**cal_fx_raw, "split": "train"})
+    with pytest.raises(FixtureValidationError):
+        validate_fixture_spec(cal_fx_raw, c05_contract=contract, c05_specs=specs, c05_windows=windows)
+
+    # Fresh_reserved, historical_reference, failed, unpaired rejected.
+    for bad_split in ("calibration", "fresh_reserved", "historical_reference", "failed", "excluded", "unpaired"):
+        with pytest.raises(FixtureValidationError):
+            validate_fixture_spec({**cal_fx_raw, "split": bad_split})
+
+    unpaired_eid = contract["excluded"]["unpaired_successful_trajectories"][0]
+    with pytest.raises(FixtureValidationError):
+        validate_fixture_spec(
+            {
+                **cal_fx_raw,
+                "source_episode_id": unpaired_eid,
+                "source_window_id": unpaired_eid.split("__")[0],
+                "split": "train",
+            }
+        )
+
+    # Float/boolean step indices and non-positive steps_total rejected.
+    valid_train_raw = {
+        "fixture_id": "qf_ok_train",
+        "source_episode_id": train_eid,
+        "source_window_id": train_spec["source_window_id"],
+        "split": "train",
+        "schedule_mode": train_spec["schedule_mode"],
+        "affected_sensor": "Tcw_returnPipe",
+        "transformation_type": "constant_offset",
+        "start_step": 10,
+        "end_step": 20,
+        "magnitude": 1.0,
+        "units": "K",
+        "seed": 7,
+    }
+    with pytest.raises(FixtureValidationError):
+        validate_fixture_spec({**valid_train_raw, "start_step": 10.5})
+    with pytest.raises(FixtureValidationError):
+        validate_fixture_spec({**valid_train_raw, "start_step": True})
+    with pytest.raises(FixtureValidationError):
+        validate_fixture_spec(valid_train_raw, steps_total=0)
+
+    # apply_quality_fixture rejects forged QualityFixtureSpec targeting calibration.
+    forged_cal = QualityFixtureSpec(
+        fixture_id="qf_forged_cal",
+        fixture_version="1.0",
+        source_episode_id=cal_eid,
+        source_window_id=cal_win,
+        split="calibration",
+        schedule_mode=cal_spec["schedule_mode"],
+        reliability_role="unreliable_single_sensor",
+        affected_sensor="Tcw_returnPipe",
+        transformation_type="increased_noise",
+        start_step=10,
+        end_step=20,
+        magnitude=0.5,
+        units="K",
+        seed=1,
+    )
+    cal_syn_df = _make_valid_obs_frame(
+        288, wid=cal_win, mode=cal_spec["schedule_mode"], start_s=float(cal_spec["start_time_s"])
+    )
+    with pytest.raises(FixtureValidationError):
+        apply_quality_fixture(cal_syn_df, forged_cal)
+
+    # build_leakage_safe_episode rejects calibration (explicit or spoofed) but C05 build_episode still works.
+    with pytest.raises(FixtureValidationError):
+        build_leakage_safe_episode(cal_syn_df, cal_syn_df, cal_spec, subset="H0_full")
+    with pytest.raises(FixtureValidationError):
+        build_leakage_safe_episode(
+            cal_syn_df, cal_syn_df, {**cal_spec, "split": "train"}, subset="H0_full"
+        )
+    # Preserved original C05 clean calibration functionality.
+    clean_c05_cal_ep = build_episode(cal_syn_df, cal_eid, cal_spec, subset="H0_full")
+    assert len(clean_c05_cal_ep.y) == 285
+
+    # Private metadata column leaked into runtime frame rejected by build_leakage_safe_episode.
+    train_syn_df = _make_valid_obs_frame(
+        288, wid=train_spec["source_window_id"], mode=train_spec["schedule_mode"], start_s=float(train_spec["start_time_s"])
+    )
+    leaked_df = train_syn_df.copy(deep=True)
+    leaked_df["private_label_location"] = "leak"
+    with pytest.raises(FixtureValidationError):
+        build_leakage_safe_episode(train_syn_df, leaked_df, train_spec, subset="H0_full")
+
+
+def test_fix3_evaluator_completion_and_clock_integrity(tmp_path: Path) -> None:
+    base = _make_valid_obs_frame(288, wid="win_clk")
+
+    # 1) Duplicated terminal step -> INVALID (never COMPLETED, ratio not clipped).
+    dup_term = pd.concat([base, base.iloc[[-1]]], ignore_index=True)
+    rep_term = score_episode(dup_term, episode_id="dup_term", source_window_id="win_clk", planned_steps=288)
+    assert rep_term["completed_steps"] == 289
+    assert rep_term["completion_ratio"] == pytest.approx(289.0 / 288.0)
+    assert rep_term["clock_check"]["valid"] is False
+    assert rep_term["clock_check"]["duplicated_terminal_step"] is True
+    assert rep_term["completion_status"] == "INVALID"
+    assert rep_term["is_complete_without_error"] is False
+    assert rep_term["data_validity_diagnostics"]["is_fmu_execution_failure"] is False
+
+    # 2) Duplicated intermediate step -> INVALID.
+    dup_mid = pd.concat([base.iloc[:100], base.iloc[[99]], base.iloc[100:]], ignore_index=True)
+    rep_mid = score_episode(dup_mid, episode_id="dup_mid", source_window_id="win_clk", planned_steps=288)
+    assert rep_mid["completion_status"] == "INVALID"
+    assert rep_mid["clock_check"]["duplicated_intermediate_step"] is True
+    assert rep_mid["is_complete_without_error"] is False
+
+    # 3) Reversed / non-monotonic timestamps -> INVALID.
+    rev_ts = base.copy(deep=True)
+    rev_ts.loc[50, "action_time_s"], rev_ts.loc[51, "action_time_s"] = (
+        rev_ts.loc[51, "action_time_s"],
+        rev_ts.loc[50, "action_time_s"],
+    )
+    rev_ts.loc[50, "obs_time_s"], rev_ts.loc[51, "obs_time_s"] = (
+        rev_ts.loc[51, "obs_time_s"],
+        rev_ts.loc[50, "obs_time_s"],
+    )
+    rep_rev = score_episode(rev_ts, episode_id="rev_ts", source_window_id="win_clk", planned_steps=288)
+    assert rep_rev["completion_status"] == "INVALID"
+    assert rep_rev["clock_check"]["non_monotonic_timestamps"] is True
+
+    # 4) Unexpected gap -> INVALID.
+    gap_df = base.copy(deep=True)
+    gap_df.loc[100:, "action_time_s"] += 300.0
+    gap_df.loc[100:, "obs_time_s"] += 300.0
+    rep_gap = score_episode(gap_df, episode_id="gap_ep", source_window_id="win_clk", planned_steps=288)
+    assert rep_gap["completion_status"] == "INVALID"
+    assert rep_gap["clock_check"]["unexpected_gaps"] is True
+
+    # 5) Invalid step indices -> INVALID.
+    bad_idx = base.copy(deep=True)
+    bad_idx.loc[10, "step_idx"] = 999
+    rep_idx = score_episode(bad_idx, episode_id="bad_idx", source_window_id="win_clk", planned_steps=288)
+    assert rep_idx["completion_status"] == "INVALID"
+    assert rep_idx["clock_check"]["contiguous_step_idx"] is False
+
+    # 6) Excess measured rows with otherwise valid clock -> INVALID.
+    excess_df = _make_valid_obs_frame(289, wid="win_clk")
+    rep_exc = score_episode(excess_df, episode_id="excess_ep", source_window_id="win_clk", planned_steps=288)
+    assert rep_exc["completion_status"] == "INVALID"
+    assert rep_exc["clock_check"]["excess_measured_rows"] is True
+    assert rep_exc["completion_ratio"] == pytest.approx(289.0 / 288.0)
+
+    # 7) Non-positive planned_steps rejected.
+    for bad_p in (0, -5, True):
+        with pytest.raises(ValueError):
+            score_episode(base, episode_id="bad_p", source_window_id="win_clk", planned_steps=bad_p)  # type: ignore[arg-type]
+
+    # 8) Valid partial episode preserved as PARTIAL (not INVALID, not FAILED).
+    partial_df = _make_valid_obs_frame(100, wid="win_clk")
+    rep_part = score_episode(partial_df, episode_id="part_ep", source_window_id="win_clk", planned_steps=288)
+    assert rep_part["completion_status"] == "PARTIAL"
+    assert rep_part["clock_check"]["valid"] is True
+    assert rep_part["completion_ratio"] == pytest.approx(100.0 / 288.0)
+    assert rep_part["is_complete_without_error"] is False
+
+    # 9) score_batch() excludes INVALID from completed metrics & tracks invalid_episodes_count.
+    ok_df = _make_valid_obs_frame(288, wid="win_ok")
+    rep_ok = score_episode(ok_df, episode_id="ok_ep", source_window_id="win_ok", planned_steps=288)
+    batch = score_batch([rep_ok, rep_term, rep_part])
+    assert batch["completed_episodes_count"] == 1
+    assert batch["failed_or_partial_episodes_count"] == 2
+    assert batch["invalid_episodes_count"] == 1
+    assert batch["invalid_episode_ids"] == ["dup_term"]
+    assert batch["per_source_window"]["win_clk"]["completed_episode_count"] == 0
+    assert batch["per_source_window"]["win_ok"]["completed_episode_count"] == 1
+
+    # 10) score_batch_directory() propagates INVALID and refuses missing planned_steps/steps.
+    bdir = tmp_path / "batch_inv"
+    (bdir / "observations").mkdir(parents=True)
+    dup_term.to_csv(bdir / "observations" / "dup_term.csv", index=False)
+    (bdir / "runtime.json").write_text(
+        json.dumps(
+            {
+                "status": "COMPLETED",
+                "planned_episodes": 1,
+                "episodes": [
+                    {
+                        "episode_id": "dup_term",
+                        "source_window_id": "win_clk",
+                        "schedule_mode": "nominal",
+                        "steps": 288,
+                        "observation_file": "observations/dup_term.csv",
+                    }
+                ],
+                "failed_episodes": [],
+                "pending_episodes": [],
+            }
+        )
+    )
+    scored_dir = score_batch_directory(bdir)
+    assert scored_dir["completed_episodes_count"] == 0
+    assert scored_dir["invalid_episodes_count"] == 1
+
+    (bdir / "runtime.json").write_text(
+        json.dumps(
+            {
+                "status": "COMPLETED",
+                "planned_episodes": 1,
+                "episodes": [
+                    {
+                        "episode_id": "dup_term",
+                        "source_window_id": "win_clk",
+                        "observation_file": "observations/dup_term.csv",
+                    }
+                ],
+                "failed_episodes": [],
+                "pending_episodes": [],
+            }
+        )
+    )
+    with pytest.raises(ValueError, match="missing explicit planned_steps/steps"):
+        score_batch_directory(bdir)
+
+
+def test_fix4_clean_reference_alignment_checks() -> None:
+    from experiments.scoring import ReferenceAlignmentError
+
+    clean = _make_valid_obs_frame(12, wid="win_align", mode="nominal", start_s=300.0, sp_k=286.05, ret_c=29.0)
+    corrupt = clean.copy(deep=True)
+    corrupt["Tcw_returnPipe"] = corrupt["Tcw_returnPipe"] + 5.0
+
+    # Correctly aligned corrupted observation succeeds and uses clean reference.
+    ok_cor = score_episode(
+        corrupt,
+        episode_id="ep_align",
+        source_window_id="win_align",
+        planned_steps=12,
+        schedule_mode="nominal",
+        clean_reference_frame=clean,
+        clean_reference_metadata={"episode_id": "ep_align", "source_window_id": "win_align"},
+    )
+    assert ok_cor["completion_status"] == "COMPLETED"
+    assert ok_cor["exploratory_condenser_return_sensitivity"]["thresholds"]["30C"]["exceed_steps"] == 0
+
+    # Correctly aligned clean reference succeeds.
+    ok_cln = score_episode(
+        clean,
+        episode_id="ep_align",
+        source_window_id="win_align",
+        planned_steps=12,
+        schedule_mode="nominal",
+        clean_reference_frame=clean,
+    )
+    assert ok_cln["completion_status"] == "COMPLETED"
+
+    # Reversed clean reference rejected.
+    with pytest.raises(ReferenceAlignmentError):
+        score_episode(
+            corrupt,
+            episode_id="ep_align",
+            source_window_id="win_align",
+            planned_steps=12,
+            clean_reference_frame=clean.iloc[::-1].reset_index(drop=True),
+        )
+
+    # Different source window rejected.
+    diff_win = clean.copy(deep=True)
+    diff_win["source_window_id"] = "win_other"
+    with pytest.raises(ReferenceAlignmentError):
+        score_episode(
+            corrupt,
+            episode_id="ep_align",
+            source_window_id="win_align",
+            planned_steps=12,
+            clean_reference_frame=diff_win,
+        )
+
+    # Different schedule mode rejected.
+    diff_mode = clean.copy(deep=True)
+    diff_mode["schedule_mode"] = "seeded_bounded"
+    with pytest.raises(ReferenceAlignmentError):
+        score_episode(
+            corrupt,
+            episode_id="ep_align",
+            source_window_id="win_align",
+            planned_steps=12,
+            clean_reference_frame=diff_mode,
+        )
+
+    # One-step timestamp shift rejected.
+    shifted = clean.copy(deep=True)
+    shifted["action_time_s"] += 300.0
+    shifted["obs_time_s"] += 300.0
+    with pytest.raises(ReferenceAlignmentError):
+        score_episode(
+            corrupt,
+            episode_id="ep_align",
+            source_window_id="win_align",
+            planned_steps=12,
+            clean_reference_frame=shifted,
+        )
+
+    # Altered immutable control rejected.
+    for col, val in (
+        ("Tchws_set_CHI_commanded", 286.15),
+        ("Tchws_set_CHI_recorded", 286.15),
+        ("Tchws_set_CHI_applied", 286.15),
+        ("setpoint_override", 1),
+    ):
+        alt = clean.copy(deep=True)
+        alt.loc[3, col] = val
+        with pytest.raises(ReferenceAlignmentError):
+            score_episode(
+                corrupt,
+                episode_id="ep_align",
+                source_window_id="win_align",
+                planned_steps=12,
+                clean_reference_frame=alt,
+            )
+
+    # Truncated reference rejected.
+    with pytest.raises(ReferenceAlignmentError):
+        score_episode(
+            corrupt,
+            episode_id="ep_align",
+            source_window_id="win_align",
+            planned_steps=12,
+            clean_reference_frame=clean.iloc[:-1].reset_index(drop=True),
+        )
+
+    # Mismatched provenance episode identity rejected.
+    with pytest.raises(ReferenceAlignmentError):
+        score_episode(
+            corrupt,
+            episode_id="ep_align",
+            source_window_id="win_align",
+            planned_steps=12,
+            clean_reference_frame=clean,
+            clean_reference_metadata={"episode_id": "ep_wrong"},
+        )
+
+
+def test_fix5_c06_persistence_diagnostics(c05_frozen) -> None:
+    from experiments.c06_diagnostics import (
+        EXPECTED_ROWS_PER_COMPLETE_EPISODE,
+        build_persistence_predictions,
+        run_synthetic_diagnostics,
+    )
+
+    contract, specs, _ = c05_frozen
+    train_eid = contract["episode_ids"]["train"][0]
+    train_spec = specs[train_eid]
+    cal_eid = contract["episode_ids"]["calibration"][0]
+    cal_spec = specs[cal_eid]
+
+    clean_df = _make_valid_obs_frame(
+        288,
+        wid=train_spec["source_window_id"],
+        mode=train_spec["schedule_mode"],
+        start_s=float(train_spec["start_time_s"]),
+    )
+    preds = build_persistence_predictions(clean_df, clean_df, train_spec)
+    assert len(preds) == EXPECTED_ROWS_PER_COMPLETE_EPISODE * len(TARGETS)
+    assert (preds["horizon_s"] == 300.0).all()
+    assert preds["available"].all()
+
+    # Missing/invalid runtime target row stays unavailable (no clean-reference substitution).
+    rt_bad = clean_df.copy(deep=True)
+    rt_bad.loc[10, "Tcw_returnPipe"] = float("nan")
+    rt_bad["Tcw_returnPipe_valid"] = 1
+    rt_bad.loc[11, "Tcw_returnPipe_valid"] = 0
+    preds_bad = build_persistence_predictions(rt_bad, clean_df, train_spec)
+    ret_bad = preds_bad[preds_bad["target"] == "Tcw_returnPipe"]
+    assert int((~ret_bad["available"]).sum()) == 2
+    assert ret_bad.loc[~ret_bad["available"], "y_pred"].isna().all()
+    assert ret_bad.loc[~ret_bad["available"], "y_true"].notna().all()
+
+    # Omit-one subset marks omitted target channel unavailable.
+    preds_omit = build_persistence_predictions(
+        clean_df, clean_df, train_spec, subset="H_omit_Tcw_returnPipe"
+    )
+    ret_omit = preds_omit[preds_omit["target"] == "Tcw_returnPipe"]
+    assert (~ret_omit["available"]).all()
+    assert ret_omit["omitted_target_channel"].all()
+
+    # Calibration episode explicitly refused.
+    cal_df = _make_valid_obs_frame(
+        288,
+        wid=cal_spec["source_window_id"],
+        mode=cal_spec["schedule_mode"],
+        start_s=float(cal_spec["start_time_s"]),
+    )
+    with pytest.raises(ValueError, match="protected/disallowed split"):
+        build_persistence_predictions(cal_df, cal_df, cal_spec)
+
+    # Full synthetic diagnostic pipeline produces all required summaries without model selection.
+    diag = run_synthetic_diagnostics()
+    assert diag["evidence_tier"] == "synthetic_software_validation"
+    assert diag["is_alpha_fmu_evidence"] is False
+    assert diag["preferred_model_selected"] is False
+    assert diag["preferred_subset_selected"] is False
+    assert diag["horizon_seconds"] == 300.0
+    assert diag["expected_rows_per_complete_episode"] == 285
+    assert "clean_vs_degraded_overall" in diag
+    assert "temporal_distribution_shift_train_vs_tune" in diag
+    assert diag["provenance"]["calibration_files_opened"] == 0
+    assert diag["provenance"]["fresh_reserved_files_opened"] == 0
+    for tgt in TARGETS:
+        entry = diag["clean_overall"]["by_target"][tgt]
+        assert "row_weighted" in entry
+        assert "source_window_balanced" in entry
+        assert "per_action" in entry

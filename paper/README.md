@@ -4,7 +4,7 @@ This directory holds tracked, lightweight research documentation and run-level e
 
 ## C06
 
-[Nominal baseline, evaluator, and quality fixtures](evidence/C06.md) (`recovery/nominal.py`, `experiments/scoring.py`, `models/quality_fixtures.py`, `data/quality_manifest.yaml`) are software-verified with deterministic synthetic demonstrations and 6 new tests (`69` total pytest passing). Real Alpha FMU B0 execution stays pending scope reconciliation; Gate A remains **BLOCKED**, upstream permission **UNCONFIRMED**, and final evaluation **PENDING**.
+[Nominal baseline, evaluator, quality fixtures, and exploratory persistence diagnostics](evidence/C06.md) (`recovery/nominal.py`, `experiments/scoring.py`, `models/quality_fixtures.py`, `experiments/c06_diagnostics.py`, `data/quality_manifest.yaml`) are verified on PR #6 (`slot-02-mukesh`, **74** total pytest passing), including real-data C04 `train`/`tune` persistence and shift diagnostics (`0` calibration/`fresh_reserved` files opened). Real Alpha FMU B0 execution stays pending scope reconciliation; Gate A remains **BLOCKED**, upstream permission **UNCONFIRMED**, and final evaluation **PENDING**.
 
 ## C05
 
@@ -36,7 +36,7 @@ This directory holds tracked, lightweight research documentation and run-level e
 
 | Item | Status |
 |---|---|
-| C06 | `69` tests passed (synthetic B0, offline evaluator, `10` quality fixtures across `8` categories); real FMU B0 pending |
+| C06 | `74` tests passed (pre-merge fixes 1–5 complete; synthetic B0/evaluator/fixtures + real `train`/`tune` persistence diagnostics); real FMU B0 pending |
 | C05 | 63 tests passed, official real support PASS (`H0_full` cal `16/5,130`), final evaluation pending |
 | `C02` evidence tier | **Exploratory** |
 | `C03` / Gate A | **BLOCKED** (`0/285` Day 9 common actions; see `paper/gate_A.md`) |
