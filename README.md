@@ -2,6 +2,10 @@
 
 Ambiguity-aware autonomous recovery of data centre chilled-water cooling plants under untrusted sensor telemetry.
 
+## C07A supplementary physics-informed audit
+
+Run `.venv/bin/python -m experiments.c07a_physics --out artifacts/c07a_real_01` to compare `M0` (persistence), `M1` (C07 Ridge), `M2a` (+14 physics features), and `M2b` (+4 action interactions) under the predeclared protocol [configs/c07a_physics.yaml](configs/c07a_physics.yaml). Both `M2a` and `M2b` underperform `M1` on Q3 tune MAE and amplify sensor corruption (`2×–3×`); `M3` grey-box is `NOT_FEASIBLE_WITH_CURRENT_OBSERVABLES`. See [C07A evidence](paper/evidence/C07A.md) and [C07A handoff](handoffs/C07A.yaml). Suite passes **96 tests**.
+
 ## C07 full-channel action predictor
 
 Run `.venv/bin/python -m experiments.c07_train --out artifacts/c07_real_01` to fit the full-channel (`H0_full`) Ridge/ARX predictor (`models/predictor.py`) strictly on verified C04 `train` data (`26` windows / `52` trajectories) and evaluate on `tune` (`8` windows / `16` trajectories; `0` calibration/`fresh_reserved` CSVs opened). See [C07 evidence](paper/evidence/C07.md) and [C07 handoff](handoffs/C07.yaml). Suite passes **83 tests**. Gate A remains **BLOCKED**, upstream permission **UNCONFIRMED**, and final evaluation **PENDING**.

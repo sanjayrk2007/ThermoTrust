@@ -1,0 +1,106 @@
+schema_version: "1.0"
+checkpoint: C07A
+title: "Supplementary physics-informed features, context-dependent action interactions, and grey-box feasibility audit"
+status: EXPLORATORY_PREDECLARED
+base_commit: "db27065cd4e13537cf4fe0b0391347d603a413c3"
+
+governance:
+  gate_a_status: BLOCKED
+  upstream_permission: UNCONFIRMED
+  mentor_signoff: PENDING
+  final_evaluation: PENDING
+  statistical_independence_verified: false
+  proposed_coverage_target: 0.95
+  minimum_independent_episodes_per_group: 40
+
+dataset_contract:
+  c05_split_logical_sha256: "1f66d1d4d15a12d04f132982491c16e680535eaf2f7821345414d5451cc69201"
+  c05_split_physical_sha256: "eda4a50c57ccfdf2174139d990fe7167f1ea84a08964027ef2d2a35eef98bd66"
+  allowed_dev_splits: ["train", "tune"]
+  protected_splits_never_opened: ["calibration", "fresh_reserved", "historical_reference"]
+  train_windows: 26
+  train_trajectories: 52
+  train_rows_per_target: 14820
+  tune_windows: 8
+  tune_trajectories: 16
+  tune_rows_per_target: 4560
+  horizon_s: 300.0
+  candidate_actions_k: [285.95, 286.15]
+  targets: ["Tcw_returnPipe", "Tcw_supply", "Tchw_supply"]
+  primary_target: "Tcw_returnPipe"
+  residual_convention: "observed_clean_minus_predicted"
+  signed_error_convention: "predicted_minus_observed_clean"
+
+physical_constants_uncalibrated_water_approx:
+  cp_water_j_per_kg_k: 4184.0
+  rho_water_kg_per_m3: 997.0
+  q_ratio_min_denom_mw: 0.05
+  note: "Uncalibrated standard liquid water approximations consistent with C02 data/sensors.yaml; not exact calibrated plant properties."
+
+model_variants:
+  M0_persistence:
+    description: "C06 300 s lag-0 persistence baseline (y_hat(t+300s) = x(t))"
+    source: "experiments/c06_diagnostics.py"
+  M1_ridge_H0_full:
+    description: "Original C07 65-feature full-channel Ridge/ARX baseline (unchanged C05 contract)"
+    source: "models/predictor.py"
+    reference_alpha: 0.1
+  M2a_physics_ridge:
+    description: "C05 65 base features + 14 predeclared physics-informed derived features (no candidate-action interactions)"
+    include_physics: true
+    include_interactions: false
+  M2b_physics_interaction_ridge:
+    description: "M2a features + 4 predeclared centered candidate-action interaction terms"
+    include_physics: true
+    include_interactions: true
+    candidate_center_k: 286.05
+  M3_greybox_residual:
+    description: "Conditional grey-box thermal model with residual learning; implemented only if physical identifiability is satisfied"
+    conditional: true
+
+hyperparameter_protocol:
+  alpha_grid: [0.01, 0.1, 1.0, 10.0, 100.0, 1000.0]
+  fixed_comparison_alpha: 0.1
+  reference_alpha_c02: 10.0
+  shared_alpha_across_targets: true
+  selection_criterion: "minimum_source_window_balanced_tune_mae_k_on_Tcw_returnPipe"
+  tie_breaker: "closest_abs_log10_distance_to_10.0_then_larger_alpha"
+  refit_on_train_plus_tune: false
+
+physics_features_schema_version: "c07a_v1"
+physics_features:
+  - {name: phys_dT_chw_k, formula: "Tchw_r_lag0 - Tchw_supply_lag0", unit: K, nonlinear: false, sensor_deps: [Tchw_r, Tchw_supply], derived_deps: [], control_deps: [], lags: [0]}
+  - {name: phys_dT_cw_k, formula: "Tcw_returnPipe_lag0 - Tcw_supply_lag0", unit: K, nonlinear: false, sensor_deps: [Tcw_returnPipe, Tcw_supply], derived_deps: [], control_deps: [], lags: [0]}
+  - {name: phys_approach_cw_wb_k, formula: "Tcw_supply_lag0 - Twb_outside_lag0", unit: K, nonlinear: false, sensor_deps: [Tcw_supply, Twb_outside], derived_deps: [], control_deps: [], lags: [0]}
+  - {name: phys_track_err_prev_k, formula: "Tchw_supply_lag0 - previous_applied_k", unit: K, nonlinear: false, sensor_deps: [Tchw_supply], derived_deps: [], control_deps: [previous_applied_k], lags: [0]}
+  - {name: phys_d1_Tcw_ret_k, formula: "Tcw_returnPipe_lag0 - Tcw_returnPipe_lag1", unit: "K/step", nonlinear: false, sensor_deps: [Tcw_returnPipe], derived_deps: [], control_deps: [], lags: [0, 1]}
+  - {name: phys_d1_Tcw_sup_k, formula: "Tcw_supply_lag0 - Tcw_supply_lag1", unit: "K/step", nonlinear: false, sensor_deps: [Tcw_supply], derived_deps: [], control_deps: [], lags: [0, 1]}
+  - {name: phys_d1_Tchw_sup_k, formula: "Tchw_supply_lag0 - Tchw_supply_lag1", unit: "K/step", nonlinear: false, sensor_deps: [Tchw_supply], derived_deps: [], control_deps: [], lags: [0, 1]}
+  - {name: phys_d1_Twb_k, formula: "Twb_outside_lag0 - Twb_outside_lag1", unit: "K/step", nonlinear: false, sensor_deps: [Twb_outside], derived_deps: [], control_deps: [], lags: [0, 1]}
+  - {name: phys_Q_chw_mw, formula: "Mchw_lag0 * 4184 * phys_dT_chw_k / 1e6", unit: MW, nonlinear: true, sensor_deps: [Mchw], derived_deps: [phys_dT_chw_k], control_deps: [], lags: [0]}
+  - {name: phys_Q_cw_mw, formula: "997 * VolumeFlowRate_cw_lag0 * 4184 * phys_dT_cw_k / 1e6", unit: MW, nonlinear: true, sensor_deps: [VolumeFlowRate_cw], derived_deps: [phys_dT_cw_k], control_deps: [], lags: [0]}
+  - {name: phys_d1_Q_chw_mw, formula: "Mchw_lag0 * 4184 * (Tchw_r_lag0 - Tchw_supply_lag0) / 1e6 - Mchw_lag1 * 4184 * (Tchw_r_lag1 - Tchw_supply_lag1) / 1e6", unit: "MW/step", nonlinear: true, sensor_deps: [Mchw, Tchw_r, Tchw_supply], derived_deps: [], control_deps: [], lags: [0, 1]}
+  - {name: phys_d1_Q_cw_mw, formula: "997 * VolumeFlowRate_cw_lag0 * 4184 * (Tcw_returnPipe_lag0 - Tcw_supply_lag0) / 1e6 - 997 * VolumeFlowRate_cw_lag1 * 4184 * (Tcw_returnPipe_lag1 - Tcw_supply_lag1) / 1e6", unit: "MW/step", nonlinear: true, sensor_deps: [VolumeFlowRate_cw, Tcw_returnPipe, Tcw_supply], derived_deps: [], control_deps: [], lags: [0, 1]}
+  - {name: phys_Q_diff_mw, formula: "phys_Q_cw_mw - phys_Q_chw_mw", unit: MW, nonlinear: true, sensor_deps: [], derived_deps: [phys_Q_cw_mw, phys_Q_chw_mw], control_deps: [], lags: [0]}
+  - {name: phys_Q_ratio, formula: "phys_Q_cw_mw / phys_Q_chw_mw (when phys_Q_chw_mw > 0.05 MW else NaN)", unit: dimensionless, nonlinear: true, sensor_deps: [], derived_deps: [phys_Q_cw_mw, phys_Q_chw_mw], control_deps: [], lags: [0]}
+
+action_interactions:
+  - {name: int_u_x_Mchw_z, formula: "(candidate_k - 286.05) * z_train(Mchw_lag0)", unit: K, context_feature: Mchw_lag0, control_deps: [candidate_k]}
+  - {name: int_u_x_Q_chw_z, formula: "(candidate_k - 286.05) * z_train(phys_Q_chw_mw)", unit: K, context_feature: phys_Q_chw_mw, control_deps: [candidate_k]}
+  - {name: int_u_x_dT_cw_z, formula: "(candidate_k - 286.05) * z_train(phys_dT_cw_k)", unit: K, context_feature: phys_dT_cw_k, control_deps: [candidate_k]}
+  - {name: int_u_x_Tchw_sup_z, formula: "(candidate_k - 286.05) * z_train(Tchw_supply_lag0)", unit: K, context_feature: Tchw_supply_lag0, control_deps: [candidate_k]}
+
+support_and_robustness:
+  common_support_method: "frozen C05/C07 joint_reference (train-only, 22 physical features, H0_full)"
+  quality_manifest: "data/quality_manifest.yaml"
+  evaluation_rule: "Recompute derived physics features and interactions from transformed runtime observations; compare against immutable clean reference targets."
+
+recommendation_criteria:
+  primary: "source_window_balanced_tune_mae_k_on_Tcw_returnPipe"
+  secondary:
+    - "other_target_errors"
+    - "rmse_and_tail_errors"
+    - "per_window_consistency_improved_vs_deteriorated"
+    - "supported_action_response_plausibility"
+    - "degradation_robustness_and_corruption_amplification"
+    - "computational_complexity_and_c08_omit_one_compatibility"

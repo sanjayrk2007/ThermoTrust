@@ -1,5 +1,19 @@
 # Experimental Log
 
+## C07A — Supplementary Physics-Informed Ridge/ARX & Grey-Box Feasibility Audit
+
+- **Classification**: **Exploratory supplementary negative result** (`0` calibration/`fresh_reserved` opened)
+- **Predeclared config**: `configs/c07a_physics.yaml` (`sha256: 26b1c90a9b32aa87fac0d1390d3e1288ea99a0ab7298aae71622305c68dbaa6c`)
+- **Evidence record**: [paper/evidence/C07A.md](../evidence/C07A.md)
+- **Key results** (**96** pytest passed; bitwise reproducible `c07a_real_01` vs `c07a_real_02`):
+  - Tune MAE `Tcw_returnPipe`: `M0 0.2292` · `M1 0.2636` · `M2a 0.2744 (0W/8L vs M1)` · `M2b 0.3034 (2W/6L vs M1)` K.
+  - 10-fixture degradation `ΔMAE` `Tcw_returnPipe`: `M0 +0.0802` · `M1 +0.1114` · `M2a +0.2271` · `M2b +0.3351` K.
+  - `M2b` response (`Tcw_returnPipe`, `285.95 -> 286.15 K`): mean `-0.0719 K`, std `0.0313 K`, `corr(delta_y, Q_chw) = -0.944`.
+  - `M3` grey-box verdict: `NOT_FEASIBLE_WITH_CURRENT_OBSERVABLES`.
+  - **C08 recommendation**: Retain `M1` (`RidgeActionPredictor`).
+
+---
+
 ## C07 — Full-Channel Action-Conditioned Ridge/ARX Predictor (`H0_full`)
 
 - **Classification**: **Exploratory development** (`train` fit / `tune` eval under Q3 shift; `0` calibration/`fresh_reserved` opened)

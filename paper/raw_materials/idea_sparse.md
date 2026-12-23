@@ -1,5 +1,9 @@
 # ThermoTrust — Idea Summary (Sparse Draft)
 
+## Current question · C07A
+
+Do physics-informed thermal proxies (`M2a`, +14 features) or centered candidate-action interactions (`M2b`, +4 interactions) improve upon C07 Ridge (`M1`) under Q3 shift and sensor corruption? **Negative result**: both worsen `Tcw_returnPipe` tune MAE (`M2a 0.2744`, `M2b 0.3034` vs `M1 0.2636 K` and `M0 0.2292 K`) and **amplify sensor corruption `2×–3×`** across 10 frozen C06 fixtures (`+0.2271` / `+0.3351` vs `M1 +0.1114 K`). `M3` grey-box is `NOT_FEASIBLE_WITH_CURRENT_OBSERVABLES`. Retain `M1` for C08.
+
 ## Current question · C07
 
 Does a full-channel linear Ridge/ARX predictor (`H0_full`, `models/predictor.py`, `alpha=0.1`) trained strictly on Q1/Q2 (`26` windows / `52` eps) generalize across Q3 temporal shift (`8` windows / `16` eps) and depend on the candidate action? On tuning, Ridge beats persistence on `Tchw_supply` (`0.0572` vs `0.1082 K`) and beats the no-action ablation on all three targets, but trails persistence MAE on dynamic condenser targets (`Tcw_returnPipe` `+15.0%`, `Tcw_supply` `+29.9%`). Only `410/4,560` (`8.99%`) tune origins have C05 logged-action support (where condenser error improves: `Tcw_returnPipe` `0.2153` vs `0.2684 K`). Linear action coefficients confirm mathematical dependence only, not causal intervention. Gate A remains **BLOCKED**, upstream permission **UNCONFIRMED**, final evaluation **PENDING**.

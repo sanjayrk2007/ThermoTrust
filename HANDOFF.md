@@ -1,3 +1,15 @@
+# C07A · Supplementary physics-informed forecasting audit (Sanjay → Sameer for C08)
+
+Gate A **BLOCKED**. Upstream permission **UNCONFIRMED**. Final evaluation **PENDING**. Statistical independence verified **FALSE**. [C07A record](handoffs/C07A.yaml) · [C07A evidence](paper/evidence/C07A.md) · [predeclared config](configs/c07a_physics.yaml).
+
+- **Predeclared config SHA-256**: `26b1c90a9b32aa87fac0d1390d3e1288ea99a0ab7298aae71622305c68dbaa6c`.
+- **Negative result favoring `M1`**: Under Q3 shift (`8` tune windows), physics-derived features (`M2a`, `alpha=1.0`, `0.2744 K`, `0W/8L` vs `M1`) and action interactions (`M2b`, `alpha=100.0`, `0.3034 K`, `2W/6L` vs `M1`) both underperform original C07 Ridge (`M1`, `alpha=0.1`, `0.2636 K`) and persistence (`M0`, `0.2292 K`) on `Tcw_returnPipe`, and **amplify sensor corruption** on 10 C06 fixtures (`M1: +0.1114 K`, `M2a: +0.2271 K`, `M2b: +0.3351 K`).
+- **M3 grey-box**: `NOT_FEASIBLE_WITH_CURRENT_OBSERVABLES` (chiller/fan power and leaving tower temps absent from `observe()`).
+- **Reproducibility & tests**: Bitwise SHA-256 match between `artifacts/c07a_real_01` and `artifacts/c07a_real_02`; round-trip diff `0.0 K`; **96 pytest passed**.
+- **Recommendation for C08 (Sameer)**: Retain **`M1` (`models/predictor.py`, `RidgeActionPredictor`)** as the primary omit-one predictor-bank architecture.
+
+---
+
 # C07 · Full-channel action predictor (Sanjay → Sameer for C08)
 
 Gate A **BLOCKED**. Upstream permission **UNCONFIRMED**. Final evaluation **PENDING**. Statistical independence verified **FALSE**. [C07 record](handoffs/C07.yaml) · [C07 evidence](paper/evidence/C07.md).

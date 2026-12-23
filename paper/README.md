@@ -2,6 +2,10 @@
 
 This directory holds tracked, lightweight research documentation and run-level evidence summaries for **ThermoTrust**. It contains **no** raw trajectories, FMU binaries, upstream clones, or private evaluator CSVs.
 
+## C07A
+
+[Supplementary physics-informed forecasting & grey-box feasibility audit](evidence/C07A.md) (`configs/c07a_physics.yaml`, `models/physics_features.py`, `models/physics_predictor.py`, `experiments/c07a_physics.py`, **96** pytest passing). Negative result: `M2a`/`M2b` degrade both clean Q3 tune MAE (`0.2744` / `0.3034` vs `M1 0.2636 K`) and sensor-corruption robustness (`+0.2271` / `+0.3351` vs `M1 +0.1114 K`). `M3` grey-box: `NOT_FEASIBLE_WITH_CURRENT_OBSERVABLES`. Recommends retaining `M1` for C08.
+
 ## C07
 
 [Full-channel Ridge/ARX action predictor](evidence/C07.md) (`models/predictor.py`, `experiments/c07_train.py`, `tests/test_c07.py`, **83** total pytest passing) trained strictly on verified C04 `train` (`52` eps) and evaluated on `tune` (`16` eps; `0` calibration/`fresh_reserved` files opened). Selected `alpha=0.1` trails persistence MAE on Q3 condenser targets (`+15.0%` / `+29.9%`) and improves `Tchw_supply` (`-47.2%`); bitwise reproducible across two runs. Gate A **BLOCKED**, upstream permission **UNCONFIRMED**, final evaluation **PENDING**.
