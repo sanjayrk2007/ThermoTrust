@@ -1,0 +1,172 @@
+checkpoint: C05
+version: 1
+gate_a: BLOCKED
+upstream_permission: UNCONFIRMED
+final_evaluation: PENDING
+inputs:
+  data/episode_eligibility_expanded_01.yaml: cc7fa77d589d656b0e4cf7dfa847ee2d6c8e934f00feff9aa1561b28b7c814b1
+  data/episode_manifest_expanded.yaml: 648553d9ce67cda171e24bf462232a540cd4fbea8ff6fda115203450bcef6ec8
+  data/sensors.yaml: 4e8c82f593a804b2c7e267ea01ead51a0f3ebc0d3021b2fb794ad828846a3070
+coverage: 0.95
+minimum_independent_per_group: 40
+independence_verified: false
+train_only:
+- exp_chi3_5594700
+- exp_chi4_6545100
+- exp_chi5_3693900
+protected:
+- fresh_chi1_7927500
+- fresh_chi1_8013900
+- fresh_chi6_7581900
+- fresh_chi6_7668300
+excluded:
+  unpaired_successful_trajectories:
+  - exp_chi3_9482700__seeded_0
+  - exp_chi4_21233100__seeded_0
+  - exp_chi5_17690700__nominal
+  failed_trajectories:
+  - exp_chi3_18209100__nominal
+  - exp_chi3_18209100__seeded_0
+  - exp_chi3_9482700__nominal
+  - exp_chi4_21233100__nominal
+  - exp_chi5_17517900__nominal
+  - exp_chi5_17517900__seeded_0
+  - exp_chi5_17690700__seeded_0
+source_window_ids:
+  train:
+  - exp_chi5_3693900
+  - exp_chi6_4212300
+  - exp_chi1_4644300
+  - exp_chi1_4817100
+  - exp_chi2_5076300
+  - exp_chi2_5421900
+  - exp_chi3_5594700
+  - exp_chi3_5767500
+  - exp_chi4_6199500
+  - exp_chi4_6545100
+  - exp_chi5_6804300
+  - exp_chi5_6977100
+  - exp_chi5_7149900
+  - exp_chi6_7409100
+  - exp_chi1_8186700
+  - exp_chi2_8618700
+  - exp_chi2_8964300
+  - exp_chi3_9137100
+  - exp_chi3_9309900
+  - exp_chi4_9741900
+  - exp_chi2_10692300
+  - exp_chi1_12333900
+  - exp_chi6_14148300
+  - exp_chi6_14493900
+  - exp_chi6_15012300
+  - exp_chi6_15357900
+  tune:
+  - exp_chi4_15962700
+  - exp_chi4_16135500
+  - exp_chi1_16394700
+  - exp_chi1_16567500
+  - exp_chi1_16740300
+  - exp_chi5_17172300
+  - exp_chi5_17345100
+  - exp_chi3_17863500
+  calibration:
+  - exp_chi3_18381900
+  - exp_chi2_18727500
+  - exp_chi2_19073100
+  - exp_chi6_19505100
+  - exp_chi6_19850700
+  - exp_chi1_20196300
+  - exp_chi4_20714700
+  - exp_chi4_20887500
+  - exp_chi2_21578700
+episode_ids:
+  train:
+  - exp_chi5_3693900__nominal
+  - exp_chi5_3693900__seeded_0
+  - exp_chi6_4212300__nominal
+  - exp_chi6_4212300__seeded_0
+  - exp_chi1_4644300__nominal
+  - exp_chi1_4644300__seeded_0
+  - exp_chi1_4817100__nominal
+  - exp_chi1_4817100__seeded_0
+  - exp_chi2_5076300__nominal
+  - exp_chi2_5076300__seeded_0
+  - exp_chi2_5421900__nominal
+  - exp_chi2_5421900__seeded_0
+  - exp_chi3_5594700__nominal
+  - exp_chi3_5594700__seeded_0
+  - exp_chi3_5767500__nominal
+  - exp_chi3_5767500__seeded_0
+  - exp_chi4_6199500__nominal
+  - exp_chi4_6199500__seeded_0
+  - exp_chi4_6545100__nominal
+  - exp_chi4_6545100__seeded_0
+  - exp_chi5_6804300__nominal
+  - exp_chi5_6804300__seeded_0
+  - exp_chi5_6977100__nominal
+  - exp_chi5_6977100__seeded_0
+  - exp_chi5_7149900__nominal
+  - exp_chi5_7149900__seeded_0
+  - exp_chi6_7409100__nominal
+  - exp_chi6_7409100__seeded_0
+  - exp_chi1_8186700__nominal
+  - exp_chi1_8186700__seeded_0
+  - exp_chi2_8618700__nominal
+  - exp_chi2_8618700__seeded_0
+  - exp_chi2_8964300__nominal
+  - exp_chi2_8964300__seeded_0
+  - exp_chi3_9137100__nominal
+  - exp_chi3_9137100__seeded_0
+  - exp_chi3_9309900__nominal
+  - exp_chi3_9309900__seeded_0
+  - exp_chi4_9741900__nominal
+  - exp_chi4_9741900__seeded_0
+  - exp_chi2_10692300__nominal
+  - exp_chi2_10692300__seeded_0
+  - exp_chi1_12333900__nominal
+  - exp_chi1_12333900__seeded_0
+  - exp_chi6_14148300__nominal
+  - exp_chi6_14148300__seeded_0
+  - exp_chi6_14493900__nominal
+  - exp_chi6_14493900__seeded_0
+  - exp_chi6_15012300__nominal
+  - exp_chi6_15012300__seeded_0
+  - exp_chi6_15357900__nominal
+  - exp_chi6_15357900__seeded_0
+  tune:
+  - exp_chi4_15962700__nominal
+  - exp_chi4_15962700__seeded_0
+  - exp_chi4_16135500__nominal
+  - exp_chi4_16135500__seeded_0
+  - exp_chi1_16394700__nominal
+  - exp_chi1_16394700__seeded_0
+  - exp_chi1_16567500__nominal
+  - exp_chi1_16567500__seeded_0
+  - exp_chi1_16740300__nominal
+  - exp_chi1_16740300__seeded_0
+  - exp_chi5_17172300__nominal
+  - exp_chi5_17172300__seeded_0
+  - exp_chi5_17345100__nominal
+  - exp_chi5_17345100__seeded_0
+  - exp_chi3_17863500__nominal
+  - exp_chi3_17863500__seeded_0
+  calibration:
+  - exp_chi3_18381900__nominal
+  - exp_chi3_18381900__seeded_0
+  - exp_chi2_18727500__nominal
+  - exp_chi2_18727500__seeded_0
+  - exp_chi2_19073100__nominal
+  - exp_chi2_19073100__seeded_0
+  - exp_chi6_19505100__nominal
+  - exp_chi6_19505100__seeded_0
+  - exp_chi6_19850700__nominal
+  - exp_chi6_19850700__seeded_0
+  - exp_chi1_20196300__nominal
+  - exp_chi1_20196300__seeded_0
+  - exp_chi4_20714700__nominal
+  - exp_chi4_20714700__seeded_0
+  - exp_chi4_20887500__nominal
+  - exp_chi4_20887500__seeded_0
+  - exp_chi2_21578700__nominal
+  - exp_chi2_21578700__seeded_0
+sha256: 1f66d1d4d15a12d04f132982491c16e680535eaf2f7821345414d5451cc69201

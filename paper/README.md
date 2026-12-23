@@ -2,6 +2,10 @@
 
 This directory holds tracked, lightweight research documentation and run-level evidence summaries for **ThermoTrust**. It contains **no** raw trajectories, FMU binaries, upstream clones, or private evaluator CSVs.
 
+## C05
+
+[Development features and splits](evidence/C05.md) and [action and regime support](evidence/C05_support.md) record the completed official local support audit (`H0_full` cal support `16/5,130`, severe Q3 shift). Keep raw inputs, verification backups and generated audit JSON outside Git.
+
 ## Directory Layout
 
 - `paper/raw_materials/idea_sparse.md` — Research question, proposed method, assumptions, and current implementation status.
@@ -28,6 +32,7 @@ This directory holds tracked, lightweight research documentation and run-level e
 
 | Item | Status |
 |---|---|
+| C05 | 63 tests passed, official real support PASS (`H0_full` cal `16/5,130`), final evaluation pending |
 | `C02` evidence tier | **Exploratory** |
 | `C03` / Gate A | **BLOCKED** (`0/285` Day 9 common actions; see `paper/gate_A.md`) |
 | `C04` pilot (`12/12` exact repeat) & expanded audit (`PARTIAL_AUDITED 89/96`, `43` pairs; `42` pytest) | **IN_PROGRESS** (expanded reproducibility `NOT_RUN`) |

@@ -2,6 +2,10 @@
 
 Ambiguity-aware autonomous recovery of data centre chilled-water cooling plants under untrusted sensor telemetry.
 
+## C05 development pipeline
+
+Run `python -m experiments.c05_split` to validate [grouped splits](data/splits.yaml), `python -m pytest -q` for regression checks (63 passed), and `python -m experiments.c05_support` for the local multivariate support audit (completed; gitignored `artifacts/c05/support.json`). [Causal features](models/features.py) use observations only. See the [evidence](paper/evidence/C05.md), [support report](paper/evidence/C05_support.md) and [handoff](handoffs/C05.yaml). Severe Q3 shift confirmed (`H0_full` calibration support `16/5,130`); Gate A remains **BLOCKED**, upstream permission **UNCONFIRMED**, and final evaluation **PENDING**.
+
 ## Repository Layout
 
 - `plant/adapter.py` — FMPy FMI 2.0 co-simulation adapter (`AlphaFMUAdapter`) with `reset()`, `observe()`, `step()`, and separate `evaluator_snapshot()`. Verifies SHA-256 checksums of upstream inputs before extracting or loading the FMU.
@@ -12,7 +16,7 @@ Ambiguity-aware autonomous recovery of data centre chilled-water cooling plants 
 - `experiments/c01_pilot.py` — C01 mechanical-mode pilot: 4 fresh-reset episodes × 288 measured steps (2 nominal replays + 2 paired setpoint runs).
 - `experiments/c02_pilot.py` — C02 second-machine C01 replay comparison, energy-balance audit, and disjoint omit-one Ridge forecasts.
 - `experiments/generate.py` — C04 deterministic action-varied trajectory generator and support diagnostics (CLI: `--alpha`, `--manifest`, `--out`, `--preflight`, `--dry-run`, `--synthetic`, `--seed`).
-- `data/episode_manifest.yaml` — C04 source-window provenance and deterministic episode manifest (no final splits assigned; deferred to C05).
+- `data/episode_manifest.yaml` — C04 source-window provenance and deterministic episode manifest (historical pilot, excluded from C05 inputs).
 - `tests/test_c02.py`, `tests/test_c03.py`, `tests/test_c04.py` — Unit tests for C02–C04 (`42 passed`).
 - `handoffs/C01.yaml`, `handoffs/C02.yaml`, `handoffs/C03.yaml`, `handoffs/C04.yaml` — Machine-readable checkpoint manifests.
 - `HANDOFF.md` — Human-readable checkpoint handoff and verification instructions for the next owner.
@@ -88,7 +92,7 @@ python -m experiments.c02_pilot --c01-dir artifacts/c01 --alpha upstream/alpha -
 
 Real Alpha FMU execution inside Linux amd64 Docker additionally requires explicit `--authorize-alpha-dev` because Gate A remains `BLOCKED` and upstream permission remains `UNCONFIRMED`.
 
-## Current Status Summary (C04 `IN_PROGRESS` / Gate A `BLOCKED`)
+## Current Status Summary (C05 development / Gate A `BLOCKED`)
 
 | Check | Status |
 |---|---|
@@ -99,6 +103,7 @@ Real Alpha FMU execution inside Linux amd64 Docker additionally requires explici
 | Gate A (`C03`) | **BLOCKED** (`0/285` Day 9 common actions; flow shift; insufficient calibration) |
 | C04 infrastructure, real pilot & pilot reproducibility (`12/12` ep, `3,456` `fmi2OK` steps) | **PASS** (exploratory; `C04` `IN_PROGRESS`) |
 | C04 expanded collection (`data/episode_manifest_expanded.yaml`, `89` ok + `7` failed + `0` pending = `96`) | **PARTIAL_AUDITED** (`43` complete pairs / `86` paired / `3` unpaired) |
+| C05 grouped development split, regression tests and official support audit | **PASS** (63 tests; `H0_full` cal support `16/5,130`, severe Q3 shift) |
 | C04 expanded reproducibility | **NOT_RUN** |
 | Upstream `AlphaDataCenterCooling` reuse/redistribution permission | **UNCONFIRMED** (no `LICENSE` file in upstream) |
 

@@ -1,0 +1,63 @@
+checkpoint: C05
+owner: Sameer
+reviewer: Sanjay
+branch: slot-03-sameer
+base_sha: d0cbe0cfc6fbfdcaecc633cb46edba730480055e
+previous: C04
+next: {checkpoint: C06, owner: Mukesh, requires: Sanjay review and merge of C05}
+status: DEVELOPMENT_READY_FOR_REVIEW
+gate_a_status: BLOCKED
+upstream_permission: UNCONFIRMED
+mentor_signoff: PENDING
+final_evaluation: PENDING
+split: data/splits.yaml
+split_sha256: 1f66d1d4d15a12d04f132982491c16e680535eaf2f7821345414d5451cc69201
+source_windows: {train: 26, tune: 8, calibration: 9, protected: 4}
+trajectories: {planned: 96, successful: 89, paired: 86, failed: 7, unpaired_successes: 3}
+targets: {primary: Tcw_returnPipe, secondary: Tcw_supply, tracking: Tchw_supply}
+horizon_seconds: 300
+calibration:
+  proposed_coverage: 0.95
+  minimum_independent_per_group: 40
+  clean_upper_bound: 9
+  clean_minimum_deficit: 31
+  verified_degraded: 0
+  degraded_deficit: 40
+  independence_verified: false
+  methodology_review: PENDING
+validation:
+  baseline_passed: 42
+  pytest_passed: 63
+  metadata: PASS
+  synthetic: PASS
+  real_support: PASS
+  real_support_summary:
+    output: artifacts/c05/support.json
+    output_sha256: b30797d841f211777b2090ee18c89ff55e298bdcb994423d2332cc867c26823b
+    report_sha256: 6643469144d34d63ad95633d4ce39abd04ba7ff793715a30611c4ee1e74ae927
+    runtime_sha256: c1c4b9e9332a56445faaead6bea66343e191b5339540a3061a073b20a3c0d02c
+    subsets_retaining_all_24510_rows: 8
+    unseen_heldout_regime_windows: 17
+    H0_full_calibration_support: "16/5130"
+    H0_full_calibration_285_95K: "12/525"
+    H0_full_calibration_286_15K: "4/444"
+    H_omit_Tchw_r_calibration_285_95K: "125/525"
+    H_omit_Tchw_r_calibration_286_15K: "62/444"
+    c06_scope: exploratory forecasting and temporal distribution-shift evaluation only after merge
+  commands:
+    - python -m experiments.c05_split
+    - python -m pytest -q
+    - python -m experiments.c05_support
+sha256:
+  data/episode_manifest_expanded.yaml: 648553d9ce67cda171e24bf462232a540cd4fbea8ff6fda115203450bcef6ec8
+  data/episode_eligibility_expanded_01.yaml: cc7fa77d589d656b0e4cf7dfa847ee2d6c8e934f00feff9aa1561b28b7c814b1
+  data/sensors.yaml: 4e8c82f593a804b2c7e267ea01ead51a0f3ebc0d3021b2fb794ad828846a3070
+  data/alpha_resources.json: 1de7a6e30c9d76d1f552921e6f97b3860da05d6bea715e7181ea7b2947f2259b
+  configs/plant.yaml: be620e0fcbde3989700583308616c1b9e9a3357ea248123c946ef076237d93f6
+  data/splits.yaml: eda4a50c57ccfdf2174139d990fe7167f1ea84a08964027ef2d2a35eef98bd66
+  models/features.py: a9eb80266ea0e8d15bed48ce30778f67b2dda3e4083896a095b63da66cb5f53b
+  experiments/c05_split.py: 84ef92a04500504aab2910f1db678704af9af97e5a6987d9e8acd53e8940dbfd
+  experiments/c05_support.py: d47452a27411479adcb8e6454c9deda67d81e15d2dea6a1630c3c59df62fe5f2
+  tests/test_c05.py: 300d5295c32d3b9e27ce9a4fa4a62c7d78330069d0c3502d06bef7f5519865b8
+  paper/evidence/C05.md: 2fb4821736e250604e82d5e5cc9c087361e461081515249263b12e71a8aff245
+  paper/evidence/C05_support.md: ff3acdd94184014e64e31fc03bbca4e5493d88e927ef819a8f8d48022507dc49

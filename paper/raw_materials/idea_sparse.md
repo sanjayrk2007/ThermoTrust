@@ -1,7 +1,13 @@
 # ThermoTrust — Idea Summary (Sparse Draft)
 
+## Current question · C05
+
+Can histories of the remaining channels and a candidate command support next-step condenser-return prediction in later regimes? The [grouped design](../evidence/C05.md) separates 43 complete source pairs into 26 training, eight tuning and nine calibration windows. All 17 held-out quarter/chiller combinations are unseen in training. The official [joint support audit](../evidence/C05_support.md) confirms severe Q3 shift (`H0_full` calibration support `16/5,130`, `12/525` at `285.95 K`, `4/444` at `286.15 K`; `H_omit_Tchw_r` exploratory sensitivity `125/525` and `62/444`, with no evidence of sensor failure). No redundancy, calibration, exchangeability or safety claim follows. C06 is scoped to exploratory forecasting and temporal distribution-shift evaluation after merge. Gate A remains **BLOCKED**, upstream permission **UNCONFIRMED**, and final evaluation **PENDING**.
+
+## Historical notes
+
 - **Branch**: `docs/paperorchestra-setup` (base `fb62ece`, merged from `slot-01-sanjay`)
-- **Latest checkpoint**: `C02` (**exploratory**, branch `slot-02-mukesh`)
+- **Historical checkpoint**: `C02` (**exploratory**, branch `slot-02-mukesh`)
 - **Independent replay**: **PASS** (Mukesh covering Slot 02 on Windows 11 x64 native `win64/CVODE.dll`)
 - **Upstream reuse permission**: **UNCONFIRMED** (`AlphaDataCenterCooling`; verified no `LICENSE` file in upstream repo)
 
