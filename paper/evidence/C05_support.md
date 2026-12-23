@@ -29,7 +29,24 @@ All three designs have identical recorded candidate counts. Earlier splitting in
 
 [C04](C04.md) found disjoint condenser-flow intervals for 574/903 window comparisons (63.6%) and disjoint q05–q95 intervals for 654/903 (72.4%). Action-conditional central disjointness reached 728/903 and 700/903 respectively. These are earlier pairwise findings. Combined training support remains unresolved.
 
-**NOT RUN on real observations** for every subset, including H_omit_Mchw and H_omit_VolumeFlowRate_cw. Missing results include aligned per-action counts, feature violations, joint distances and support by chiller, schedule and time. Run `python -m experiments.c05_support` as described in [C05](C05.md). Read the ignored `artifacts/c05/support.json` only after successful execution.
+**OFFICIAL AUDIT COMPLETED (local aggregate output)** against the regenerated `artifacts/c04_expanded_partial_verify.json` (`partial_accounting_verified: true`) and `artifacts/c04_expanded_01_resumed/{runtime.json,observations/}` via `python -m experiments.c05_support`. Generated gitignored `artifacts/c05/support.json` (`sha256: b30797d841f211777b2090ee18c89ff55e298bdcb994423d2332cc867c26823b`; `report_sha256: 6643469144d34d63ad95633d4ce39abd04ba7ff793715a30611c4ee1e74ae927`; `runtime_sha256: c1c4b9e9332a56445faaead6bea66343e191b5339540a3061a073b20a3c0d02c`). Raw observations and detailed audit JSON remain outside Git.
+
+All eight subsets (`H0_full` and seven omit-one variants) retain all **24,510** aligned valid rows (`14,820` train / `4,560` tune / `5,130` calibration). Seeded schedules substantially expand candidate-action coverage (in `H0_full`: `train` `285.95 K` = `381` nominal + `1,557` seeded, `286.15 K` = `1,655` nominal + `2,353` seeded; `tune` = `0` nominal + `348` / `426` seeded; `calibration` = `0` nominal + `525` / `444` seeded). All **17/17** held-out source windows (`8/8` tune, `9/9` calibration) carry unseen `quarter × chiller` regime labels (Q3). One non-candidate tune action (`288.45 K`, 6 rows across 3 windows) has only 1 training window, so its joint radius is unavailable (`outside_joint: None`).
+
+### Aggregate held-out support summary (all eight subsets retain 24,510 rows)
+
+| Subset | Tune supported / logged | Calibration supported / logged | Cal 285.95 K | Cal 286.15 K |
+|---|---:|---:|---:|---:|
+| `H0_full` | 410 / 4,560 (8.99%) | **16 / 5,130 (0.31%)** | **12 / 525 (2.29%)** | **4 / 444 (0.90%)** |
+| `H_omit_Mchw` | 776 / 4,560 (17.02%) | 25 / 5,130 (0.49%) | 12 / 525 (2.29%) | 4 / 444 (0.90%) |
+| `H_omit_Tchw_r` | 785 / 4,560 (17.21%) | 187 / 5,130 (3.65%) | **125 / 525 (23.81%)** | **62 / 444 (13.96%)** |
+| `H_omit_Tchw_supply` | 411 / 4,560 (9.01%) | 16 / 5,130 (0.31%) | 12 / 525 (2.29%) | 4 / 444 (0.90%) |
+| `H_omit_Tcw_returnPipe` | 410 / 4,560 (8.99%) | 16 / 5,130 (0.31%) | 12 / 525 (2.29%) | 4 / 444 (0.90%) |
+| `H_omit_Tcw_supply` | 424 / 4,560 (9.30%) | 25 / 5,130 (0.49%) | 17 / 525 (3.24%) | 8 / 444 (1.80%) |
+| `H_omit_Twb_outside` | 418 / 4,560 (9.17%) | 16 / 5,130 (0.31%) | 12 / 525 (2.29%) | 4 / 444 (0.90%) |
+| `H_omit_VolumeFlowRate_cw` | 380 / 4,560 (8.33%) | 14 / 5,130 (0.27%) | 10 / 525 (1.90%) | 4 / 444 (0.90%) |
+
+**Interpretation & limits:** Severe Q3 temporal distribution shift collapses `H0_full` calibration support to **0.31%** (`16/5,130`; candidate actions `2.29%` at `285.95 K` and `0.90%` at `286.15 K`). The higher calibration candidate support under `H_omit_Tchw_r` (`125/525` and `62/444`) is an **exploratory omission-sensitivity observation only** reflecting cross-quarter operating-regime shift in `Tchw_r`; it provides **no evidence of actual sensor failure**. Exchangeability and calibration requirements remain unmet.
 
 1. Pool both training schedules by exact logged command in K, including noncandidate controls for diagnostics only. Use the same partition and a separate training scaler for each subset. Require all retained lags and the previous control to be valid. Count invalid held-out rows as unsupported.
 2. For each valid training row find its Euclidean nearest neighbour among same-action training rows from **other windows**, excluding both schedules of its own window. Coordinates are standardized lags and previous applied setpoint. Masks, candidate, labels and metadata do not contribute distance. Take the higher empirical 95th percentile within each source, then the higher 95th percentile across sources. This gives sources equal weight in setting the radius. Fewer than two source windows gives no usable radius.

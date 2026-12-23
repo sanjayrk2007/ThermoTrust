@@ -4,7 +4,7 @@ Ambiguity-aware autonomous recovery of data centre chilled-water cooling plants 
 
 ## C05 development pipeline
 
-Run `python -m experiments.c05_split` to validate [grouped splits](data/splits.yaml) and `python -m pytest -q` for regression checks. [Causal features](models/features.py) use observations only. See the [evidence](paper/evidence/C05.md), [support report](paper/evidence/C05_support.md) and [handoff](handoffs/C05.yaml). Real support validation requires Sanjay's local artifacts. No final evaluation is assigned.
+Run `python -m experiments.c05_split` to validate [grouped splits](data/splits.yaml), `python -m pytest -q` for regression checks (63 passed), and `python -m experiments.c05_support` for the local multivariate support audit (completed; gitignored `artifacts/c05/support.json`). [Causal features](models/features.py) use observations only. See the [evidence](paper/evidence/C05.md), [support report](paper/evidence/C05_support.md) and [handoff](handoffs/C05.yaml). Severe Q3 shift confirmed (`H0_full` calibration support `16/5,130`); Gate A remains **BLOCKED**, upstream permission **UNCONFIRMED**, and final evaluation **PENDING**.
 
 ## Repository Layout
 
@@ -103,7 +103,7 @@ Real Alpha FMU execution inside Linux amd64 Docker additionally requires explici
 | Gate A (`C03`) | **BLOCKED** (`0/285` Day 9 common actions; flow shift; insufficient calibration) |
 | C04 infrastructure, real pilot & pilot reproducibility (`12/12` ep, `3,456` `fmi2OK` steps) | **PASS** (exploratory; `C04` `IN_PROGRESS`) |
 | C04 expanded collection (`data/episode_manifest_expanded.yaml`, `89` ok + `7` failed + `0` pending = `96`) | **PARTIAL_AUDITED** (`43` complete pairs / `86` paired / `3` unpaired) |
-| C05 grouped development split and regression tests | **PASS** (63 tests), real multivariate support **NOT RUN** |
+| C05 grouped development split, regression tests and official support audit | **PASS** (63 tests; `H0_full` cal support `16/5,130`, severe Q3 shift) |
 | C04 expanded reproducibility | **NOT_RUN** |
 | Upstream `AlphaDataCenterCooling` reuse/redistribution permission | **UNCONFIRMED** (no `LICENSE` file in upstream) |
 

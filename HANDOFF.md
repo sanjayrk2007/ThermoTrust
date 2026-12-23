@@ -11,9 +11,9 @@ python -m pytest -q
 python -m experiments.c05_support
 ```
 
-The first command validates the frozen file without rewriting it. Tests passed (63). Development train/tune/calibration have 26/8/9 source windows. Three pilots are training only. Do not open fresh_reserved, repurpose failed or unpaired episodes, or count schedules as independent. Real support **NOT RUN** here. Sanjay should run the last command against the original local C04 batch and share the aggregate privately. Retain all unsupported rows. No calibration claim or final split is authorized.
+The first command validates the frozen file without rewriting it. Tests passed (63 passed on Python 3.14.6 / pandas 3.1.2 after fixing `StringDtype` detection in `tests/test_c05.py`). Development train/tune/calibration have 26/8/9 source windows (14,820 / 4,560 / 5,130 aligned rows; 24,510 total across all eight subsets). Three pilots are training only. Do not open fresh_reserved, repurpose failed or unpaired episodes, or count schedules as independent. Official real support audit **PASS (executed locally)** against the regenerated `artifacts/c04_expanded_partial_verify.json` (`partial_accounting_verified: true`), producing gitignored `artifacts/c05/support.json` (`sha256: b30797d841f211777b2090ee18c89ff55e298bdcb994423d2332cc867c26823b`). Severe Q3 distribution shift confirmed: all 17 held-out windows have unseen `quarter × chiller` regime labels; `H0_full` calibration support is `16/5,130` (`0.31%`), with `12/525` (`2.29%`) at `285.95 K` and `4/444` (`0.90%`) at `286.15 K`. Omitting `Tchw_r` raises calibration candidate support to `125/525` (`23.81%`) and `62/444` (`13.96%`) as an exploratory sensitivity observation only (no evidence of sensor failure). Retain all unsupported rows. No calibration claim, exchangeability claim, or final split is authorized.
 
-Mukesh starts C06 on his existing branch only after Sanjay reviews and merges C05. Sync from main then. The historical C04 notes below describe that checkpoint at submission.
+Mukesh starts C06 (exploratory forecasting and temporal distribution-shift evaluation only) on his existing branch only after Sanjay reviews and merges C05. Sync from main then. Final evaluation remains **PENDING**. The historical C04 notes below describe that checkpoint at submission.
 
 ---
 

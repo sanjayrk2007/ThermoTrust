@@ -4,7 +4,7 @@ This directory holds tracked, lightweight research documentation and run-level e
 
 ## C05
 
-[Development features and splits](evidence/C05.md) and [action and regime support](evidence/C05_support.md) distinguish metadata counts from fixture checks and pending real-data measurements. Keep raw inputs and generated audit JSON outside Git.
+[Development features and splits](evidence/C05.md) and [action and regime support](evidence/C05_support.md) record the completed official local support audit (`H0_full` cal support `16/5,130`, severe Q3 shift). Keep raw inputs, verification backups and generated audit JSON outside Git.
 
 ## Directory Layout
 
@@ -32,7 +32,7 @@ This directory holds tracked, lightweight research documentation and run-level e
 
 | Item | Status |
 |---|---|
-| C05 | 63 tests passed, real support NOT RUN, final evaluation pending |
+| C05 | 63 tests passed, official real support PASS (`H0_full` cal `16/5,130`), final evaluation pending |
 | `C02` evidence tier | **Exploratory** |
 | `C03` / Gate A | **BLOCKED** (`0/285` Day 9 common actions; see `paper/gate_A.md`) |
 | `C04` pilot (`12/12` exact repeat) & expanded audit (`PARTIAL_AUDITED 89/96`, `43` pairs; `42` pytest) | **IN_PROGRESS** (expanded reproducibility `NOT_RUN`) |

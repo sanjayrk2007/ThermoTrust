@@ -124,7 +124,7 @@ def test_whole_lineage_removed(omit, frozen):
 def test_gap_reset_or_mixed_episode_rejected(frozen, column):
     spec = next(iter(frozen[1].values()))
     df = synthetic(spec)
-    df.loc[100, column] = -1 if df[column].dtype != object else "other"
+    df.loc[100, column] = -1 if pd.api.types.is_numeric_dtype(df[column]) else "other"
     with pytest.raises(ValueError):
         make_batch(spec, df)
 

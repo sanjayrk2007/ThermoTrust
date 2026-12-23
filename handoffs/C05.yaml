@@ -30,9 +30,20 @@ validation:
   pytest_passed: 63
   metadata: PASS
   synthetic: PASS
-  real_support: NOT_RUN
-  blocker: Authorized C04 observation batch and verification report unavailable locally
-  action: Sanjay to run support audit locally and share aggregate and provenance privately
+  real_support: PASS
+  real_support_summary:
+    output: artifacts/c05/support.json
+    output_sha256: b30797d841f211777b2090ee18c89ff55e298bdcb994423d2332cc867c26823b
+    report_sha256: 6643469144d34d63ad95633d4ce39abd04ba7ff793715a30611c4ee1e74ae927
+    runtime_sha256: c1c4b9e9332a56445faaead6bea66343e191b5339540a3061a073b20a3c0d02c
+    subsets_retaining_all_24510_rows: 8
+    unseen_heldout_regime_windows: 17
+    H0_full_calibration_support: "16/5130"
+    H0_full_calibration_285_95K: "12/525"
+    H0_full_calibration_286_15K: "4/444"
+    H_omit_Tchw_r_calibration_285_95K: "125/525"
+    H_omit_Tchw_r_calibration_286_15K: "62/444"
+    c06_scope: exploratory forecasting and temporal distribution-shift evaluation only after merge
   commands:
     - python -m experiments.c05_split
     - python -m pytest -q
@@ -47,6 +58,6 @@ sha256:
   models/features.py: a9eb80266ea0e8d15bed48ce30778f67b2dda3e4083896a095b63da66cb5f53b
   experiments/c05_split.py: 84ef92a04500504aab2910f1db678704af9af97e5a6987d9e8acd53e8940dbfd
   experiments/c05_support.py: d47452a27411479adcb8e6454c9deda67d81e15d2dea6a1630c3c59df62fe5f2
-  tests/test_c05.py: 6a1d64dad32997e2872680bd3e69df8e2cfc3c5ed410b5694d4d0d6d66216869
-  paper/evidence/C05.md: 37a0edbabd1db58d8d0a7c08cff8aefa7e01ad647f92280a0b0fa68d684248d7
-  paper/evidence/C05_support.md: fb51a4d06088325c3ab35f9d59e6bfe17b375c33f79f069ec569d1afd82e0c01
+  tests/test_c05.py: 300d5295c32d3b9e27ce9a4fa4a62c7d78330069d0c3502d06bef7f5519865b8
+  paper/evidence/C05.md: 2fb4821736e250604e82d5e5cc9c087361e461081515249263b12e71a8aff245
+  paper/evidence/C05_support.md: ff3acdd94184014e64e31fc03bbca4e5493d88e927ef819a8f8d48022507dc49
