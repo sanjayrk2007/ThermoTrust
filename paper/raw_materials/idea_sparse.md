@@ -1,7 +1,13 @@
 # ThermoTrust — Idea Summary (Sparse Draft)
 
+## Current question · C05
+
+Can histories of the remaining channels and a candidate command support next-step condenser-return prediction in later regimes? The [grouped design](../evidence/C05.md) separates 43 complete source pairs into 26 training, eight tuning and nine calibration windows. All held-out quarter/chiller combinations are unseen in training. The [joint diagnostic](../evidence/C05_support.md) awaits real observations. No redundancy, calibration or safety claim follows. Gate A remains BLOCKED.
+
+## Historical notes
+
 - **Branch**: `docs/paperorchestra-setup` (base `fb62ece`, merged from `slot-01-sanjay`)
-- **Latest checkpoint**: `C02` (**exploratory**, branch `slot-02-mukesh`)
+- **Historical checkpoint**: `C02` (**exploratory**, branch `slot-02-mukesh`)
 - **Independent replay**: **PASS** (Mukesh covering Slot 02 on Windows 11 x64 native `win64/CVODE.dll`)
 - **Upstream reuse permission**: **UNCONFIRMED** (`AlphaDataCenterCooling`; verified no `LICENSE` file in upstream repo)
 

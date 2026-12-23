@@ -112,3 +112,7 @@
 - **Shortfall reported honestly**: `40` independent calibration episodes per reliability group (clean and degraded) cannot be achieved from natural recorded disjoint 24h windows alone once fit, tune, and fresh evaluation windows are held out. Calibration contract (`40`, `0.95`) was not relaxed.
 - QA audit confirmed and fixed provenance guarding (blocking `historical_reference` / `fresh_reserved` from dev generation), warm-up overlap diagnostics, positive-finite nominal setpoint checks, and explicit non-multivariate-support / correlated-proxy flags in `support_diagnostics.json`. Full pytest suite: **`26 passed`**.
 - Historical C01–C03 findings (including `0/285` Day 9 common actions) remain preserved; Day 9 is not used for training.
+
+## C05 · Sameer · grouped development split
+
+From C04 main d0cbe0c, `python -m experiments.c05_split` verified 26/8/9 windows. Both recorded candidate counts are zero in Q3 held-out metadata. Seeded support remains unknown. `python -m pytest -q` passed 63 tests (42 baseline). `python -m experiments.c05_support` stopped before data access due to missing owner artifacts. Real support NOT RUN. Gate A BLOCKED. See [C05](../evidence/C05.md) and [support](../evidence/C05_support.md).
