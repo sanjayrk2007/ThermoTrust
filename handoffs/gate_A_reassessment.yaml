@@ -23,7 +23,7 @@ status:
   recommended_route: ROUTE_B_RESTRICTED_DECISION_SUPPORT_AFTER_C08
 
 protocol_sha256: "d1331d74b3a3e6035c7ce553c1c695f110ae23ce71c34bbd5579446a635a9a3e"
-tests_total_passed: 115
+tests_total_passed: 118
 reproducibility:
   gate_a_audit_01_runtime_s: 6.5975
   gate_a_audit_02_runtime_s: 6.5374
@@ -62,5 +62,5 @@ key_results:
 
 tracked_checksums_sha256:
   configs/gate_a_protocol.yaml: "d1331d74b3a3e6035c7ce553c1c695f110ae23ce71c34bbd5579446a635a9a3e"
-  experiments/gate_a_feasibility.py: "7ebeda4aac4f2dff37910cf198e785f5df5c6cef9932460d7bb58cff3b424b5f"
+  experiments/gate_a_feasibility.py: "b2431a8dc4244ae3c9fea2af5edf9211b780aa7f8db2d592d6db3699000474b5"
   tests/test_gate_a_feasibility.py: "de54879a7a97b4dbf4f835bd412a5af2d3e6c8ad1ffb2a35226b9a6a4a9bfaf7"

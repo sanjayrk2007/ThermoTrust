@@ -2,9 +2,9 @@
 
 This directory holds tracked, lightweight research documentation and run-level evidence summaries for **ThermoTrust**. It contains **no** raw trajectories, FMU binaries, upstream clones, or private evaluator CSVs.
 
-## Gate A Reassessment (Pre-C08)
+## Gate A Reassessment & Blocker Registry (Pre-C08)
 
-[Gate A reassessment](gate_A_reassessment.md), [computational feasibility evidence](evidence/gate_A_feasibility.md), and [literature gap map](evidence/literature_gap.md) (`115` pytest passing; bitwise reproducible `gate_a_audit_01` vs `02`). Gate A remains **BLOCKED**; **Route B** recommended; `C08` is `READY_FOR_EXPLORATORY_IMPLEMENTATION`.
+[Gate A reassessment](gate_A_reassessment.md), [computational feasibility evidence](evidence/gate_A_feasibility.md), [literature gap map](evidence/literature_gap.md), and the authoritative [blocker registry](blocker_registry.md) ([handoffs/blockers.yaml](../handoffs/blockers.yaml)). Every subsequent checkpoint must review existing blockers, log new blockers, and document evidence-backed status changes across milestones `M_C08`, `M_C10`, `M_C15`, `M_C20`, `M_C25`, and `M_C30`. Gate A remains **BLOCKED**; **Route B** recommended; `C08` is `READY_FOR_EXPLORATORY_IMPLEMENTATION`.
 
 ## C07A
 

@@ -197,12 +197,50 @@ def compute_common_action_intersection(
     hypotheses: Sequence[str],
     specs: Mapping[str, Mapping[str, Any]],
     windows: Mapping[str, Mapping[str, Any]],
-) -> tuple[pd.DataFrame, dict[str, Any]]:
-    """Compute conservative intersection A_common(x) = intersect_h A_h(x) across all hypotheses."""
+) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, Any]]:
+    """Compute conservative intersection A_common(x) = intersect_h A_h(x) across all hypotheses.
+
+    Explicitly validates unique origin keys, exact key-set equality across subsets,
+    strict boolean support dtypes, and zero missing values before aligning by key.
+    """
     base_key = ["episode_id", "source_window_id", "origin_s", "target_s", "logged_action_k"]
-    ref = support_by_subset[hypotheses[0]][base_key].copy().reset_index(drop=True)
-    low_mat = np.column_stack([support_by_subset[h]["low_supported"].to_numpy(dtype=bool) for h in hypotheses])
-    high_mat = np.column_stack([support_by_subset[h]["high_supported"].to_numpy(dtype=bool) for h in hypotheses])
+    origin_key = ["episode_id", "source_window_id", "origin_s", "target_s"]
+    if not hypotheses:
+        raise ValueError("hypotheses must be non-empty.")
+
+    aligned: dict[str, pd.DataFrame] = {}
+    ref_keys_df: pd.DataFrame | None = None
+    for h in hypotheses:
+        if h not in support_by_subset:
+            raise ValueError(f"Missing support dataframe for hypothesis {h!r}.")
+        df_h = support_by_subset[h]
+        req_cols = base_key + ["low_supported", "high_supported"]
+        missing_cols = [c for c in req_cols if c not in df_h.columns]
+        if missing_cols:
+            raise ValueError(f"Hypothesis {h!r} missing required columns: {missing_cols}.")
+        if df_h[req_cols].isna().any().any():
+            raise ValueError(f"Hypothesis {h!r} contains missing/null values in key or support columns.")
+        if df_h.duplicated(subset=origin_key).any():
+            raise ValueError(f"Hypothesis {h!r} contains duplicate origin keys.")
+        for scol in ("low_supported", "high_supported"):
+            if not pd.api.types.is_bool_dtype(df_h[scol]):
+                raise ValueError(f"Hypothesis {h!r} column {scol!r} must have strict boolean dtype, got {df_h[scol].dtype}.")
+
+        sorted_h = df_h[req_cols].sort_values(origin_key, kind="mergesort").reset_index(drop=True)
+        if ref_keys_df is None:
+            ref_keys_df = sorted_h[base_key].copy()
+        else:
+            if len(sorted_h) != len(ref_keys_df):
+                raise ValueError(f"Hypothesis {h!r} origin count mismatch ({len(sorted_h)} vs {len(ref_keys_df)}).")
+            for kcol in base_key:
+                if not np.array_equal(sorted_h[kcol].to_numpy(), ref_keys_df[kcol].to_numpy()):
+                    raise ValueError(f"Hypothesis {h!r} key mismatch on column {kcol!r}.")
+        aligned[h] = sorted_h
+
+    assert ref_keys_df is not None
+    ref = ref_keys_df.copy()
+    low_mat = np.column_stack([aligned[h]["low_supported"].to_numpy(dtype=bool) for h in hypotheses])
+    high_mat = np.column_stack([aligned[h]["high_supported"].to_numpy(dtype=bool) for h in hypotheses])
 
     common_low = low_mat.all(axis=1)
     common_high = high_mat.all(axis=1)

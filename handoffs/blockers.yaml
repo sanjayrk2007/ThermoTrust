@@ -1,0 +1,216 @@
+schema_version: "1.0"
+registry_id: THERMOTRUST_BLOCKER_REGISTRY
+updated_at_commit: "20fd1d6"
+branch: slot-01-sanjay
+
+governance_snapshot:
+  gate_a_status: BLOCKED
+  c08_exploratory_implementation: READY
+  upstream_permission: UNCONFIRMED
+  mentor_signoff: PENDING
+  final_evaluation: PENDING
+  statistical_independence_verified: false
+
+review_milestones:
+  - {milestone: M_C08, after_checkpoint: C08, focus: "Omit-one empirical feasibility, predictor bank accuracy, and BLK-001/002/003 review"}
+  - {milestone: M_C10, after_checkpoint: C10, focus: "Decision-support hypothesis manager, abstention rates, and BLK-005/007/008 check"}
+  - {milestone: M_C15, after_checkpoint: C15, focus: "Calibration strategy decision, sample-size feasibility, and BLK-004 review"}
+  - {milestone: M_C20, after_checkpoint: C20, focus: "Upstream rights, literature comparator freeze (B5/B6/B7), and BLK-009/010 review"}
+  - {milestone: M_C25, after_checkpoint: C25, focus: "Pre-final-evaluation freeze, failure accounting, and BLK-006/011 review"}
+  - {milestone: M_C30, after_checkpoint: C30, focus: "Final evaluation readiness on protected fresh_reserved split and BLK-012 review"}
+
+blockers:
+  - id: BLK-001
+    entry_type: research_blocker
+    category: action_support
+    severity: HIGH
+    status: OPEN
+    owner: Sanjay
+    affected_checkpoints: [C08, C09, C10]
+    review_milestone: M_C08
+    description: "Limited 8-hypothesis common-action support on tuning origins (785/4,560 both = 17.21%, 2,322/4,560 at-least-one = 50.92%, 2,238/4,560 neither = 49.08%)."
+    evidence: [paper/evidence/gate_A_feasibility.md, handoffs/gate_A_reassessment.yaml]
+    resolution_criteria: "Documented acceptable availability threshold approved prior to decision claims, or verified expanded regime-balanced support."
+    proposed_resolution: "Track per-hypothesis availability in C08 without dropping H_omit_VolumeFlowRate_cw; evaluate abstention trade-offs under Route B."
+    consequences_if_unresolved: "High abstention rate limits practical decision-support coverage; cannot claim reliable common-action availability."
+    restricted_alternative: "Report exploratory feature-space support and abstention rates honestly without availability guarantees."
+
+  - id: BLK-002
+    entry_type: scientific_finding
+    category: action_support
+    severity: HIGH
+    status: OPEN
+    owner: Sanjay
+    affected_checkpoints: [C08, C09]
+    review_milestone: M_C08
+    description: "Two tuning source windows (exp_chi3_17863500 and exp_chi5_17172300) have 0/570 origins with common 8-hypothesis support."
+    evidence: [paper/evidence/gate_A_feasibility.md, handoffs/gate_A_reassessment.yaml]
+    resolution_criteria: "Coverage of comparable chiller/regime periods in training or explicit abstention policy validated on independent windows."
+    proposed_resolution: "Preserve zero-support windows in all aggregate denominators and analyze failure modes by chiller pattern in C08."
+    consequences_if_unresolved: "Zero-availability blind spots persist in unseen operating regimes."
+    restricted_alternative: "Retain both windows as negative generalization findings under exploratory forecasting scope."
+
+  - id: BLK-003
+    entry_type: research_blocker
+    category: empirical_validation
+    severity: MEDIUM
+    status: PENDING_C08
+    owner: Sameer
+    affected_checkpoints: [C08]
+    review_milestone: M_C08
+    description: "Omit-one empirical prediction performance, matched per-action errors, and residual behavior are not yet evaluated (Gate A Criterion 5 = PARTIAL)."
+    evidence: [paper/gate_A_reassessment.md, handoffs/C07.yaml]
+    resolution_criteria: "Complete C08 omit-one predictor bank using models.predictor.RidgeActionPredictor with matched per-action train/tune evaluation."
+    proposed_resolution: "Execute C08 exploratory bank strictly on frozen train/tune splits with zero calibration access."
+    consequences_if_unresolved: "Cannot compare single-diagnosis vs multi-hypothesis forecasting trade-offs."
+    restricted_alternative: "Infrastructure readiness verified only; withhold all omit-one accuracy claims."
+
+  - id: BLK-004
+    entry_type: research_blocker
+    category: statistical_calibration
+    severity: CRITICAL
+    status: OPEN
+    owner: Sanjay
+    affected_checkpoints: [C11, C15, C30]
+    review_milestone: M_C15
+    description: "Calibration shortfall of 31 clean windows (9/40 available, k=ceil(10*0.95)=10 > 9) and 40 degraded episodes (0/40 available); statistical independence unverified."
+    evidence: [paper/evidence/gate_A_feasibility.md, handoffs/gate_A_reassessment.yaml]
+    resolution_criteria: "At least 40 verified independent calibration episodes per reliability group, or mentor-approved revised calibration contract."
+    proposed_resolution: "Audit expanded non-overlapping periods and dependence-aware calibration methods before claiming formal coverage."
+    consequences_if_unresolved: "No finite 95% conformal quantile or valid coverage guarantee can be claimed."
+    restricted_alternative: "Report descriptive empirical uncertainty only with formal coverage claims withheld."
+
+  - id: BLK-005
+    entry_type: scientific_finding
+    category: distribution_shift
+    severity: HIGH
+    status: OPEN
+    owner: Sanjay
+    affected_checkpoints: [C08, C10, C15]
+    review_milestone: M_C10
+    description: "Severe Q1/Q2 -> Q3 temporal distribution shift: all 17 held-out windows have unseen quarter x chiller regimes; M1 trails persistence MAE on tune condenser targets."
+    evidence: [paper/evidence/C05_support.md, paper/evidence/C07.md, paper/evidence/C07A_diagnostics.md]
+    resolution_criteria: "Regime-balanced training/evaluation design or validated shift-aware uncertainty/abstention strategy."
+    proposed_resolution: "Stratify C08 metrics by regime and support status; preserve M0 persistence as a mandatory reference."
+    consequences_if_unresolved: "Learned predictors may underperform persistence in stable shifted regimes."
+    restricted_alternative: "Frame results explicitly as exploratory out-of-regime temporal-shift evaluation."
+
+  - id: BLK-006
+    entry_type: research_blocker
+    category: data_integrity
+    severity: MEDIUM
+    status: OPEN
+    owner: Sanjay
+    affected_checkpoints: [C08, C25]
+    review_milestone: M_C25
+    description: "7 of 96 planned C04 FMU trajectories failed across 5 source windows (3 unpaired successes excluded); potential selection bias."
+    evidence: [paper/evidence/C04.md, paper/evidence/gate_A_feasibility.md]
+    resolution_criteria: "Documented root-cause audit of simulator failures and sensitivity assessment of excluded windows."
+    proposed_resolution: "Maintain strict failure accounting in all reports without dropping or silently replacing failed windows."
+    consequences_if_unresolved: "Generalizability to failure-prone extreme operating conditions remains uncertain."
+    restricted_alternative: "Qualify all dataset conclusions with explicit C04 exclusion counts."
+
+  - id: BLK-007
+    entry_type: research_blocker
+    category: safety_constraints
+    severity: CRITICAL
+    status: OPEN
+    owner: Prof. T. S. Pradeep Kumar
+    affected_checkpoints: [C09, C10, C25]
+    review_milestone: M_C10
+    description: "No approved physical equipment operating limits; S1-S4 (30/33/35/37 C on Tcw_returnPipe) and Gym observation boxes are not safety limits."
+    evidence: [paper/gate_A.md, paper/gate_A_reassessment.md]
+    resolution_criteria: "Written approval of physical thermal constraint definitions and margins prior to safety-constraint claims."
+    proposed_resolution: "Continue treating S1-S4 as exploratory sensitivity scenarios only."
+    consequences_if_unresolved: "Constraint satisfaction and thermal safety cannot be claimed."
+    restricted_alternative: "Restrict analysis to sensitivity curves across S1-S4."
+
+  - id: BLK-008
+    entry_type: research_blocker
+    category: control_fallback
+    severity: CRITICAL
+    status: OPEN
+    owner: Mukesh
+    affected_checkpoints: [C09, C10, C25]
+    review_milestone: M_C10
+    description: "No independently validated backup/fallback controller; recovery/nominal.py is recorded-action replay only."
+    evidence: [recovery/nominal.py, paper/gate_A_reassessment.md, paper/evidence/C06.md]
+    resolution_criteria: "Validated independent fallback logic with trigger, latency, and recovery evidence."
+    proposed_resolution: "Keep autonomous control disabled and document fallback preconditions offline."
+    consequences_if_unresolved: "Autonomous intervention and recovery claims are invalid."
+    restricted_alternative: "Offline decision-support and abstention evaluation only (Route B)."
+
+  - id: BLK-009
+    entry_type: research_blocker
+    category: legal_licensing
+    severity: HIGH
+    status: UNCONFIRMED
+    owner: Sanjay
+    affected_checkpoints: [C20, C30]
+    review_milestone: M_C20
+    description: "AlphaDataCenterCooling repository (1f4a704) has no root LICENSE file; citation requested only. Reuse and redistribution permission remain unconfirmed."
+    evidence: [data/alpha_resources.json, paper/gate_A.md, paper/gate_A_reassessment.md]
+    resolution_criteria: "Written licensing confirmation or migration to an explicitly licensed compatible testbed."
+    proposed_resolution: "Keep upstream/ and artifacts/ local and gitignored; evaluate licensed alternatives (e.g., BOPTEST) at M_C20."
+    consequences_if_unresolved: "Public redistribution of upstream assets, raw data, or dependent binaries is prohibited."
+    restricted_alternative: "Internal exploratory research with private local artifacts only."
+
+  - id: BLK-010
+    entry_type: research_blocker
+    category: literature_comparators
+    severity: MEDIUM
+    status: PARTIAL
+    owner: Sameer
+    affected_checkpoints: [C20]
+    review_milestone: M_C20
+    description: "Several primary references were reviewed via metadata/notes only; matched B5/B6/B7 comparator protocol is not yet finalized."
+    evidence: [paper/evidence/literature_gap.md, paper/gate_A.md]
+    resolution_criteria: "Full-text verification of core comparators and mentor-agreed B5/B6/B7 experimental protocol."
+    proposed_resolution: "Complete targeted full-text reading and freeze comparator definitions before claiming empirical novelty."
+    consequences_if_unresolved: "Novelty claims remain unsubstantiated."
+    restricted_alternative: "State literature position as preliminary gap mapping only."
+
+  - id: BLK-011
+    entry_type: research_blocker
+    category: governance
+    severity: CRITICAL
+    status: PENDING
+    owner: Prof. T. S. Pradeep Kumar
+    affected_checkpoints: [C08, C10, C25, C30]
+    review_milestone: M_C25
+    description: "Formal academic mentor sign-off on Gate A scope and research route remains pending."
+    evidence: [paper/gate_A.md, paper/gate_A_reassessment.md, handoffs/gate_A_reassessment.yaml]
+    resolution_criteria: "Recorded mentor approval of revised scope (e.g., Route B) and milestone acceptance criteria."
+    proposed_resolution: "Present consolidated Gate A reassessment and blocker registry at the next mentor review."
+    consequences_if_unresolved: "Gate A remains formally BLOCKED regardless of software progress."
+    restricted_alternative: "Proceed only with pre-authorized exploratory development (C08)."
+
+  - id: BLK-012
+    entry_type: research_blocker
+    category: final_evaluation
+    severity: HIGH
+    status: PENDING
+    owner: Sanjay
+    affected_checkpoints: [C25, C30]
+    review_milestone: M_C30
+    description: "Protected fresh_reserved evaluation split (4 source windows) remains unopened and unevaluated."
+    evidence: [data/splits.yaml, handoffs/gate_A_reassessment.yaml]
+    resolution_criteria: "Single locked final evaluation executed only after methodology, model, and governance sign-off freeze."
+    proposed_resolution: "Keep fresh_reserved strictly unopened until M_C30."
+    consequences_if_unresolved: "All reported metrics remain exploratory development estimates subject to selection bias."
+    restricted_alternative: "Report tuning results explicitly as exploratory development metrics."
+
+  - id: BLK-013
+    entry_type: implementation_defect
+    category: code_integrity
+    severity: MEDIUM
+    status: FIXED_IN_CODE
+    owner: Sanjay
+    affected_checkpoints: [C08]
+    review_milestone: M_C08
+    description: "Positional row-alignment and missing/non-boolean value validation risk in Gate A compute_common_action_intersection()."
+    evidence: [experiments/gate_a_feasibility.py, tests/test_gate_a_feasibility.py]
+    resolution_criteria: "Explicit key validation, key-set equality, mergesort alignment, strict bool dtype check, zero-NaN check, and regression tests."
+    proposed_resolution: "Fixed in experiments/gate_a_feasibility.py; verified via reordered, duplicate, missing, and null-valued tests."
+    consequences_if_unresolved: "Misaligned or silently coerced support flags could corrupt common-action intersection counts."
+    restricted_alternative: "Not applicable (defect remediated and guarded by automated tests)."

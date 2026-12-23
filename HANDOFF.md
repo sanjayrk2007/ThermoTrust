@@ -8,6 +8,7 @@ Gate A **BLOCKED**. Upstream permission **UNCONFIRMED**. Mentor signoff **PENDIN
 - **Reproducibility**: 7 original deterministic artifacts match bitwise across `gate_a_audit_01` (`6.5975 s`), `gate_a_audit_02` (`6.5374 s`), and `gate_a_manual_01` (`6.5565 s`); `audit_manifest.json` & `gate_a_summary.json` differ only in `runtime_s`. New `hypothesis_support_per_origin.csv` verified across `gate_a_final_01` (`6.40 s`) and `gate_a_final_02` (`6.35 s`).
 - **Calibration shortfall**: Clean `9/40` (shortfall `31`, `k=10>9` infeasible); degraded `0/40` (shortfall `40`).
 - **Recommended route**: **Route B** (restricted decision-support research after `C08`). **C08 readiness**: `READY_FOR_EXPLORATORY_IMPLEMENTATION` using `models.predictor.RidgeActionPredictor`.
+- **Blocker registry & review milestones**: [handoffs/blockers.yaml](handoffs/blockers.yaml) · [paper/blocker_registry.md](paper/blocker_registry.md). Every subsequent checkpoint (`C08+`) must review existing blockers, record newly discovered blockers/findings/defects, and document status changes with verifiable evidence at milestones `M_C08`, `M_C10`, `M_C15`, `M_C20`, `M_C25`, and `M_C30`.
 
 ---
 
