@@ -68,6 +68,6 @@ How can an autonomous controller safely and reliably recover a data centre chill
 | Gate A (`C03`) & ambiguity-aware recovery controller | **BLOCKED** | See `paper/gate_A.md` and `paper/evidence/C03.md` (`0/285` Day 9 common actions, flow shift, insufficient calibration) |
 | C04 deterministic trajectory generation (`experiments/generate.py`, `experiments/c04_verify.py`, `data/episode_manifest.yaml`, `data/episode_manifest_expanded.yaml`, `data/episode_eligibility_expanded_01.yaml`) | **IN_PROGRESS** | Pilot (`12/12`, exact repeat) **PASS**; expanded resumed batch **`PARTIAL 89/96`** (`43` complete pairs, `7` failed across `5` windows, `0` integrity errors); `63.6%` full-range flow pairs disjoint (C03 blocker unresolved); `40` pytest passed |
 
-## C08 · Falsifiable comparison
+## C08 · Post-execution outcome (`REAL_VERIFIED`)
 
-Test whether omitting the unreliable channel limits error propagation at an acceptable healthy-channel cost. Correct omissions are offline diagnostics. Geometric support alone cannot validate decisions. [Method](../evidence/C08.md).
+Real-data verification confirms multi-hypothesis omission is an honest *diagnostic and abstention trade-off*, not an automated safety or accuracy guarantee. Own-target omission severely degrades MAE (`+17.52%` to `+90.73%`), `H_omit_VolumeFlowRate_cw` collapses both-action support by `25.94%` via distance-only radius contraction (`-43.4%` LOW / `-38.8%` HIGH), oracle-correct omission recovers `5/9` degraded fixtures (`4/7` tune corruptions) while wrong-channel omission spikes error up to `+0.8059 K`, and geometric support alone cannot validate decisions. Gate A, controller readiness, and statistical calibration remain **`BLOCKED`**. [Audit](../evidence/C08.md).

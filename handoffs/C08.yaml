@@ -3,14 +3,26 @@ owner: Sameer
 reviewer: Sanjay
 branch: slot-03-sameer
 base_sha: f561dd3af0840292686cde94cc188238102dccf2
+reviewed_commit: 5a8f71f
 next_checkpoint: C09
 next_owner: Mukesh
-next_condition: Sanjay reviews implementation, empirical outputs and limitations before handoff
+next_condition: PR #7 merge review complete; preserve all 8 hypotheses, zero-support windows, and oracle-only caveat
 implementation_status: SOFTWARE_VERIFIED
-empirical_status: PENDING_SANJAY_LOCAL_EXECUTION
+empirical_status: REAL_VERIFIED
 baseline_passed: 118
-c08_suite: {passed: 141, failed: 0, new: 23}
+c08_suite: {passed: 142, failed: 0, new: 24}
 synthetic_replay: PASS
+real_replay:
+  status: PASS
+  runs: [artifacts/c08_real_01, artifacts/c08_real_02]
+  runtime_s: [31.48140966599999, 29.442878082999925]
+  deterministic_outputs_matched: 32
+  differences: []
+  max_abs_metric_diff_k: 5.551115123125783e-17
+  calibration_files_opened: 0
+  fresh_reserved_files_opened: 0
+  excluded_files_opened: 0
+  environment: {os: macOS_arm64, python: "3.14.6", numpy: "2.5.5", pandas: "3.1.2", scikit_learn: "1.10.0", scipy: "1.18.1", PyYAML: "6.0.5", matplotlib: "3.11.2"}
 gate_a_status: BLOCKED
 gate_a_criterion_5: PARTIAL
 controller_research_readiness: BLOCKED
@@ -30,7 +42,7 @@ tracked_sha256:
   experiments/c08_figures.py: ef4b26dff559351b3676e0b34463f596394fd182638429f250f1e9e14141301b
   experiments/c08_metrics.py: faad820c0fb7e6d5ee3d5789680bc2d05addc43fcce5ca0408fd6f9d94295a57
   experiments/c08_train.py: 834e818c655a5d5d9341c90f92823da647216f072913af0806fb8ba5a2c5d006
-  experiments/c08_verify.py: f0b8454f574c290b9bdc4619986685f96f0a4940847e5c19f282cd3355ae4a35
+  experiments/c08_verify.py: 9640c7b9ab64e99852fe326666ed755f36f9783cc660f7c402330cbf2ec31f6d
   models/subsets.py: 959fd05c66a7fb7d17459630899c9f171f36037ff9402f6a3681a00bb47c65e2
-  paper/evidence/C08.md: f1cec4f6cfe6286729cfb38f37ed38cb58a44b52018da60d455a7a41bb90865a
-  tests/test_c08.py: c2a1938c0062b25ae421d1c5705601e0bf89b93c67f2f4dac3be5fc18190f726
+  paper/evidence/C08.md: c5af039c57d4cc9586d20e2b38458a4a10b9ffd9f3ab1dfa3dcbceec4a4a97c2
+  tests/test_c08.py: 609811f5b6ed060bf778ffff24a5991e026985a6548519afd01bfc191311d9b2

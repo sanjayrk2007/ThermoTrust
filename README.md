@@ -125,6 +125,6 @@ Real Alpha FMU execution inside Linux amd64 Docker additionally requires explici
 
 See [HANDOFF.md](HANDOFF.md), [handoffs/C01.yaml](handoffs/C01.yaml), and [handoffs/C02.yaml](handoffs/C02.yaml) for full timings, signed window responses, forecasting metrics, and SHA-256 checksums.
 
-## C08 · Exploratory forecasting
+## C08 · Exploratory forecasting (`REAL_VERIFIED`)
 
-See [method and commands](paper/evidence/C08.md). The eight-member M1 bank uses train and tune only. Empirical evaluation awaits Sanjay. Gate A remains BLOCKED.
+See [post-execution audit](paper/evidence/C08.md) and [handoff](handoffs/C08.yaml). The eight-member M1 bank is verified on real C04 `train`/`tune` (`52`/`16` episodes, `32/32` deterministic SHA-256 match, max diff `5.551115123125783e-17 K`, `0` calibration/`fresh_reserved`/excluded CSVs opened). Note: `requirements.txt` pins the FMPy base stack; C08 additionally requires `matplotlib`, `pandas`, `scipy`, `scikit-learn`, `PyYAML`, and `pytest`. Gate A, controller readiness, and calibration readiness remain **`BLOCKED`**.

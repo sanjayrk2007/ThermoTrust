@@ -11,6 +11,28 @@ from experiments.c08_metrics import aligned
 from models.subsets import config, load_bank, SUBSETS, TARGETS
 
 
+def _parse_float(value):
+    text = value.strip()
+    return np.nan if text == "" or text.lower() == "nan" else float(text)
+
+
+def _read_exported_predictions(path):
+    """Read exported predictions with exact Python float parsing for key/truth columns.
+
+    Pandas 2.x default CSV float parsing can introduce ~1 ULP rounding drift
+    relative to Python's correctly-rounded float() parser, while
+    float_precision="round_trip" is deprecated in Pandas 3.x/4.x.
+    """
+    columns = pd.read_csv(path, nrows=0).columns
+    exact_cols = {
+        c
+        for c in columns
+        if c in ("origin_s", "target_s", "logged_action_k") or c.endswith("_truth")
+    }
+    converters = {c: _parse_float for c in exact_cols}
+    return pd.read_csv(path, converters=converters)
+
+
 def verify(out, frames, specs, cfg, synthetic):
     def read(name):
         return json.loads((out / (name + ".json")).read_text())
@@ -33,7 +55,7 @@ def verify(out, frames, specs, cfg, synthetic):
     expected = "SYNTHETIC_ONLY" if synthetic else "PASS"
     if manifest["predecessor_check"] != expected:
         raise ValueError("evidence tier mismatch")
-    exported = pd.read_csv(out / "predictions_tune.csv", float_precision="round_trip")
+    exported = _read_exported_predictions(out / "predictions_tune.csv")
     metrics = read("metrics")
     if not synthetic:
         check_reference(metrics, read("support_report"), cfg)

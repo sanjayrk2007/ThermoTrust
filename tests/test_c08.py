@@ -62,9 +62,17 @@ def test_exclusion_and_invariance(h, sample, bank):
 
 
 def test_independent_export_and_fixtures(sample, bank):
+    import warnings
+
     specs, _, cfg, frames = sample
     out, models = bank
-    assert verify(out, frames, specs, cfg, True) <= cfg["numeric_atol_k"]
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        assert verify(out, frames, specs, cfg, True) <= cfg["numeric_atol_k"]
+    assert not any(
+        w.category.__name__ == "Pandas4Warning" or "float_precision" in str(w.message)
+        for w in caught
+    )
     assert len(models) == 8 and len(list((out / "figures").glob("*.svg"))) == 8
     reports = json.loads((out / "robustness_report.json").read_text())
     assert len(reports) == 10 and {r["split"] for r in reports} == {"train", "tune"}
@@ -253,3 +261,45 @@ def test_export_integrity_and_synthetic_isolation(bank, sample, tmp_path):
     (tmp_path / "model_bank_manifest.json").write_text(json.dumps(manifest))
     with pytest.raises(ValueError, match="membership"):
         load_bank(tmp_path)
+
+
+def test_read_exported_predictions_exact_round_trip(tmp_path):
+    import warnings
+    from experiments.c08_verify import _read_exported_predictions
+
+    # Values with 17 significant digits known to trigger 1-ULP rounding drift
+    # under Pandas 2.x default CSV float parsing (e.g. near 300 K / 286 K).
+    values = [
+        304.12345678901235,
+        298.76543210987656,
+        286.14999999999998,
+        285.95000000000005,
+        300.00000000000006,
+        1.0000000000000002,
+    ]
+    csv_path = tmp_path / "predictions_tune.csv"
+    header = "subset,episode_id,source_window_id,origin_s,target_s,logged_action_k,Tcw_returnPipe_truth,Tcw_supply_truth,Tchw_supply_truth\n"
+    rows = []
+    for i, v in enumerate(values):
+        rows.append(
+            f"H0_full,ep0,w0,{float(i * 300):.17g},{float((i + 1) * 300):.17g},{v!r},{v!r},{v!r},{v!r}\n"
+        )
+    # Include missing/NaN entries to confirm missing-value handling is preserved.
+    rows.append("H0_full,ep0,w0,1800,2100,285.95,,nan,NaN\n")
+    csv_path.write_text(header + "".join(rows))
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        parsed = _read_exported_predictions(csv_path)
+    assert not any(
+        w.category.__name__ == "Pandas4Warning" or "float_precision" in str(w.message)
+        for w in caught
+    )
+    for col in ("logged_action_k", "Tcw_returnPipe_truth", "Tcw_supply_truth", "Tchw_supply_truth"):
+        assert parsed[col].dtype == np.float64
+        np.testing.assert_array_equal(parsed[col].iloc[: len(values)].to_numpy(), values)
+    assert np.isnan(parsed["Tcw_returnPipe_truth"].iloc[-1])
+    assert np.isnan(parsed["Tcw_supply_truth"].iloc[-1])
+    assert np.isnan(parsed["Tchw_supply_truth"].iloc[-1])
+    assert parsed["origin_s"].dtype == np.float64
+    assert parsed["target_s"].dtype == np.float64
