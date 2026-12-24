@@ -6,7 +6,7 @@ Imagine the water returning from a chiller suddenly looks warmer. The plant may 
 
 [Results](#what-we-found) · [Run a demo](#run-a-demo) · [Research evidence](paper/README.md) · [Open questions](paper/blocker_registry.md) · [Team handoff](HANDOFF.md)
 
-> **Research status · C08 verified on simulator data.** C09 will test which sensor explanations remain plausible. Gate A is blocked. The project does not operate a cooling plant or certify safe actions.
+> **Research status · C09 replay verified.** All eight explanations remained plausible or uncertain on clean tuning data. Gate A is blocked. The project does not operate a cooling plant or certify safe actions.
 
 ## How it works
 
@@ -67,7 +67,7 @@ Even with the affected sensor identified offline, omitting it improved condenser
 
 ## What remains open
 
-- **C09 — Mukesh.** Test consistency rules and measure how often they falsely exclude a plausible explanation or raise a false alarm.
+- **C09 / C09A — Mukesh.** Consistency monitor and hypothesis manager (`configs/c09.yaml`, `models/monitor.py`, `models/hypotheses.py`) replayed twice. [C09 results](paper/evidence/C09.md) show 65 H0 alarm origins and no clean exclusions across 4,560 origins. Supplementary audit [C09A](paper/evidence/C09A.md) isolates ARX feedback (mean `|Δr|` reduction 97.14% offset / 56.32% frozen; signed `Δŷ/Δy` 0.9919 / 0.9221) and heavy-tailed thresholds; diagnostic-only omit-one cross-prediction (`M2`) reaches 256/509 active incremental origins (305 predictor-level triggers; 5/7 fixtures) at 45/4,560 clean alarms (0.99%). Gate B sign-off **PENDING**.
 - **C10 — Sanjay.** Assess interval calibration after the C09 review. The current split has nine clean calibration windows and no degraded ones. The plan requires 40 independent episodes per group.
 - **Control remains blocked.** Operating limits, an independent fallback, and upstream permissions remain unresolved. The 30 °C analysis is exploratory. Two tuning windows lacked common support throughout.
 
@@ -175,5 +175,6 @@ Real Alpha FMU execution inside Linux amd64 Docker additionally requires explici
 | How were data generated and split? | [C04 evidence](paper/evidence/C04.md) · [C05 split](data/splits.yaml) |
 | How do we simulate sensor problems? | [Quality fixtures](data/quality_manifest.yaml) |
 | How does the predictor bank work? | [Models](models/subsets.py) · [Training](experiments/c08_train.py) · [Verification](experiments/c08_verify.py) |
+| How are consistency rules & hypotheses monitored? | [Monitor](models/monitor.py) · [Hypotheses](models/hypotheses.py) · [C09 audit](experiments/c09_monitor.py) · [Gate B](paper/gate_B_checklist.md) |
 | Where are the research notes? | [Experimental log](paper/raw_materials/experimental_log.md) · [Paper workspace](paper/README.md) |
 

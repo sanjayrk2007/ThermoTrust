@@ -31,8 +31,9 @@
 | `BLK-011` | `research_blocker` | `governance` | `CRITICAL` | `PENDING` | Prof. T. S. Pradeep Kumar | `M_C25` | Formal academic mentor sign-off pending |
 | `BLK-012` | `research_blocker` | `final_evaluation` | `HIGH` | `PENDING` | Sanjay | `M_C30` | Protected `fresh_reserved` evaluation split pending |
 | `BLK-013` | `implementation_defect` | `code_integrity` | `MEDIUM` | `FIXED_IN_CODE` | Sanjay | `M_C08` | Gate A intersection positional alignment & null/dtype risk (remediated & tested) |
-| `BLK-014` | `scientific_finding` | `action_support` | `HIGH` | `OPEN` | Sanjay | `M_C08` | Flow-omission radius collapse (-43.4% LOW / -38.8% HIGH) drives 44/248 pure distance vetoes |
+| `BLK-014` | `scientific_finding` | `action_support` | `HIGH` | `OPEN` | Sanjay | `M_C08` | Flow-omission radius collapse (-43.4% LOW / -38.8% HIGH) drives 44/248 pure distance vetoes; preserved in C09 |
 | `BLK-015` | `scientific_finding` | `empirical_validation` | `HIGH` | `OPEN` | Sameer | `M_C08` | Own-target degradation (+17.5% to +90.7%) & wrong-omission hazard (+0.8059 K); oracle-only recovery |
+| `BLK-016` | `scientific_finding` | `empirical_validation` | `HIGH` | `OPEN` | Mukesh | `M_C10` | C09A audit confirmed ARX feedback (signed `Δŷ/Δy` 0.9919/0.9221; `|Δr|` reduction 97.14%/56.32%), heavy-tailed threshold inflation (1.48x wb Q99; CUSUM=289.2), max-target masking, and `median(|r|)` vs MAD (+11–21%). Diagnostic-only M2 hits 256/509 incr. origins (305 triggers: 49 sup / 252 unsup / 4 imp; 5/7 fx) at 45/4,560 clean (0.99%) but misses Mchw |
 
 ## Checkpoint Governance Rule
 
@@ -44,3 +45,9 @@ Every subsequent checkpoint (`C08` onward) must:
 ## M_C08 · Post-execution scientific review
 
 `REAL_VERIFIED` (`artifacts/c08_real_01` vs `artifacts/c08_real_02`, 32/32 deterministic SHA-256 match, max diff `5.551115123125783e-17 K`, 0 calibration/`fresh_reserved`/excluded CSVs opened). `BLK-003` transitioned `PENDING_C08` → `EXPLORATORY_COMPLETE` (Criterion 5 remains `PARTIAL` — no established numerical threshold). Added `BLK-014` (flow-omission support radius contraction & distance-only vetoes) and `BLK-015` (own-target degradation, oracle-only corruption recovery, and wrong-omission error spike). All remaining entries (`BLK-001`, `BLK-002`, `BLK-004`–`BLK-013`) remain unchanged. Gate A, controller research readiness, and statistical calibration readiness remain **`BLOCKED`**. See [C08](evidence/C08.md).
+
+## C09 · Pre-review software verification
+
+C09 monitor and hypothesis manager ([evidence](evidence/C09.md), [Gate B checklist](gate_B_checklist.md)) completed synthetic validation (`artifacts/c09_synthetic_01` vs `02`, `11/11` files identical) preserving `BLK-001`–`BLK-015`. Added `BLK-016` (out-of-support `DIAGNOSTIC_ONLY` classification under conservative exclusion + pending real-data Mac audit). Gate A, controller readiness, and calibration readiness remain **`BLOCKED`**.
+
+Real development replay matched on 11 outputs. H0 alarmed at 65/4,560 clean origins. All eight hypotheses remained retained. Support abstention stayed at 2,238/4,560. BLK-016 stays open pending active-event review.

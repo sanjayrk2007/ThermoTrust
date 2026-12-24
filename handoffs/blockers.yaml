@@ -1,7 +1,7 @@
 schema_version: "1.0"
 registry_id: THERMOTRUST_BLOCKER_REGISTRY
-updated_at_commit: "20fd1d6"
-branch: slot-01-sanjay
+updated_at_commit: "f71ec4d"
+branch: slot-02-mukesh
 
 governance_snapshot:
   gate_a_status: BLOCKED
@@ -224,7 +224,7 @@ blockers:
     affected_checkpoints: [C08, C09, C10]
     review_milestone: M_C08
     description: "Omitting VolumeFlowRate_cw raises Tcw_returnPipe MAE by only +0.96% (+0.002527 K) yet collapses both-action support by -25.94% (1,060->785) via pure distance-only vetoes (44/44 LOW, 248/248 HIGH) caused by training-side support radius contraction (LOW 4.7887->2.7094, -43.4%; HIGH 4.9067->3.0009, -38.8%)."
-    evidence: [paper/evidence/C08.md, handoffs/C08.yaml]
+    evidence: [paper/evidence/C08.md, handoffs/C08.yaml, paper/evidence/C09.md]
     resolution_criteria: "Validated support metric or regime-balanced training coverage approved before altering frozen support definitions."
     proposed_resolution: "Retain H_omit_VolumeFlowRate_cw and document radius-contraction mechanism honestly in C09."
     consequences_if_unresolved: "High abstention persists even where prediction accuracy barely changes."
@@ -239,11 +239,42 @@ blockers:
     affected_checkpoints: [C08, C09, C10]
     review_milestone: M_C08
     description: "Own-target omission severely degrades MAE (Tcw_returnPipe +17.52%, Tcw_supply +39.56%, Tchw_supply +90.73%, dominated by exp_chi3_17863500) and wrong-channel omission under silent corruption spikes error (up to 1.0623 K, +0.8059 K vs degraded H0). Oracle-correct omission benefits 5/9 degraded fixtures (4/7 tune corruptions) but assumes unknown runtime fault identity."
-    evidence: [paper/evidence/C08.md, handoffs/C08.yaml]
+    evidence: [paper/evidence/C08.md, handoffs/C08.yaml, paper/evidence/C09.md]
     resolution_criteria: "Runtime-observable fault identification or conservative disagreement-aware abstention validated without oracle labels."
     proposed_resolution: "Treat oracle-correct omission strictly as an offline diagnostic upper bound in C09."
     consequences_if_unresolved: "Runtime omission selection risks severe error amplification when the affected channel is misidentified."
     restricted_alternative: "Evaluate multi-hypothesis disagreement and abstention without runtime single-diagnosis claims."
+
+  - id: BLK-016
+    entry_type: scientific_finding
+    category: empirical_validation
+    severity: HIGH
+    status: OPEN
+    owner: Mukesh
+    affected_checkpoints: [C09, C09A, C10]
+    review_milestone: M_C10
+    description: "C09A audit confirmed why frozen C09 yields 0/509 active incremental alarms and 0 exclusions (only 410/4,560 clean and 53/509 active H0 origins have VALID exclusion evidence): (1) autoregressive ARX feedback yields median signed delta_pred/delta_obs ratios of 0.9919 (offset) and 0.9221 (frozen) and mean |delta_r| reduction 1-mean(|delta_r|)/mean(|delta_y_obs|) of 0.9714 (97.14%) and 0.5632 (56.32%); (2) heavy-tailed training regimes inflate pooled OOF thresholds (1.48x window-balanced median Q99; CUSUM Bonf=289.21 on Tchw_supply); (3) cross-target max_t masks condenser targets (Tchw_supply dominates 80/96 offset origins); (4) C09 scales use median(|r|) around zero rather than classical MAD (+11–21% wider). Diagnostic-only M2 omit-one cross-prediction achieves 45/4,560 clean alarms (0.99%) and 256/509 active incremental alarm origins (305 predictor-level triggers: 49 supported, 252 unsupported, 4 imputed; 5/7 fixtures detected), but misses non-temperature Mchw dropout/spike and has no validated exclusion rule."
+    evidence: [configs/c09.yaml, configs/c09a_protocol.yaml, paper/evidence/C09.md, paper/evidence/C09A.md, paper/gate_B_checklist.md]
+    resolution_criteria: "Validated diagnostic-to-exclusion criterion covering both temperature and non-temperature sensors under Q3 shift, without relaxing fail-closed support checks."
+    proposed_resolution: "Keep frozen C09 as baseline; evaluate M2 cross-prediction strictly as diagnostic-only alongside support-stratified reporting (M5) in future methodology review."
+    consequences_if_unresolved: "True-hypothesis retention alone cannot establish fault discrimination or automated hypothesis exclusion."
+    restricted_alternative: "Report diagnostic alarms and abstention only."
+
+c09a_review:
+  milestone: C09A_DIAGNOSTIC_AUDIT
+  empirical: EXPLORATORY_REAL_DEV
+  evidence: paper/evidence/C09A.md
+  updated: [BLK-016]
+  unchanged: [BLK-001, BLK-002, BLK-003, BLK-004, BLK-005, BLK-006, BLK-007, BLK-008, BLK-009, BLK-010, BLK-011, BLK-012, BLK-013, BLK-014, BLK-015]
+  focus: [BLK-001, BLK-005, BLK-014, BLK-015, BLK-016]
+
+c09_review:
+  milestone: C09_GATE_B_PREP
+  empirical: REAL_REPLAY_VERIFIED
+  evidence: paper/evidence/C09.md
+  added: [BLK-016]
+  unchanged: [BLK-001, BLK-002, BLK-003, BLK-004, BLK-005, BLK-006, BLK-007, BLK-008, BLK-009, BLK-010, BLK-011, BLK-012, BLK-013, BLK-014, BLK-015]
+  focus: [BLK-001, BLK-002, BLK-007, BLK-008, BLK-014, BLK-015, BLK-016]
 
 c08_review:
   milestone: M_C08
