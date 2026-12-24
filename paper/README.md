@@ -69,3 +69,7 @@ This directory holds tracked, lightweight research documentation and run-level e
 ## C08 · Forecasting audit (`REAL_VERIFIED`)
 
 [C08 evidence](evidence/C08.md) documents the verified real-data eight-member omit-one audit (`32/32` deterministic SHA-256 match, max diff `5.551115123125783e-17 K`), negative findings, radius-contraction flow veto, corruption robustness, and `M_C08` blocker updates. Keep all generated files private under `artifacts/`.
+
+## C10 · Calibration feasibility
+
+[Offline API and evidence](evidence/C10.md). BLK-004 remains open. Nine clean source windows yield rank ten. No degraded calibration windows are available. Sparse groups abstain. The synthetic arithmetic checks establish no empirical coverage.

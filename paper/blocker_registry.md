@@ -51,3 +51,7 @@ Every subsequent checkpoint (`C08` onward) must:
 C09 monitor and hypothesis manager ([evidence](evidence/C09.md), [Gate B checklist](gate_B_checklist.md)) completed synthetic validation (`artifacts/c09_synthetic_01` vs `02`, `11/11` files identical) preserving `BLK-001`–`BLK-015`. Added `BLK-016` (out-of-support `DIAGNOSTIC_ONLY` classification under conservative exclusion + pending real-data Mac audit). Gate A, controller readiness, and calibration readiness remain **`BLOCKED`**.
 
 Real development replay matched on 11 outputs. H0 alarmed at 65/4,560 clean origins. All eight hypotheses remained retained. Support abstention stayed at 2,238/4,560. BLK-016 stays open pending active-event review.
+
+## C10 · Calibration feasibility
+
+[Offline API and evidence](evidence/C10.md). BLK-004 remains open. Nine clean source windows yield rank ten. No degraded calibration windows are available. Sparse groups abstain. The synthetic arithmetic checks establish no empirical coverage.

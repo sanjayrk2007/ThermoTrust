@@ -71,10 +71,10 @@ blockers:
     severity: CRITICAL
     status: OPEN
     owner: Sanjay
-    affected_checkpoints: [C11, C15, C30]
+    affected_checkpoints: [C10, C11, C15, C30]
     review_milestone: M_C15
     description: "Calibration shortfall of 31 clean windows (9/40 available, k=ceil(10*0.95)=10 > 9) and 40 degraded episodes (0/40 available); statistical independence unverified."
-    evidence: [paper/evidence/gate_A_feasibility.md, handoffs/gate_A_reassessment.yaml]
+    evidence: [paper/evidence/C10.md, paper/evidence/gate_A_feasibility.md, handoffs/gate_A_reassessment.yaml]
     resolution_criteria: "At least 40 verified independent calibration episodes per reliability group, or mentor-approved revised calibration contract."
     proposed_resolution: "Audit expanded non-overlapping periods and dependence-aware calibration methods before claiming formal coverage."
     consequences_if_unresolved: "No finite 95% conformal quantile or valid coverage guarantee can be claimed."

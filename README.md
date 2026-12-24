@@ -68,7 +68,7 @@ Even with the affected sensor identified offline, omitting it improved condenser
 ## What remains open
 
 - **C09 / C09A — Mukesh.** Consistency monitor and hypothesis manager (`configs/c09.yaml`, `models/monitor.py`, `models/hypotheses.py`) replayed twice. [C09 results](paper/evidence/C09.md) show 65 H0 alarm origins and no clean exclusions across 4,560 origins. Supplementary audit [C09A](paper/evidence/C09A.md) isolates ARX feedback (mean `|Δr|` reduction 97.14% offset / 56.32% frozen; signed `Δŷ/Δy` 0.9919 / 0.9221) and heavy-tailed thresholds; diagnostic-only omit-one cross-prediction (`M2`) reaches 256/509 active incremental origins (305 predictor-level triggers; 5/7 fixtures) at 45/4,560 clean alarms (0.99%). Gate B sign-off **PENDING**.
-- **C10 — Sanjay.** Assess interval calibration after the C09 review. The current split has nine clean calibration windows and no degraded ones. The plan requires 40 independent episodes per group.
+- **C10 — Sanjay.** [Offline calibration API and feasibility audit](paper/evidence/C10.md) available. Empirical intervals remain blocked. The current split has nine clean calibration windows and no degraded ones. The plan requires 40 independent episodes per group.
 - **Control remains blocked.** Operating limits, an independent fallback, and upstream permissions remain unresolved. The 30 °C analysis is exploratory. Two tuning windows lacked common support throughout.
 
 [Gate A reassessment](paper/gate_A_reassessment.md) · [Blocker registry](handoffs/blockers.yaml) · [C08 handoff](handoffs/C08.yaml)

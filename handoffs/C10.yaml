@@ -1,0 +1,35 @@
+checkpoint: C10
+owner: Sanjay
+previous_checkpoint: C09
+next_checkpoint: C11
+next_owner: Sameer
+implementation: OFFLINE_API_AND_PREFLIGHT
+empirical_calibration: BLOCKED_INSUFFICIENT_INDEPENDENT_WINDOWS
+gate_a_status: BLOCKED
+gate_b_sign_off: PENDING
+controller_research_readiness: BLOCKED
+statistical_independence_verified: false
+upstream_permission: UNCONFIRMED
+final_evaluation: PENDING
+horizon_s: 300
+targets: [Tcw_returnPipe, Tcw_supply, Tchw_supply]
+scale: train_population_sd_k
+group_keys: [hypothesis, observable_quality, action_support]
+coverage_target: 0.95
+minimum_independent_per_group: 40
+clean_window_upper_bound: 9
+degraded_window_upper_bound: 0
+pooled_fallback_validated: false
+sparse_policy: ABSTAIN
+real_coverage: null
+evidence: paper/evidence/C10.md
+real_preflight: {status: LOCAL_REPLAY_PENDING, policy: ABSTAIN, coverage: null}
+c09a_role: DIAGNOSTIC_ONLY
+base_commit: 03753370f5e618ff13769deb15d6d9f32cee3c26
+next_condition: "Review real C09 results, Gate B and BLK-004. No controller authorization."
+tracked_sha256:
+  models/calibration.py: 5f1dce9414644baaaf43867280934287d23953c14e98269ec5b429da9579d9ae
+  experiments/c10_calibrate.py: c46080480f43ab4cdfc52d92bc93a25abe68068c7a71aff7929d29bc4f0a1bb3
+  tests/test_c10.py: c01b237c74dd74f3f85a54f1660fa4401222221254a88d05ad9cc496201d8d21
+  paper/evidence/C10.md: c59a6326d261ca9367029d171328ceb7273b07e159caa6a827801bca204d757d
+  scripts/check_c10.sh: 7dc33b8ccfa3bb20a7f377c2fb12869ff8d8c0f3a1cafc1bdf207a603fbdcc4f
