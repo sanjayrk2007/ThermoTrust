@@ -1,0 +1,55 @@
+checkpoint: C10A_phase_d
+schema_version: "1.0"
+status: INFRASTRUCTURE_ONLY_NO_FMU_RUN
+gate_a_status: BLOCKED
+gate_b_status: PENDING
+upstream_permission: UNCONFIRMED
+
+modes:
+  default: recorded_head
+  supported:
+    - recorded_head
+    - dynamic_head
+
+upstream_model:
+  path: upstream/alpha/Resources/mlp.pth
+  sha256: "9041a42f4230793258038d90416e859ecf50dfff896e3d31d5a756e540cfba48"
+  size_bytes: 22179
+  archive_prefix: mlp3
+  exported_local_npz: artifacts/c10a_hydraulic/head_mlp_params.npz
+  redistribution_permitted: false
+  extraction_method: safe_zipfile_raw_float32_no_pickle_load
+
+physics_constants:
+  # Matches upstream/alpha/testcase.py:296 and :362 verbatim
+  specific_heat_j_per_kg_k: 4200.0
+  mcw_to_m3s_divisor: 1000.0
+  min_delta_t_zero_atol_k: 1.0e-12
+  communication_interval_s: 300.0
+
+candidate_actions_k:
+  - 285.95
+  - 286.15
+
+# Predeclared development-only pilot windows (strictly from C05 train split;
+# 1 per active chiller pattern, chosen by earliest start_time_s per pattern
+# among non-pilot-overlapping train windows — zero outcome selection).
+pilot_windows_train_only:
+  - exp_chi1_4644300   # 100000
+  - exp_chi2_5076300   # 010000
+  - exp_chi3_5767500   # 001000
+  - exp_chi4_6199500   # 000100
+  - exp_chi5_6804300   # 000010
+  - exp_chi6_4212300   # 000001
+
+pilot_conditions:
+  - {id: A_recorded_nominal, head_mode: recorded_head, schedule_mode: nominal}
+  - {id: B_dynamic_nominal, head_mode: dynamic_head, schedule_mode: nominal}
+  - {id: C_recorded_seeded, head_mode: recorded_head, schedule_mode: seeded_bounded}
+  - {id: D_dynamic_seeded, head_mode: dynamic_head, schedule_mode: seeded_bounded}
+
+pilot_schedule:
+  seed: 42
+  default_steps: 288
+  override_fraction: 0.35
+  block_length_steps: 12

@@ -1,3 +1,14 @@
+## C10/C10A Final Closeout (`C11: READY_FOR_SYNTHETIC_IMPLEMENTATION_ONLY`)
+
+- **C10 software**: **`COMPLETE`** · **C10 empirical calibration**: **`BLOCKED`** (`ABSTAIN`)
+- **C10A exploratory hydraulic audit**: **`COMPLETE`** · **`BLK-017`**: **`OPEN` — divergence confirmed**
+- **Gate A**: **`BLOCKED`** · **Gate B**: **`PENDING`** · **Final evaluation**: **`PENDING`** · **Upstream permission**: **`UNCONFIRMED`**
+- **Verified pilot (`artifacts/c10a_pilot_real_01` vs `02`, bitwise identical `mismatches: []`)**: `24/24` completed each, `6,912` steps, `0` failed, `0` FMI warn, `0` MLP OOD. Batch time incl. overhead: `270.23 s` (**`11.26 s/ep`**) and `273.78 s` (**`11.41 s/ep`**); episode-only mean: `10.37` / `10.51 s/ep`.
+- **LOSWO (`AB_nominal` `Tcw_returnPipe`)**: All 6 windows **`2.0287 K`** (primary) vs **`0.5221 K`** excluding `exp_chi5_6804300`.
+- **Baseline policy**: Retain `recorded_head` as the frozen experimental baseline. Do not combine recorded and dynamic evidence indiscriminately; any future `dynamic_head` transition requires independent revalidation and consideration of retraining.
+- **Exhaustive 300 s grid (`experiments/c10a_feasibility.py`, SHA-256 `41835242...`)**: `13,059` unused starts, `58` variable-offset, `38` tied optimal fixed offsets (**`65400 s` & `65700 s`**), `18` after-tune, `27` chronological incl. `9` cal (`shortfall 13` clean).
+- [Handoff](handoffs/C10A.yaml) · [Evidence](paper/evidence/C10A.md) · [C10 Handoff](handoffs/C10.yaml).
+
 ## C10 · Offline implementation available, real calibration blocked
 
 [Handoff](handoffs/C10.yaml) · [Evidence and commands](paper/evidence/C10.md). Keep C09 real review and Gate B sign-off separate. No held-out CSVs required.

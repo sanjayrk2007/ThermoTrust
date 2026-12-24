@@ -1,0 +1,58 @@
+checkpoint: C10A_phase_d
+status: COMPLETE_EXPLORATORY_HYDRAULIC_AUDIT
+owner: Sanjay
+branch: slot-01-sanjay
+c10_software: COMPLETE
+c10_empirical_calibration: BLOCKED
+c10a_exploratory_hydraulic_audit: COMPLETE
+c11_readiness: READY_FOR_SYNTHETIC_IMPLEMENTATION_ONLY
+gate_a: BLOCKED
+gate_b: PENDING
+final_evaluation: PENDING
+upstream_permission: UNCONFIRMED
+controller_readiness: BLOCKED
+blocker_added: BLK-017
+blk_017_status: OPEN_DIVERGENCE_CONFIRMED
+real_fmu_pilot:
+  runs: [artifacts/c10a_pilot_real_01, artifacts/c10a_pilot_real_02]
+  planned_episodes_per_run: 24
+  completed_episodes_per_run: 24
+  failed_episodes_per_run: 0
+  total_steps_per_run: 6912
+  fmi_warning_steps: 0
+  mlp_ood_steps: 0
+  batch_wall_clock_seconds: [270.22968, 273.780751]
+  batch_s_per_episode_incl_overhead: [11.26, 11.41]
+  episode_only_mean_s_per_episode: [10.37, 10.51]
+  reproducible_bitwise: true
+  mismatches: []
+  verification_all_checks_passed: true
+loswo_tcw_returnpipe_ab_nominal_k:
+  all_6_windows_primary: 2.0287
+  without_exp_chi5_6804300: 0.5221
+  drop_exp_chi1_4644300: 2.3894
+  drop_exp_chi2_5076300: 2.3726
+  drop_exp_chi3_5767500: 2.2656
+  drop_exp_chi4_6199500: 2.2896
+  drop_exp_chi6_4212300: 2.3332
+mlp_extraction:
+  status: EXTRACTED_SAFELY_NO_PICKLE
+  source_path: upstream/alpha/Resources/mlp.pth
+  source_sha256: "9041a42f4230793258038d90416e859ecf50dfff896e3d31d5a756e540cfba48"
+  torch_load_used: false
+  pickle_load_used: false
+  reference_max_abs_diff_m: 1.603e-6
+exhaustive_grid_audit:
+  sha256: "41835242653d40bd07d1ecce3eb0e11b0a066396118751afa124a6200fc7b3af"
+  unused_single_chiller_starts: 13059
+  max_unused_non_overlapping_variable_offset: 58
+  best_fixed_offset_max_unused: 38
+  best_fixed_offset_tied_s: [65400, 65700]
+  unused_chronological_after_tune: 18
+  chronological_candidates_incl_existing_cal: 27
+  chronological_shortfall_clean_only: 13
+full_analysis_sha256: "8f6aae647b493f45e103e2da74b45dc50defc2e9cc43f2f6e0cab94bdb3da0b1"
+baseline_head_mode: recorded_head
+retraining_policy: "Retain recorded_head as frozen baseline. Any future dynamic_head transition requires independent revalidation and consideration of retraining; never mix recorded and dynamic evidence."
+downstream_reporting_note: "All 8 C08 hypothesis MAEs/RMSEs/biases, persistence, and C10 candidate max-z are reported in full_analysis.json. C09 alarm/exclusion/retention/abstention and C05/C09 candidate support on dynamic_head pilot CSVs are UNAVAILABLE (no C09 monitor run executed on dynamic_head trajectories)."
+evidence: paper/evidence/C10A.md

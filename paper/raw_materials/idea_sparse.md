@@ -80,6 +80,6 @@ How can an autonomous controller safely and reliably recover a data centre chill
 
 Real-data verification confirms multi-hypothesis omission is an honest *diagnostic and abstention trade-off*, not an automated safety or accuracy guarantee. Own-target omission severely degrades MAE (`+17.52%` to `+90.73%`), `H_omit_VolumeFlowRate_cw` collapses both-action support by `25.94%` via distance-only radius contraction (`-43.4%` LOW / `-38.8%` HIGH), oracle-correct omission recovers `5/9` degraded fixtures (`4/7` tune corruptions) while wrong-channel omission spikes error up to `+0.8059 K`, and geometric support alone cannot validate decisions. Gate A, controller readiness, and statistical calibration remain **`BLOCKED`**. [Audit](../evidence/C08.md).
 
-## C10 · Calibration feasibility
+## C10 / C10A closeout
 
-[Offline API and evidence](../evidence/C10.md). BLK-004 remains open. Nine clean source windows yield rank ten. No degraded calibration windows are available. Sparse groups abstain. The synthetic arithmetic checks establish no empirical coverage.
+`C10 software: COMPLETE` · `C10 empirical calibration: BLOCKED` · `C10A exploratory hydraulic audit: COMPLETE` · `BLK-017: OPEN — divergence confirmed` · `Gate A: BLOCKED` · `Gate B: PENDING` · `C11: READY_FOR_SYNTHETIC_IMPLEMENTATION_ONLY` · `Final evaluation: PENDING` · `Upstream permission: UNCONFIRMED`. [C10](../evidence/C10.md) · [C10A](../evidence/C10A.md). Retain `recorded_head` as the frozen experimental baseline; do not mix recorded and dynamic evidence indiscriminately.

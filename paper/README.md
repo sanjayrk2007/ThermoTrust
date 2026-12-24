@@ -73,3 +73,7 @@ This directory holds tracked, lightweight research documentation and run-level e
 ## C10 · Calibration feasibility
 
 [Offline API and evidence](evidence/C10.md). BLK-004 remains open. Nine clean source windows yield rank ten. No degraded calibration windows are available. Sparse groups abstain. The synthetic arithmetic checks establish no empirical coverage.
+
+## C10A · Exploratory hydraulic audit (`COMPLETE`)
+
+[C10A evidence](evidence/C10A.md) (`plant/hydraulic_head.py`, `experiments/c10a_hydraulic_pilot.py`, `experiments/c10a_hydraulic_verify.py`, `experiments/c10a_full_analysis.py`, `experiments/c10a_feasibility.py`, `tests/test_c10a_hydraulic.py`). `BLK-017` **`OPEN`** (divergence confirmed: `Tcw_returnPipe` wb MAE `2.0287 K` all 6, `0.5221 K` excl. `CHI05`). `recorded_head` stays frozen baseline. `C11`: **`READY_FOR_SYNTHETIC_IMPLEMENTATION_ONLY`**.

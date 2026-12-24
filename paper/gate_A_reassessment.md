@@ -34,4 +34,6 @@
 - **Exploratory development readiness**: `PASS`
 - **C08 implementation readiness**: `READY_FOR_EXPLORATORY_IMPLEMENTATION` (using `models.predictor.RidgeActionPredictor`)
 - **Controller research readiness**: `BLOCKED` (pending approved limits, fallback, and rights)
-- **Statistical calibration readiness**: `BLOCKED` (`31` clean / `40` degraded window shortfall)
+- **Statistical calibration readiness**: `BLOCKED` (`13` chronological clean shortfall vs `40`, `40` degraded shortfall; `BLK-004` open)
+- **C10A hydraulic audit**: `COMPLETE` (`BLK-017` `OPEN` — divergence confirmed; retain `recorded_head` baseline)
+- **C11 readiness**: `READY_FOR_SYNTHETIC_IMPLEMENTATION_ONLY`

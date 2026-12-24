@@ -260,6 +260,21 @@ blockers:
     consequences_if_unresolved: "True-hypothesis retention alone cannot establish fault discrimination or automated hypothesis exclusion."
     restricted_alternative: "Report diagnostic alarms and abstention only."
 
+  - id: BLK-017
+    entry_type: scientific_finding
+    category: simulator_fidelity
+    severity: HIGH
+    status: OPEN
+    owner: Sanjay
+    affected_checkpoints: [C04, C08, C09, C10, C10A]
+    review_milestone: M_C15
+    description: "CONFIRMED ON REAL FMU (24/24 eps x 2 runs bitwise identical, 6,912 steps each, 0 FMI warnings, 0 MLP OOD; batch 270.23 s = 11.26 s/ep / 273.78 s = 11.41 s/ep incl overhead; episode-only 10.37 / 10.51 s/ep). dynamic_head diverges strongly from recorded_head even on the 6 training windows: AB_nominal wb MAE Tcw_returnPipe 2.0287 K (all 6 primary; 0.5221 K without exp_chi5_6804300; max 21.42 K), Head_required 0.5639 m (max 11.30 m), P_chillers_sum 21.96 kW (+2,615.7 kWh across 6 windows). Frozen C08 H0_full Tcw_returnPipe MAE degrades 0.4333 -> 1.0348 K (2.39x) and max normalized residual z jumps 2.950 -> 7.497 (2.54x)."
+    evidence: [plant/hydraulic_head.py, experiments/c10a_hydraulic_pilot.py, experiments/c10a_hydraulic_verify.py, experiments/c10a_full_analysis.py, paper/evidence/C10A.md, handoffs/C10A.yaml]
+    resolution_criteria: "Mentor decision on retaining recorded_head as baseline versus independently revalidating a future dynamic_head transition (with retraining consideration)."
+    proposed_resolution: "Retain recorded_head as frozen experimental baseline; do NOT combine recorded and dynamic evidence indiscriminately. Any future dynamic_head transition requires independent revalidation and consideration of retraining."
+    consequences_if_unresolved: "Recorded-head evaluations substantially misstate hydraulic and condenser thermal dynamics (especially CHI05/CHI04)."
+    restricted_alternative: "Qualify all C01-C10 findings strictly as static recorded-head replay evidence."
+
 c09a_review:
   milestone: C09A_DIAGNOSTIC_AUDIT
   empirical: EXPLORATORY_REAL_DEV

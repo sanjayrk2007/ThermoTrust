@@ -34,6 +34,7 @@
 | `BLK-014` | `scientific_finding` | `action_support` | `HIGH` | `OPEN` | Sanjay | `M_C08` | Flow-omission radius collapse (-43.4% LOW / -38.8% HIGH) drives 44/248 pure distance vetoes; preserved in C09 |
 | `BLK-015` | `scientific_finding` | `empirical_validation` | `HIGH` | `OPEN` | Sameer | `M_C08` | Own-target degradation (+17.5% to +90.7%) & wrong-omission hazard (+0.8059 K); oracle-only recovery |
 | `BLK-016` | `scientific_finding` | `empirical_validation` | `HIGH` | `OPEN` | Mukesh | `M_C10` | C09A audit confirmed ARX feedback (signed `Δŷ/Δy` 0.9919/0.9221; `|Δr|` reduction 97.14%/56.32%), heavy-tailed threshold inflation (1.48x wb Q99; CUSUM=289.2), max-target masking, and `median(|r|)` vs MAD (+11–21%). Diagnostic-only M2 hits 256/509 incr. origins (305 triggers: 49 sup / 252 unsup / 4 imp; 5/7 fx) at 45/4,560 clean (0.99%) but misses Mchw |
+| `BLK-017` | `scientific_finding` | `simulator_fidelity` | `HIGH` | `OPEN` | Sanjay | `M_C15` | **OPEN — divergence confirmed** (`24/24` eps × 2 bitwise-identical runs, `6,912` steps, `0` warn, `0` OOD): `AB_nominal` `Tcw_returnPipe` wb MAE `2.0287 K` all 6 (`0.5221 K` excl. `CHI05`), max `21.42 K`. Retain `recorded_head` baseline; any future `dynamic_head` transition needs independent revalidation and retraining consideration ([C10A](evidence/C10A.md)) |
 
 ## Checkpoint Governance Rule
 

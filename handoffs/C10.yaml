@@ -3,8 +3,11 @@ owner: Sanjay
 previous_checkpoint: C09
 next_checkpoint: C11
 next_owner: Sameer
-implementation: OFFLINE_API_AND_PREFLIGHT
+implementation: COMPLETE
 empirical_calibration: BLOCKED_INSUFFICIENT_INDEPENDENT_WINDOWS
+c10a_exploratory_hydraulic_audit: COMPLETE
+blk_017_status: OPEN_DIVERGENCE_CONFIRMED
+c11_readiness: READY_FOR_SYNTHETIC_IMPLEMENTATION_ONLY
 gate_a_status: BLOCKED
 gate_b_sign_off: PENDING
 controller_research_readiness: BLOCKED
