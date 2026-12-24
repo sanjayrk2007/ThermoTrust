@@ -57,3 +57,7 @@ This directory holds tracked, lightweight research documentation and run-level e
 | Sensor inventory & omit-one Ridge pilot (`C02`) | **PASS** (`data/sensors.yaml`, `72` runs across `3` splits, `4` unit tests pass) |
 | Upstream reuse permission | **UNCONFIRMED** (verified no `LICENSE` file in `upstream/alpha`) |
 | V3.1 handbook | Reconciled locally via `Trust_Beyond_Authentication_Sequential_Handbook_V3_1.docx` (not committed to Git) |
+
+## C08 · Forecasting audit (`REAL_VERIFIED`)
+
+[C08 evidence](evidence/C08.md) documents the verified real-data eight-member omit-one audit (`32/32` deterministic SHA-256 match, max diff `5.551115123125783e-17 K`), negative findings, radius-contraction flow veto, corruption robustness, and `M_C08` blocker updates. Keep all generated files private under `artifacts/`.

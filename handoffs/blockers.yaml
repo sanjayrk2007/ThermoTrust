@@ -54,16 +54,16 @@ blockers:
     entry_type: research_blocker
     category: empirical_validation
     severity: MEDIUM
-    status: PENDING_C08
+    status: EXPLORATORY_COMPLETE
     owner: Sameer
     affected_checkpoints: [C08]
     review_milestone: M_C08
-    description: "Omit-one empirical prediction performance, matched per-action errors, and residual behavior are not yet evaluated (Gate A Criterion 5 = PARTIAL)."
-    evidence: [paper/gate_A_reassessment.md, handoffs/C07.yaml]
-    resolution_criteria: "Complete C08 omit-one predictor bank using models.predictor.RidgeActionPredictor with matched per-action train/tune evaluation."
-    proposed_resolution: "Execute C08 exploratory bank strictly on frozen train/tune splits with zero calibration access."
-    consequences_if_unresolved: "Cannot compare single-diagnosis vs multi-hypothesis forecasting trade-offs."
-    restricted_alternative: "Infrastructure readiness verified only; withhold all omit-one accuracy claims."
+    description: "C08 omit-one empirical bank executed and independently verified on real C04 train/tune data (32/32 SHA-256 match, max diff 5.55e-17 K). Empirical findings are mixed/negative (own-target MAE +17.52%/+39.56%/+90.73%; 5/9 oracle fixture gains; wrong-omission hazard up to +0.8059 K). Gate A Criterion 5 remains PARTIAL because no numerical acceptance threshold is established."
+    evidence: [paper/evidence/C08.md, handoffs/C08.yaml]
+    resolution_criteria: "Mentor-approved acceptance threshold or revised Route B decision-support scope prior to claiming empirical adequacy."
+    proposed_resolution: "Carry verified C08 evidence and negative findings into C09 while preserving all 8 hypotheses and H0/persistence references."
+    consequences_if_unresolved: "Cannot claim omit-one forecasting adequacy or automated safety benefit."
+    restricted_alternative: "Report C08 strictly as exploratory empirical diagnostics with negative findings preserved."
 
   - id: BLK-004
     entry_type: research_blocker
@@ -214,3 +214,42 @@ blockers:
     proposed_resolution: "Fixed in experiments/gate_a_feasibility.py; verified via reordered, duplicate, missing, and null-valued tests."
     consequences_if_unresolved: "Misaligned or silently coerced support flags could corrupt common-action intersection counts."
     restricted_alternative: "Not applicable (defect remediated and guarded by automated tests)."
+
+  - id: BLK-014
+    entry_type: scientific_finding
+    category: action_support
+    severity: HIGH
+    status: OPEN
+    owner: Sanjay
+    affected_checkpoints: [C08, C09, C10]
+    review_milestone: M_C08
+    description: "Omitting VolumeFlowRate_cw raises Tcw_returnPipe MAE by only +0.96% (+0.002527 K) yet collapses both-action support by -25.94% (1,060->785) via pure distance-only vetoes (44/44 LOW, 248/248 HIGH) caused by training-side support radius contraction (LOW 4.7887->2.7094, -43.4%; HIGH 4.9067->3.0009, -38.8%)."
+    evidence: [paper/evidence/C08.md, handoffs/C08.yaml]
+    resolution_criteria: "Validated support metric or regime-balanced training coverage approved before altering frozen support definitions."
+    proposed_resolution: "Retain H_omit_VolumeFlowRate_cw and document radius-contraction mechanism honestly in C09."
+    consequences_if_unresolved: "High abstention persists even where prediction accuracy barely changes."
+    restricted_alternative: "Preserve frozen Gate A support definitions and report distance-veto sensitivity explicitly."
+
+  - id: BLK-015
+    entry_type: scientific_finding
+    category: empirical_validation
+    severity: HIGH
+    status: OPEN
+    owner: Sameer
+    affected_checkpoints: [C08, C09, C10]
+    review_milestone: M_C08
+    description: "Own-target omission severely degrades MAE (Tcw_returnPipe +17.52%, Tcw_supply +39.56%, Tchw_supply +90.73%, dominated by exp_chi3_17863500) and wrong-channel omission under silent corruption spikes error (up to 1.0623 K, +0.8059 K vs degraded H0). Oracle-correct omission benefits 5/9 degraded fixtures (4/7 tune corruptions) but assumes unknown runtime fault identity."
+    evidence: [paper/evidence/C08.md, handoffs/C08.yaml]
+    resolution_criteria: "Runtime-observable fault identification or conservative disagreement-aware abstention validated without oracle labels."
+    proposed_resolution: "Treat oracle-correct omission strictly as an offline diagnostic upper bound in C09."
+    consequences_if_unresolved: "Runtime omission selection risks severe error amplification when the affected channel is misidentified."
+    restricted_alternative: "Evaluate multi-hypothesis disagreement and abstention without runtime single-diagnosis claims."
+
+c08_review:
+  milestone: M_C08
+  empirical: REAL_VERIFIED
+  evidence: paper/evidence/C08.md
+  updated: [BLK-003, BLK-014, BLK-015]
+  unchanged: [BLK-001, BLK-002, BLK-004, BLK-005, BLK-006, BLK-007, BLK-008, BLK-009, BLK-010, BLK-011, BLK-012, BLK-013]
+  focus: [BLK-001, BLK-002, BLK-003, BLK-005, BLK-013, BLK-014, BLK-015]
+  follow_up: "M_C08 complete. Gate A, controller readiness, and statistical calibration remain BLOCKED. Proceed to C09 only after PR #7 merge review, keeping all 8 hypotheses and zero-support windows."

@@ -1,0 +1,48 @@
+checkpoint: C08
+owner: Sameer
+reviewer: Sanjay
+branch: slot-03-sameer
+base_sha: f561dd3af0840292686cde94cc188238102dccf2
+reviewed_commit: 5a8f71f
+next_checkpoint: C09
+next_owner: Mukesh
+next_condition: "Start C09 after PR #7 is reviewed and merged. Preserve all 8 hypotheses and zero-support windows. Use correct omission only as an offline oracle."
+implementation_status: SOFTWARE_VERIFIED
+empirical_status: REAL_VERIFIED
+baseline_passed: 118
+c08_suite: {passed: 142, failed: 0, new: 24}
+synthetic_replay: PASS
+real_replay:
+  status: PASS
+  runs: [artifacts/c08_real_01, artifacts/c08_real_02]
+  runtime_s: [31.48140966599999, 29.442878082999925]
+  deterministic_outputs_matched: 32
+  differences: []
+  max_abs_metric_diff_k: 5.551115123125783e-17
+  calibration_files_opened: 0
+  fresh_reserved_files_opened: 0
+  excluded_files_opened: 0
+  environment: {os: macOS_arm64, python: "3.14.6", numpy: "2.5.5", pandas: "3.1.2", scikit_learn: "1.10.0", scipy: "1.18.1", PyYAML: "6.0.5", matplotlib: "3.11.2"}
+gate_a_status: BLOCKED
+gate_a_criterion_5: PARTIAL
+controller_research_readiness: BLOCKED
+statistical_calibration_readiness: BLOCKED
+upstream_permission: UNCONFIRMED
+mentor_signoff: PENDING
+final_evaluation: PENDING
+statistical_independence_verified: false
+calibration: {coverage: 0.95, minimum_independent_per_group: 40}
+model: {family: RidgeActionPredictor, alpha: 0.1, horizon_s: 300, hypotheses: 8}
+config_sha256: cd2df867a013cbbb1023ad23511a18f18bde8314771145aed4c5dba5a5aa222e
+split_sha256: 1f66d1d4d15a12d04f132982491c16e680535eaf2f7821345414d5451cc69201
+evidence: paper/evidence/C08.md
+review_milestone: M_C08
+tracked_sha256:
+  configs/c08.yaml: cd2df867a013cbbb1023ad23511a18f18bde8314771145aed4c5dba5a5aa222e
+  experiments/c08_figures.py: ef4b26dff559351b3676e0b34463f596394fd182638429f250f1e9e14141301b
+  experiments/c08_metrics.py: faad820c0fb7e6d5ee3d5789680bc2d05addc43fcce5ca0408fd6f9d94295a57
+  experiments/c08_train.py: 834e818c655a5d5d9341c90f92823da647216f072913af0806fb8ba5a2c5d006
+  experiments/c08_verify.py: 9640c7b9ab64e99852fe326666ed755f36f9783cc660f7c402330cbf2ec31f6d
+  models/subsets.py: 959fd05c66a7fb7d17459630899c9f171f36037ff9402f6a3681a00bb47c65e2
+  paper/evidence/C08.md: c5af039c57d4cc9586d20e2b38458a4a10b9ffd9f3ab1dfa3dcbceec4a4a97c2
+  tests/test_c08.py: 609811f5b6ed060bf778ffff24a5991e026985a6548519afd01bfc191311d9b2
