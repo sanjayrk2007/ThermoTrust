@@ -109,6 +109,8 @@ def load_c09_config(
     contract: Mapping[str, Any] | None = None,
 ) -> tuple[dict[str, Any], str]:
     """Load and validate frozen configs/c09.yaml along with its raw SHA-256."""
+    if digest(path) != "d9a560cfea4eeb2e06255d55d21e07a4cc503032b6fbd9630b79e4a8d1fa89a7":
+        raise MonitorConfigError("C09 rules changed. Review and freeze a new protocol before use.")
     raw_text = path.read_text(encoding="utf-8")
     cfg = yaml.safe_load(raw_text)
     if not isinstance(cfg, dict) or cfg.get("checkpoint") != "C09":
@@ -531,14 +533,14 @@ class CausalConsistencyMonitor:
         cmd_k = row.get(COMMAND)
         app_k = row.get("Tchws_set_CHI_applied")
 
-        clock_ok = math.isfinite(obs_t) and math.isfinite(act_t) and math.isclose(obs_t - act_t, step_s, abs_tol=dt_tol)
+        clock_ok = math.isfinite(obs_t) and math.isfinite(act_t) and math.isclose(obs_t - act_t, step_s, rel_tol=0, abs_tol=dt_tol)
         action_finite = (
             cmd_k is not None
             and app_k is not None
             and math.isfinite(float(cmd_k))
             and math.isfinite(float(app_k))
             and float(cmd_k) > 0.0
-            and math.isclose(float(cmd_k), float(app_k), abs_tol=float(self.cfg["residual_monitor"]["action_tolerance_k"]))
+            and math.isclose(float(cmd_k), float(app_k), rel_tol=0, abs_tol=float(self.cfg["residual_monitor"]["action_tolerance_k"]))
         )
 
         gap_detected = False
@@ -546,7 +548,7 @@ class CausalConsistencyMonitor:
         if self._last_obs_time_s is not None:
             if obs_t <= self._last_obs_time_s:
                 order_error = True
-            elif not math.isclose(obs_t - self._last_obs_time_s, step_s, abs_tol=dt_tol):
+            elif not math.isclose(obs_t - self._last_obs_time_s, step_s, rel_tol=0, abs_tol=dt_tol):
                 gap_detected = True
 
         if order_error:
@@ -588,23 +590,28 @@ class CausalConsistencyMonitor:
                 ev_avail = "UNAVAILABLE_GAP"
                 reasons.append("TIMESTAMP_GAP_RESET")
                 self._inconsistency_streak[h] = 0
-            elif not action_finite:
+            elif not action_finite or (
+                self._pending_x_by_h is not None and not math.isclose(
+                    float(self._pending_x_by_h[h][CANDIDATE_ACTION_COL].iloc[0]),
+                    float(cmd_k), rel_tol=0,
+                    abs_tol=float(self.cfg["residual_monitor"]["action_tolerance_k"]),
+                )
+            ):
                 ev_avail = "UNAVAILABLE_MISMATCH"
                 reasons.append("ACTION_ALIGNMENT_OR_INVALID_COMMAND")
                 self._inconsistency_streak[h] = 0
             elif (
                 self._pending_x_by_h is None
                 or self._pending_expected_target_s is None
-                or not math.isclose(obs_t, self._pending_expected_target_s, abs_tol=dt_tol)
+                or not math.isclose(obs_t, self._pending_expected_target_s, rel_tol=0, abs_tol=dt_tol)
             ):
                 ev_avail = "PENDING_STARTUP"
                 reasons.append("PENDING_STARTUP_WARMUP")
                 self._inconsistency_streak[h] = 0
             else:
                 # Pending forecast exists for exact target obs_t; score ONLY under actual logged cmd_k!
-                actual_u = float(cmd_k)  # type: ignore[arg-type]
                 x_prev = self._pending_x_by_h[h].copy(deep=True)
-                x_prev[CANDIDATE_ACTION_COL] = actual_u
+                actual_u = float(x_prev[CANDIDATE_ACTION_COL].iloc[0])
                 pred_df = self.bank[h].predict(x_prev)
                 prep = self.bank[h].preprocessor
                 assert prep is not None
@@ -691,8 +698,8 @@ class CausalConsistencyMonitor:
             # Verify buffer timestamps are strictly contiguous 300 s apart before allowing support/forecast
             t_buf = [float(r["obs_time_s"]) for r in self._history_buffer]
             buf_contiguous = (
-                math.isclose(t_buf[1] - t_buf[0], step_s, abs_tol=dt_tol)
-                and math.isclose(t_buf[2] - t_buf[1], step_s, abs_tol=dt_tol)
+                math.isclose(t_buf[1] - t_buf[0], step_s, rel_tol=0, abs_tol=dt_tol)
+                and math.isclose(t_buf[2] - t_buf[1], step_s, rel_tol=0, abs_tol=dt_tol)
             )
             if buf_contiguous:
                 next_x_by_h: dict[str, pd.DataFrame] = {}
@@ -730,7 +737,8 @@ class CausalConsistencyMonitor:
                 )
                 self._pending_origin_s = obs_t
                 self._pending_expected_target_s = obs_t + step_s
-                self._pending_x_by_h = next_x_by_h
+                # A placeholder candidate permits a support query, never residual scoring.
+                self._pending_x_by_h = next_x_by_h if next_logged_action_k is not None else None
                 self._pending_imputed_by_h = next_imp_by_h
 
         return {
@@ -813,12 +821,12 @@ def run_causal_episode_monitor(
         can_vectorize = bool(
             np.isfinite(obs_t).all()
             and np.isfinite(act_t).all()
-            and np.allclose(obs_t - act_t, step_s, atol=dt_tol)
-            and np.allclose(np.diff(obs_t), step_s, atol=dt_tol)
+            and np.allclose(obs_t - act_t, step_s, rtol=0, atol=dt_tol)
+            and np.allclose(np.diff(obs_t), step_s, rtol=0, atol=dt_tol)
             and np.isfinite(cmd).all()
             and np.isfinite(app).all()
             and (cmd > 0.0).all()
-            and np.allclose(cmd, app, atol=act_tol)
+            and np.allclose(cmd, app, rtol=0, atol=act_tol)
         )
         if "source_window_id" in obs_frame.columns and set(obs_frame["source_window_id"].astype(str).unique()) != {wid}:
             raise MonitorRuntimeError(f"Window boundary mismatch in {eid}")

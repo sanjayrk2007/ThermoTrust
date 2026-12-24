@@ -12,7 +12,9 @@ import pandas as pd
 
 from experiments.c05_split import digest
 from models.hypotheses import HYPOTHESES, PLAUSIBILITY_STATUSES
-from models.monitor import DEFAULT_C09_CONFIG
+from models.monitor import DEFAULT_C09_CONFIG, TrainDerivedRules, load_c09_config
+from experiments.c05_split import checked
+from models.quality_fixtures import load_and_validate_quality_manifest
 
 REQUIRED_FILES: tuple[str, ...] = (
     "rules_manifest.json",
@@ -34,6 +36,55 @@ def _sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def _reconstruct(orig, reasons, fixtures=False):
+    keys = (["fixture_id"] if fixtures else []) + [
+        "split", "episode_id", "source_window_id", "origin_s", "target_s"]
+    for df, flags in (
+        (orig, ["common_low_supported", "common_high_supported", "common_any_supported",
+                "common_both_supported", "abstention_signal", "h0_excluded", "any_alarm_active", "ambiguity"]),
+        (reasons, ["low_supported", "high_supported", "alarm_active", "retained",
+                   "logged_supported", "support_unknown"]),
+    ):
+        if df[keys + flags].isna().any().any() or any(df[c].dtype != bool for c in flags):
+            raise ValueError("Null key or non-boolean monitor flags")
+        if not (df.target_s - df.origin_s).eq(300).all():
+            raise ValueError("Bad forecast horizon")
+    if orig.duplicated(keys).any() or reasons.duplicated(keys + ["hypothesis"]).any():
+        raise ValueError("Duplicate monitor records")
+    if len(reasons) != len(orig)*8 or not reasons.hypothesis.isin(HYPOTHESES).all():
+        raise ValueError("Incomplete hypothesis set")
+    o = orig.set_index(keys).sort_index()
+    group = reasons.groupby(keys)
+    if not group.size().eq(8).all() or not group.size().index.equals(o.index):
+        raise ValueError("Origin and reason keys disagree")
+    active = reasons.retained
+    available = reasons.low_supported | reasons.high_supported
+    status = pd.Series("INCOMPATIBLE", index=reasons.index)
+    status[active] = "UNCERTAIN"
+    valid = active & reasons.evidence_availability.eq("VALID")
+    status[valid & available] = "PLAUSIBLE_SUPPORTED"
+    status[valid & ~available] = "PLAUSIBLE_UNSUPPORTED"
+    if not status.eq(reasons.plausibility_status).all():
+        raise ValueError("Invalid hypothesis status")
+    n = group.retained.sum()
+    def common(column):
+        return n.gt(0) & reasons.assign(ok=~active | reasons[column]).groupby(keys).ok.all()
+    low, high = common("low_supported"), common("high_supported")
+    outcome = pd.Series("NO_COMMON_SUPPORTED_ACTION", index=o.index)
+    outcome[n.eq(0)] = "NO_RETAINED_HYPOTHESIS"
+    outcome[low] = "SINGLE_CANDIDATE_LOW_SUPPORTED"
+    outcome[high] = "SINGLE_CANDIDATE_HIGH_SUPPORTED"
+    outcome[low & high] = "BOTH_CANDIDATES_SUPPORTED"
+    expected = dict(retained_count=n, common_low_supported=low, common_high_supported=high,
+                    common_both_supported=low & high, common_any_supported=low | high,
+                    manager_outcome=outcome, abstention_signal=~(low | high),
+                    any_alarm_active=group.alarm_active.any(), ambiguity=n.gt(1),
+                    h0_excluded=~reasons[reasons.hypothesis.eq("H0_full")].set_index(keys).retained)
+    for col, values in expected.items():
+        if not o[col].eq(values.reindex(o.index)).all():
+            raise ValueError(f"Reconstruction mismatch for {col}")
+
+
 def verify_single_run(out_dir: Path, *, config_path: Path = DEFAULT_C09_CONFIG) -> dict[str, Any]:
     """Independently reconstruct C09 statuses, counts, and invariants from saved CSV/JSON logs."""
     missing = [f for f in REQUIRED_FILES if not (out_dir / f).is_file()]
@@ -53,40 +104,32 @@ def verify_single_run(out_dir: Path, *, config_path: Path = DEFAULT_C09_CONFIG) 
     if rules_manifest["rules_sha256"] != agg["rules_sha256"]:
         raise ValueError("Frozen rules_sha256 mismatch between rules_manifest and aggregate_metrics.")
 
-    # Reconstruct manager outcomes and intersection invariants directly from per_origin_reason_log.csv
-    if len(reason_df) != len(origin_df) * len(HYPOTHESES):
-        raise ValueError(
-            f"Row count mismatch between reason_log ({len(reason_df)}) and 8 * origin_decisions ({len(origin_df) * 8})"
-        )
-
-    for (eid, origin_s), grp in reason_df.groupby(["episode_id", "origin_s"], sort=False):
-        if len(grp) != 8 or set(grp["hypothesis"]) != set(HYPOTHESES):
-            raise ValueError(f"Origin ({eid}, {origin_s}) missing all 8 hypotheses.")
-        retained = grp[grp["retained"].astype(bool)]
-        if len(retained) == 0:
-            exp_low = False
-            exp_high = False
-            exp_outcome = "NO_RETAINED_HYPOTHESIS"
-        else:
-            exp_low = bool(retained["low_supported"].astype(bool).all())
-            exp_high = bool(retained["high_supported"].astype(bool).all())
-            if exp_low and exp_high:
-                exp_outcome = "BOTH_CANDIDATES_SUPPORTED"
-            elif exp_low:
-                exp_outcome = "SINGLE_CANDIDATE_LOW_SUPPORTED"
-            elif exp_high:
-                exp_outcome = "SINGLE_CANDIDATE_HIGH_SUPPORTED"
-            else:
-                exp_outcome = "NO_COMMON_SUPPORTED_ACTION"
-
-        orig_row = origin_df[(origin_df["episode_id"] == eid) & (origin_df["origin_s"] == origin_s)].iloc[0]
-        if (
-            bool(orig_row["common_low_supported"]) != exp_low
-            or bool(orig_row["common_high_supported"]) != exp_high
-            or str(orig_row["manager_outcome"]) != exp_outcome
-            or int(orig_row["retained_count"]) != int(len(retained))
-        ):
-            raise ValueError(f"Independent reconstruction mismatch at ({eid}, {origin_s}).")
+    contract, specs, _ = checked()
+    load_c09_config(config_path, contract=contract)
+    rules = TrainDerivedRules(**rules_manifest["rules"])
+    if (rules.with_hash().rules_sha256 != rules_manifest["rules_sha256"]
+            or rules.rules_sha256 != rules_manifest["rules_sha256"]
+            or rules.config_sha256 != digest(config_path)):
+        raise ValueError("Corrupt frozen rules")
+    runtime = json.loads((out_dir / "runtime.json").read_text())
+    tier = "SYNTHETIC_ONLY" if runtime["synthetic"] else "EXPLORATORY_REAL_DEV"
+    if rules_manifest["evidence_tier"] != tier or agg["evidence_tier"] != tier:
+        raise ValueError("Evidence tier mismatch")
+    _reconstruct(origin_df, reason_df)
+    fixture_reasons = pd.read_csv(out_dir / "fixture_reason_log.csv")
+    _reconstruct(fixture_df, fixture_reasons, fixtures=True)
+    expected = set(contract["episode_ids"]["tune"])
+    if (set(origin_df.episode_id) != expected or not origin_df.split.eq("tune").all()
+            or not origin_df.groupby("episode_id").size().eq(285).all()
+            or not origin_df.episode_id.map(lambda eid: specs[eid]["source_window_id"]).eq(origin_df.source_window_id).all()):
+        raise ValueError("Unexpected tune membership")
+    fixtures = load_and_validate_quality_manifest(Path("data/quality_manifest.yaml"))["fixtures"]
+    for fx in fixtures:
+        part = fixture_df[fixture_df.fixture_id.eq(fx.fixture_id)]
+        if len(part) != 285 or not part.episode_id.eq(fx.source_episode_id).all() or not part.split.eq(fx.split).all():
+            raise ValueError("Unexpected fixture membership")
+    if sorted(win_df.source_window_id) != sorted(contract["source_window_ids"]["tune"]):
+        raise ValueError("Incorrect tune windows")
 
     # Reconstruct aggregate counts
     ct = agg["clean_tune"]

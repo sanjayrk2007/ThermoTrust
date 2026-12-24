@@ -176,6 +176,8 @@ Real-data runs `artifacts/c08_real_01` (`31.48 s`) and `artifacts/c08_real_02` (
 
 ---
 
-## C09 · Mukesh (`SOFTWARE_VERIFIED`; real audit `PENDING_SANJAY_LOCAL_EXECUTION`)
+## C09 · Mukesh (`SOFTWARE_VERIFIED`; real replay verified)
 
 Implemented causal consistency monitor and 8-hypothesis manager ([configs/c09.yaml](../../configs/c09.yaml) SHA-256 `d9a560cfea4eeb2e06255d55d21e07a4cc503032b6fbd9630b79e4a8d1fa89a7`, [models/monitor.py](../../models/monitor.py), [models/hypotheses.py](../../models/hypotheses.py), [experiments/c09_monitor.py](../../experiments/c09_monitor.py), [experiments/c09_verify.py](../../experiments/c09_verify.py), [tests/test_c09.py](../../tests/test_c09.py)). Derived residual scales and persistence rules strictly via 5-fold grouped OOF over the 26 `train` source windows (`rules_sha256: 41a6d184a3f3fbcf8def00ef0952f021a290fc8fb8ad7ad30a16c3aaf1e88ce7` in synthetic validation). Synthetic runs `artifacts/c09_synthetic_01` vs `artifacts/c09_synthetic_02` matched bitwise across 11 deterministic outputs (`mismatches: []`), with `0/14,820` train and `0/4,560` tune false alarms/exclusions, dynamic tune matching static counts (`1,599` both / `3,584` any), `10/10` fixture pre-event equality, and `100%` post-onset true-hypothesis retention (`59.78%` `H0` exclusion on `qf_c06_frozen_tune_05`; out-of-range offsets/drifts flagged `DIAGNOSTIC_ONLY` with `81.94–100%` alarms and `96.53–100%` abstention, logged as `BLK-016`). Gate A, controller readiness, calibration, and Gate B sign-off remain **BLOCKED/PENDING**. See [C09 evidence](../evidence/C09.md) and [Gate B checklist](../gate_B_checklist.md).
+
+Real development replay matched on 11 outputs. H0 alarmed at 65/4,560 clean origins. All eight hypotheses remained retained. Support abstention stayed at 2,238/4,560. BLK-016 stays open pending active-event review.

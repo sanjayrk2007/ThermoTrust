@@ -60,7 +60,7 @@ This directory holds tracked, lightweight research documentation and run-level e
 
 ## C09 · Consistency monitor & hypothesis manager (`PASS_SYNTHETIC`)
 
-[C09 evidence](evidence/C09.md) and [Gate B checklist](gate_B_checklist.md) cover `configs/c09.yaml`, `models/monitor.py`, `models/hypotheses.py`, `experiments/c09_monitor.py`, `experiments/c09_verify.py`, and `tests/test_c09.py`. Real C04/C08 audit (`artifacts/c09_real_01`) remains `PENDING_SANJAY_LOCAL_EXECUTION`; Gate A, controller readiness, calibration, and Gate B sign-off remain **BLOCKED/PENDING**.
+[C09 evidence](evidence/C09.md) and [Gate B checklist](gate_B_checklist.md) cover `configs/c09.yaml`, `models/monitor.py`, `models/hypotheses.py`, `experiments/c09_monitor.py`, `experiments/c09_verify.py`, and `tests/test_c09.py`. Real C04/C08 audit (`artifacts/c09_real_01`) matched across 11 deterministic outputs; Gate A, controller readiness, calibration, and Gate B sign-off remain **BLOCKED/PENDING**.
 
 ## C08 · Forecasting audit (`REAL_VERIFIED`)
 

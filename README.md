@@ -6,7 +6,7 @@ Imagine the water returning from a chiller suddenly looks warmer. The plant may 
 
 [Results](#what-we-found) · [Run a demo](#run-a-demo) · [Research evidence](paper/README.md) · [Open questions](paper/blocker_registry.md) · [Team handoff](HANDOFF.md)
 
-> **Research status · C08 verified on simulator data.** C09 will test which sensor explanations remain plausible. Gate A is blocked. The project does not operate a cooling plant or certify safe actions.
+> **Research status · C09 replay verified.** All eight explanations remained plausible or uncertain on clean tuning data. Gate A is blocked. The project does not operate a cooling plant or certify safe actions.
 
 ## How it works
 
@@ -67,7 +67,7 @@ Even with the affected sensor identified offline, omitting it improved condenser
 
 ## What remains open
 
-- **C09 — Mukesh.** Consistency monitor and hypothesis manager (`configs/c09.yaml`, `models/monitor.py`, `models/hypotheses.py`) software-verified synthetically; real `c08_real_01` audit pending Sanjay's local run. Gate B sign-off **PENDING**.
+- **C09 — Mukesh.** Consistency monitor and hypothesis manager (`configs/c09.yaml`, `models/monitor.py`, `models/hypotheses.py`) replayed twice. [Results](paper/evidence/C09.md) show 65 H0 alarm origins and no clean exclusions across 4,560 origins. Gate B sign-off **PENDING**.
 - **C10 — Sanjay.** Assess interval calibration after the C09 review. The current split has nine clean calibration windows and no degraded ones. The plan requires 40 independent episodes per group.
 - **Control remains blocked.** Operating limits, an independent fallback, and upstream permissions remain unresolved. The 30 °C analysis is exploratory. Two tuning windows lacked common support throughout.
 

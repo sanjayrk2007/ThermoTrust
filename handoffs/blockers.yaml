@@ -253,16 +253,16 @@ blockers:
     owner: Mukesh
     affected_checkpoints: [C09, C10]
     review_milestone: M_C10
-    description: "Under C09 frozen rule require_logged_support_for_exclusion=true, large corruptions or Q3 out-of-distribution shifts push logged actions out of training support, classifying residuals as DIAGNOSTIC_ONLY (alarming + abstaining without unvalidated hypothesis exclusion). Real-data C09 monitor audit on artifacts/c08_real_01 remains PENDING_SANJAY_LOCAL_EXECUTION."
+    description: "Only 410/4560 clean H0 origins had valid exclusion evidence. All eight hypotheses remained retained."
     evidence: [configs/c09.yaml, paper/evidence/C09.md, paper/gate_B_checklist.md]
-    resolution_criteria: "Real-data C09 execution by Sanjay confirming clean Q3 false-alarm rates and justified out-of-support exclusion vs diagnostic-only policy."
-    proposed_resolution: "Execute c09_monitor and c09_verify against artifacts/c08_real_01 on Mac prior to C10."
-    consequences_if_unresolved: "Real-data dynamic retention, exclusion, and abstention rates remain unverified beyond synthetic validation."
-    restricted_alternative: "Report C09 monitor logic as software-verified synthetically while withholding empirical real-data claims."
+    resolution_criteria: "Review active-event detection, false exclusion and delayed exclusion under frozen rules."
+    proposed_resolution: "Run the paired fixture audit on existing C09 logs."
+    consequences_if_unresolved: "True-hypothesis retention alone cannot establish fault discrimination."
+    restricted_alternative: "Report diagnostic alarms and abstention only."
 
 c09_review:
   milestone: C09_GATE_B_PREP
-  empirical: PENDING_SANJAY_LOCAL_EXECUTION
+  empirical: REAL_REPLAY_VERIFIED
   evidence: paper/evidence/C09.md
   added: [BLK-016]
   unchanged: [BLK-001, BLK-002, BLK-003, BLK-004, BLK-005, BLK-006, BLK-007, BLK-008, BLK-009, BLK-010, BLK-011, BLK-012, BLK-013, BLK-014, BLK-015]

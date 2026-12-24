@@ -429,3 +429,40 @@ def test_c09_end_to_end_synthetic_determinism_and_verify(c09_env, tmp_path: Path
     rules_path.write_text(json.dumps(rp), encoding="utf-8")
     with pytest.raises(ValueError, match="rules_sha256 mismatch"):
         verify_single_run(tampered_dir)
+
+
+def test_c09_reject_unfrozen_rule_change(tmp_path):
+    path = tmp_path / "changed.yaml"
+    path.write_text(Path("configs/c09.yaml").read_text().replace("persistence_steps: 3", "persistence_steps: 1"))
+    with pytest.raises(MonitorConfigError):
+        load_c09_config(path)
+
+
+def test_c09_pending_command_alignment(c09_env):
+    eid = c09_env["train_ids"][0]
+    ctx = dict(episode_id=eid, source_window_id=c09_env["specs"][eid]["source_window_id"])
+    mon = CausalConsistencyMonitor(**{k: c09_env[k] for k in ("bank", "support_models", "rules", "cfg")})
+    rows = c09_env["frames"][eid].iloc[:4].to_dict("records")
+    for scheduled, expected in [(None, "PENDING_STARTUP"), (rows[3][COMMAND]+0.001, "UNAVAILABLE_MISMATCH")]:
+        mon.reset(**ctx)
+        for row in rows[:3]:
+            mon.observe_step(row, **ctx, next_logged_action_k=scheduled)
+        step = mon.observe_step(rows[3], **ctx)
+        assert all(e.evidence_availability == expected for e in step["evidence_by_h"].values())
+
+
+def test_c09_logs_reject_malformed_flags_and_keys():
+    from experiments.c09_verify import _reconstruct
+    key = dict(episode_id="ep", source_window_id="w", split="tune", origin_s=0, target_s=300)
+    decisions = pd.DataFrame([dict(**key, common_low_supported=True, common_high_supported=True,
+        common_any_supported=True, common_both_supported=True, abstention_signal=False,
+        h0_excluded=False, any_alarm_active=False, ambiguity=True, retained_count=8,
+        manager_outcome="BOTH_CANDIDATES_SUPPORTED")])
+    reasons = pd.DataFrame([dict(**key, hypothesis=h, low_supported=True, high_supported=True,
+        alarm_active=False, retained=True, logged_supported=True, support_unknown=False,
+        evidence_availability="VALID", plausibility_status="PLAUSIBLE_SUPPORTED") for h in HYPOTHESES])
+    _reconstruct(decisions, reasons)
+    for bad in (reasons.assign(low_supported="False"), reasons.assign(high_supported=np.nan),
+                reasons.assign(source_window_id="wrong"), pd.concat([reasons, reasons.iloc[:1]])):
+        with pytest.raises(ValueError):
+            _reconstruct(decisions, bad)

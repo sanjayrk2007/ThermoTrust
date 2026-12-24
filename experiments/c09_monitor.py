@@ -415,6 +415,8 @@ def run_c09(
 ) -> dict[str, Any]:
     """Execute complete C09 monitor audit cleanly."""
     t0 = time.perf_counter()
+    if bank_dir and (out_dir.resolve() == bank_dir.resolve() or bank_dir.resolve() in out_dir.resolve().parents):
+        raise ValueError("Keep C08 bank read-only")
     if out_dir.exists() and not overwrite:
         raise FileExistsError(f"Output directory {out_dir} already exists; use a fresh path or --overwrite.")
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -443,6 +445,9 @@ def run_c09(
     c08_cfg = yaml.safe_load(C08_CONFIG.read_text(encoding="utf-8"))
     frames, provenance = load_c08_inputs(specs, c08_cfg, synthetic)
 
+    if bank_manifest["provenance"] != provenance:
+        raise ValueError("C08 bank and input provenance disagree")
+
     # Separate train and tune specs/episodes
     train_ids = sorted(k for k, s in specs.items() if s["split"] == "train")
     tune_ids = sorted(k for k, s in specs.items() if s["split"] == "tune")
@@ -468,7 +473,9 @@ def run_c09(
     static_ref = compute_static_all_eight_reference(tune_eps_by_h, bank, support_models, cfg["actions_k"])
     if not synthetic:
         if (
-            static_ref["common_low"] != 2312
+            {wid for wid, r in static_ref["by_window"].items() if r["common_at_least_one"] == 0}
+            != {"exp_chi3_17863500", "exp_chi5_17172300"}
+            or static_ref["common_low"] != 2312
             or static_ref["common_high"] != 795
             or static_ref["common_both"] != 785
             or static_ref["common_at_least_one"] != 2322
@@ -483,6 +490,7 @@ def run_c09(
         "evidence_tier": "SYNTHETIC_ONLY" if synthetic else "EXPLORATORY_REAL_DEV",
         "config_sha256": cfg_sha,
         "rules_sha256": rules.rules_sha256,
+        "bank_manifest_sha256": digest(bank_dir / "model_bank_manifest.json"),
         "c08_bank_config_sha256": bank_manifest["config_sha256"],
         "physics_check_specs": PHYSICS_CHECK_SPECS,
         "rules": rules.to_dict(),
@@ -579,7 +587,10 @@ def run_c09(
             sub_o = f_orig.loc[mask]
             n_o = int(len(sub_o))
             if n_o == 0:
-                return {"origins": 0, "h0_alarm_rate": 0.0, "h0_exclusion_rate": 0.0, "true_retention_rate": 1.0, "abstention_rate": 0.0, "mean_retained_count": 8.0, "common_both": 0}
+                return dict(origins=0, h0_alarm_rate=None, h0_exclusion_rate=None,
+                            true_retention_rate=None, true_excluded_origins=0,
+                            abstention_rate=None, mean_retained_count=None,
+                            common_low=0, common_high=0, common_both=0, common_any=0)
             sub_r = f_rsn.loc[f_rsn["origin_step_idx"].isin(sub_o["origin_step_idx"])]
             sub_h0 = sub_r[sub_r["hypothesis"] == "H0_full"]
             sub_tr = sub_r[sub_r["hypothesis"] == true_h]
@@ -660,7 +671,7 @@ def run_c09(
         "explanation": (
             "Zero clean tune hypotheses excluded under frozen training-derived OOF rule -> dynamic C09 preserves all 8 hypotheses and reproduces exact static C08 support."
             if (tune_rsn_df["retained"].all())
-            else "Non-zero exclusions on clean tune shifted support; inspect excluded_hypotheses counts."
+            else "Non-zero exclusions on clean tune; compare static and dynamic masks; inspect excluded_hypotheses counts."
         ),
     }
 
@@ -671,12 +682,14 @@ def run_c09(
             "flow_omission_retained_tune_origins": int(flow_tune_rows["retained"].sum()),
             "flow_omission_total_tune_origins": int(len(flow_tune_rows)),
             "flow_omission_unique_vetoes_static": static_ref["flow_omission_unique_vetoes"],
-            "forecast_availability_tune": 1.0,
+            "forecast_availability_tune": float(np.mean([
+                np.isfinite(bank[h].predict(ep.x).to_numpy()).all(axis=1).mean()
+                for h in HYPOTHESES for ep in tune_eps_by_h[h]
+            ])),
             "both_candidate_common_support_rate_tune": dyn_both / len(tune_orig_df),
-            "finding": (
-                "C09 preserves H_omit_VolumeFlowRate_cw rather than dropping it without validated flow-fault inconsistency; "
-                "therefore C09 does NOT artificially inflate 17.21% both-candidate support on clean Q3 regimes."
-            ),
+            "static_both_count": static_ref["common_both"],
+            "dynamic_both_count": dyn_both,
+            "flow_excluded_origins": int((~flow_tune_rows["retained"]).sum()),
         },
         "BLK-015": {
             "oracle_best_vs_h0_counts_intentional_tune": {
@@ -696,7 +709,7 @@ def run_c09(
                     "true_hypothesis": f["true_hypothesis"],
                     "h0_mae_k": f["degraded_Tcw_returnPipe_mae_k"]["H0_full"],
                     "true_h_mae_k": f["degraded_Tcw_returnPipe_mae_k"][f["true_hypothesis"]],
-                    "worst_wrong_h_mae_k": max(f["degraded_Tcw_returnPipe_mae_k"].values()),
+                    "worst_wrong_h_mae_k": max(v for h, v in f["degraded_Tcw_returnPipe_mae_k"].items() if h not in ("H0_full", f["true_hypothesis"])),
                     "post_onset_true_retained_rate": f["post_onset"]["true_retention_rate"],
                     "post_onset_h0_exclusion_rate": f["post_onset"]["h0_exclusion_rate"],
                 }

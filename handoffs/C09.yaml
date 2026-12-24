@@ -7,14 +7,15 @@ base_sha: "f71ec4d"
 pr7_merge_sha: "88a89a27d995df500f6dad88ee0485fbdf2e0918"
 next_checkpoint: C10
 next_owner: Sanjay
-next_condition: "Sanjay reviews C09 PR and runs c09_monitor/c09_verify against private local artifacts/c08_real_01 on Mac before C10 calibration."
+next_condition: "Review paired fault timing and sign Gate B separately. BLK-004 remains open."
 mentor: Prof. T. S. Pradeep Kumar
 sign_off: PENDING
 
 implementation_status: SOFTWARE_VERIFIED
-empirical_status: PENDING_SANJAY_LOCAL_EXECUTION
+empirical_status: REAL_REPLAY_VERIFIED
 baseline_passed: 142
-c09_suite: {passed: 12, failed: 0}
+original_c09_suite: {passed: 12, failed: 0}
+review_c09_suite: {tests: 15, scope: software_only}
 gate_a_status: BLOCKED
 gate_b_checklist: paper/gate_B_checklist.md
 gate_b_sign_off: PENDING
@@ -64,8 +65,8 @@ frozen_api_for_sanjay:
     - experiments/c09_verify.py
 
 commands:
-  synthetic_run_1: "python -m experiments.c09_monitor --synthetic --bank artifacts/c09_synthetic_01/synthetic_c08_bank --out artifacts/c09_synthetic_01 --overwrite"
-  synthetic_run_2: "python -m experiments.c09_monitor --synthetic --bank artifacts/c09_synthetic_01/synthetic_c08_bank --out artifacts/c09_synthetic_02 --overwrite"
+  synthetic_run_1: "python -m experiments.c09_monitor --synthetic --out artifacts/c09_synthetic_01"
+  synthetic_run_2: "python -m experiments.c09_monitor --synthetic --bank artifacts/c09_synthetic_01/synthetic_c08_bank --out artifacts/c09_synthetic_02"
   synthetic_verify: "python -m experiments.c09_verify artifacts/c09_synthetic_01 artifacts/c09_synthetic_02"
   real_run_1: "python -m experiments.c09_monitor --bank artifacts/c08_real_01 --out artifacts/c09_real_01"
   real_run_2: "python -m experiments.c09_monitor --bank artifacts/c08_real_01 --out artifacts/c09_real_02"
@@ -103,8 +104,31 @@ synthetic_replay:
     matplotlib: "3.11.2"
 
 real_replay:
-  status: PENDING_SANJAY_LOCAL_EXECUTION
-  reason: "Private local C04/C08 artifacts (artifacts/c04_expanded_01_resumed, artifacts/c08_real_01) are absent on Mukesh's machine."
+  status: REAL_REPLAY_VERIFIED
+  tier: EXPLORATORY_REAL_DEV
+  rules_sha256: "de0c7a481739d7f223032805d34e532f7d3472fb155d7159f79c9bf0f86f6002"
+  matched_outputs: 11
+  tune_origins: 4560
+  h0_alarm_origins: 65
+  any_alarm_origins: 82
+  h0_valid_origins: 410
+  clean_exclusions: 0
+  common_both: 785
+  common_any: 2322
+  abstention: 2238
+  post_onset_intentional_true_exclusions: 0
+  post_onset_intentional_origins: 1421
+  active_event_review:
+    scope: intentional_tune_only
+    fixture_count: 7
+    origins: 509
+    h0_alarm_clean: 10
+    h0_alarm_injected: 10
+    h0_alarm_new: 0
+    any_exclusion_origins: 0
+    common_any_clean: 209
+    common_any_injected: 117
+    fault_discrimination_validated: false
 
 blocker_review:
   milestone: C09_GATE_B_PREP
@@ -115,10 +139,11 @@ blocker_review:
 
 tracked_sha256:
   configs/c09.yaml: "d9a560cfea4eeb2e06255d55d21e07a4cc503032b6fbd9630b79e4a8d1fa89a7"
-  models/monitor.py: "542a69296af9dbfe44cf164d7efd7553839e7073af1218bef3c3b154f8937414"
+  models/monitor.py: "6626b83ad370e8e025dcddd31000d0e45c342ecabdf9a62b4c3adfacafd19da3"
   models/hypotheses.py: "efee53b0194ee5ffdb375ee8407dc0cae3d594e738de73c66c4027314ad67185"
-  experiments/c09_monitor.py: "9858802c574d5a8cbdc597fb6e224006b28f0ef87ad4195c129317a39d3920bc"
-  experiments/c09_verify.py: "d49d1b92301f85c2d92d37763cf506326172211073974171a25b43033e7e4ddc"
-  tests/test_c09.py: "86892878fcb3646c9b8ed05da2ebfa6d472c6c9407b537156279497b693dfb61"
-  paper/gate_B_checklist.md: "482d36500dd54444cdc675a871f8659268675cb5f99df44ad897409981005dca"
-  paper/evidence/C09.md: "903219712bb1d583473d94e640f12af8c809a32ea570b8d01de65dc4539f0e44"
+  experiments/c09_monitor.py: "2331818189678238eb24d301ddfd764dd850fccb95f3ea845f7b95f1bc788ea1"
+  experiments/c09_verify.py: "9bd86958fb604899521121115a7421e6b3cf3c729895c3741b4699f7a5c8e4fb"
+  tests/test_c09.py: "f47ed4de8dbd236cf7da4419b30e92b6dd1db708c47dbd617f61bf6eea489a48"
+  paper/gate_B_checklist.md: "b2b79c7a0ed47f30b4392c54ed91071e9299ac5262abe0619032dd930da00792"
+  paper/evidence/C09.md: "88eb937a0578c44df0b7eaaeef913d51d74899b97bdbda4b152b031c5734b3d3"
+  experiments/c09_fixture_audit.py: "e2119070b07e63e3d3c8ff566967e4e9f941dbbb85e72cac11be1326cdd76ba6"
