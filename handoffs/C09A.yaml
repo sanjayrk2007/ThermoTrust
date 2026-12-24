@@ -1,0 +1,59 @@
+checkpoint: C09A
+previous_checkpoint: C09
+branch: slot-02-mukesh
+existing_pr: "#8"
+evidence_tier: EXPLORATORY_REAL_DEV
+protocol: configs/c09a_protocol.yaml
+protocol_sha256: ee86e45354327d874149a13f6318256618c511c4f0336fba6f25b43cd6a18a44
+c09_config_sha256: d9a560cfea4eeb2e06255d55d21e07a4cc503032b6fbd9630b79e4a8d1fa89a7
+c09_rules_sha256: de0c7a481739d7f223032805d34e532f7d3472fb155d7159f79c9bf0f86f6002
+c09a_rules_sha256: 2b70aebd27b7c35b3e4579b42f433cd0907d0d7756d702d44474adc4e2e2e0d3
+
+governance:
+  gate_a_status: BLOCKED
+  gate_b_status: PENDING
+  controller_readiness: BLOCKED
+  statistical_calibration_readiness: BLOCKED
+  upstream_permission: UNCONFIRMED
+  final_evaluation: PENDING
+  c10_patches_applied: false
+
+real_replay:
+  status: REAL_REPLAY_VERIFIED
+  runs: [artifacts/c09a_real_01, artifacts/c09a_real_02]
+  compared_files: 20
+  mismatches: []
+  reproducible: true
+  clean_tune_origins: 4560
+  active_fixture_origins: 509
+  calibration_files_opened: 0
+  fresh_reserved_files_opened: 0
+  excluded_files_opened: 0
+
+key_findings:
+  scale_estimator_distinction: "C09 implements 1.4826 * median_w(median_i(|r_i|)) around zero, NOT classical MAD around the median (+11.2% to +21.4% wider)."
+  threshold_exact_reconstruction_diff: 0.0
+  autoregressive_cancellation_median:
+    qf_c06_offset_tune_03_Tcw_returnPipe: 0.9919425698184569
+    qf_c06_frozen_tune_05_Tcw_supply: 0.9220746540913787
+  methods_summary:
+    M0_frozen_c09: {clean_alarms: 65, active_incremental: 0, fixtures_detected: 0, active_exclusions: 0}
+    M1_channel_specific: {clean_alarms: 45, active_incremental: 1, fixtures_detected: 1, role: diagnostic_only}
+    M2_omit_one_cross_pred: {clean_alarms: 45, active_incremental: 256, fixtures_detected: 5, role: diagnostic_only}
+    M3_ewma_signed: {clean_alarms: 57, active_incremental: 3, fixtures_detected: 1, role: diagnostic_only}
+    M4_cusum_two_sided: {clean_alarms: 0, active_incremental: 0, fixtures_detected: 0, role: diagnostic_only}
+    M5_support_stratified: {clean_valid: 410, active_valid: 53, role: diagnostic_only}
+  non_temperature_gap: "M2 missed dropout_tune_01 (Mchw) and spike_tune_06 (Mchw) because non-temperature sensors are not predicted targets in C08."
+
+commands:
+  real_run_1: "python -m experiments.c09a_diagnostics --bank artifacts/c08_real_01 --baseline artifacts/c09_review_JW3Jt6/run1 --out artifacts/c09a_real_01"
+  real_run_2: "python -m experiments.c09a_diagnostics --bank artifacts/c08_real_01 --baseline artifacts/c09_review_JW3Jt6/run1 --out artifacts/c09a_real_02"
+  real_verify: "python -m experiments.c09a_verify artifacts/c09a_real_01 artifacts/c09a_real_02"
+
+tracked_sha256:
+  configs/c09a_protocol.yaml: ee86e45354327d874149a13f6318256618c511c4f0336fba6f25b43cd6a18a44
+  models/monitor_diagnostics.py: 8abbbea72e5e79707dfb67a6db8fbb18b71502ea49a988f4f826dda0561f0a46
+  experiments/c09a_diagnostics.py: 9bb9db550a7a3fd0d09a6d49d55e46c8e061273d4d8f42dcd05385e8b24dccca
+  experiments/c09a_verify.py: 4465346691d173112fbb58e141fdf98f9ff7de367e6c234810afba2413efab97
+  tests/test_c09a.py: 1c9df22cc6abe5ed49279482f1e6201a3199fc1357d0b8e434f2210d4d7d9d3c
+  paper/evidence/C09A.md: 2a1375e0a1f11a6724c18a1c7df3b7ebbdcf0331ee71c1f98fa27200aa205be6

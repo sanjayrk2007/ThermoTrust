@@ -1,0 +1,239 @@
+checkpoint: C09A
+schema_version: "1.0"
+title: "Residual Sensitivity and Hypothesis Discrimination Audit"
+status: EXPLORATORY_DIAGNOSTIC_PROTOCOL
+model_family: ridge_arx_linear
+alpha: 0.1
+fit_intercept: true
+horizon_s: 300
+communication_interval_s: 300
+targets: [Tcw_returnPipe, Tcw_supply, Tchw_supply]
+actions_k: [285.95, 286.15]
+hypotheses:
+  - H0_full
+  - H_omit_Tchw_supply
+  - H_omit_Tcw_supply
+  - H_omit_Tcw_returnPipe
+  - H_omit_VolumeFlowRate_cw
+  - H_omit_Twb_outside
+  - H_omit_Mchw
+  - H_omit_Tchw_r
+
+frozen_contracts:
+  split_sha256: 1f66d1d4d15a12d04f132982491c16e680535eaf2f7821345414d5451cc69201
+  splits_file_sha256: eda4a50c57ccfdf2174139d990fe7167f1ea84a08964027ef2d2a35eef98bd66
+  quality_sha256: 7869ca2d878919386f4cb9b69cf5f5092779d962a929a4147af174db
+  c08_config_sha256: cd2df867a013cbbb1023ad23511a18f18bde8314771145aed4c5dba5a5aa222e
+  c09_config_sha256: d9a560cfea4eeb2e06255d55d21e07a4cc503032b6fbd9630b79e4a8d1fa89a7
+  fit_split: train
+  evaluate_split: tune
+  forbidden_splits: [calibration, fresh_reserved, historical_reference]
+
+prior_exposure_note: >
+  The C05 tuning split (8 source windows, 16 episodes, 4,560 origins) and all
+  seven intentional C06 tuning corruption fixtures were previously inspected
+  during C05-C09. Therefore ALL C09A results are strictly exploratory
+  diagnostic analyses. No fitted statistics, scales, control parameters, or
+  thresholds are selected or tuned using tuning-split or fixture outcomes.
+  Calibration and fresh_reserved splits remain strictly unopened.
+
+governance:
+  gate_a_status: BLOCKED
+  gate_b_status: PENDING
+  controller_readiness: BLOCKED
+  statistical_calibration_readiness: BLOCKED
+  upstream_permission: UNCONFIRMED
+  final_evaluation: PENDING
+  control_authorized: false
+  calibrated_bounds_claimed: false
+  c10_patches_applied: false
+
+observable_input_restrictions:
+  allowed_source: "Runtime observe() sensor readings, commanded/applied setpoint, and optional <sensor>_valid flags only."
+  forbidden_fields:
+    - fmi_status
+    - fmi_status_label
+    - raw_outputs
+    - P_Chillers_sum
+    - evaluator_only_synthetic
+    - fixture_id
+    - fault_type
+    - affected_sensor
+    - corrupted_sensor
+    - clean_reference
+    - magnitude
+    - seed
+    - is_corrupted
+    - private_label_location
+  suspect_channel_separation: >
+    For hypothesis H_omit_s, sensor s, its lags/masks, target residuals t == s,
+    and physics checks requiring s are strictly excluded from invalidation logic.
+    In M2 (cross-prediction consistency), a suspect temperature sensor reading
+    is compared ONLY against the omit-one forecast from H_omit_s for diagnostic
+    consistency; the sensor's own reading is never used to invalidate H_omit_s.
+  non_temperature_sensor_limitation: >
+    Non-temperature sensors (VolumeFlowRate_cw, Mchw, Twb_outside, Tchw_r) are
+    NOT predicted targets in the frozen C08 bank. No direct reconstruction of
+    these sensors is claimed; only indirect propagation through temperature
+    forecasts is analyzed.
+
+training_oof_derivation:
+  oof_grouping: source_window_id
+  oof_folds: 5
+  n_train_windows: 26
+  n_train_episodes: 52
+  residual_convention: observed_minus_predicted_k
+  min_scale_k: 0.01
+  mad_to_sigma_factor: 1.4826
+  frozen_c09_scale_note: >
+    C09 computes 1.4826 * median_w(median_i(|r_i|)) (median absolute residual
+    around zero), NOT classical median absolute deviation around the median
+    1.4826 * median_w(median_i(|r_i - median_w(r)|)). Diagnostic A reports both
+    explicitly along with mean, std, Q50/Q90/Q95/Q99/Q99.5, max, window-balanced
+    distributions, fold-specific distributions, and leave-one-window-out
+    threshold stability.
+
+common_operating_point:
+  target_train_oof_alarm_quantile: 0.99
+  bonferroni_note: >
+    For channel-level monitors (M1, M2, M3, M4), the primary comparison uses
+    a comparable training-only OOF family-wise target alarm rate corresponding
+    to quantile 0.99 (per-channel quantile = 1 - 0.01 / n_channels for a
+    comparable upper-tail operating point, alongside the unadjusted 0.99
+    threshold recorded as a secondary diagnostic). No tuning results are used
+    to adjust thresholds.
+
+methods:
+  M0_frozen_c09:
+    role: baseline_frozen
+    description: "Exact frozen C09 causal consistency monitor (unchanged)."
+    exclusion_authorized: true
+    requires_logged_support_for_exclusion: true
+    requires_non_imputed_history_for_exclusion: true
+    persistence_steps: 3
+    alarm_oof_quantile: 0.99
+    exclusion_oof_quantile: 0.995
+    exclusion_safety_multiplier: 2.0
+    min_normalized_alarm: 4.0
+    min_normalized_exclusion: 8.0
+
+  M1_channel_specific:
+    role: diagnostic_only
+    description: >
+      Per-target normalized residual monitoring using window-balanced OOF
+      robust scale (median absolute residual around zero for comparability
+      with C09, plus classical MAD-around-median reported in Diagnostic A)
+      and per-target OOF alarm thresholds so high-variance targets do not
+      mask sharper targets (e.g. Tchw_supply).
+    exclusion_authorized: false
+    scale_type: window_balanced_median_abs_residual_scaled
+    per_channel_quantile_strategy: bonferroni_familywise_099
+    familywise_alpha: 0.01
+    secondary_unadjusted_quantile: 0.99
+
+  M2_omit_one_cross_prediction:
+    role: diagnostic_only
+    description: >
+      Cross-prediction diagnostic comparing each observed temperature target
+      t in {Tcw_returnPipe, Tcw_supply, Tchw_supply} at time t against the
+      frozen C08 omit-one forecast produced by H_omit_t (which excludes sensor
+      t and its history completely). Eliminates direct own-target autoregressive
+      feedback into the forecast. Diagnostic only: sensor t's reading is never
+      used to invalidate H_omit_t.
+    exclusion_authorized: false
+    assessed_targets: [Tcw_returnPipe, Tcw_supply, Tchw_supply]
+    predictor_mapping:
+      Tcw_returnPipe: H_omit_Tcw_returnPipe
+      Tcw_supply: H_omit_Tcw_supply
+      Tchw_supply: H_omit_Tchw_supply
+    familywise_alpha: 0.01
+    secondary_unadjusted_quantile: 0.99
+
+  M3_ewma_signed:
+    role: diagnostic_only
+    description: >
+      Causal two-sided Exponentially Weighted Moving Average (EWMA) on signed
+      standardized residuals z_signed = (y_obs - y_hat) / scale_h_t for each
+      non-suspect target of H0_full (and omit-one cross-predictions reported
+      separately). Preserves positive and negative excursions.
+    exclusion_authorized: false
+    lambda_smoothing: 0.2
+    initialization: 0.0
+    warmup_reset_on_episode_boundary: true
+    reset_on_timestamp_gap: true
+    reset_on_missing_observation: true
+    missing_observation_policy: "Explicitly reset EWMA state to 0.0 on missing/invalid observation for that channel to prevent stale excursion carryover."
+    familywise_alpha: 0.01
+    secondary_unadjusted_quantile: 0.99
+    threshold_derivation: "Training-only 5-fold grouped OOF empirical quantile of max |EWMA| per episode trajectory (accounting for temporal dependence)."
+
+  M4_cusum_two_sided:
+    role: diagnostic_only
+    description: >
+      Causal two-sided tabular CUSUM (S+ and S-) on signed standardized
+      residuals z_signed = (y_obs - y_hat) / scale_h_t for each non-suspect
+      target of H0_full. Preserves positive and negative excursions.
+    exclusion_authorized: false
+    reference_value_k: 0.5
+    initialization: 0.0
+    warmup_reset_on_episode_boundary: true
+    reset_on_timestamp_gap: true
+    missing_observation_policy: "Explicitly reset S+ and S- to 0.0 on missing/invalid observation for that channel."
+    familywise_alpha: 0.01
+    secondary_unadjusted_quantile: 0.99
+    threshold_derivation: "Training-only 5-fold grouped OOF empirical quantile of max(S+, S-) per target across training trajectories (accounting for temporal dependence)."
+
+  M5_support_stratified:
+    role: diagnostic_only
+    description: >
+      Support-stratified diagnostic monitoring that reports H0_full residual
+      and M1/M2 alarms separately inside VALID (logged-supported, non-imputed)
+      versus DIAGNOSTIC_ONLY (unsupported logged action or imputed history)
+      strata, without relaxing support checks or authorizing exclusion on
+      unsupported observations.
+    exclusion_authorized: false
+    strata: [VALID_SUPPORTED, DIAGNOSTIC_ONLY_UNSUPPORTED, DIAGNOSTIC_ONLY_IMPUTED, UNAVAILABLE]
+
+missingness_and_reset_rules:
+  reset_on_episode_boundary: true
+  reset_on_timestamp_gap: true
+  clock_tolerance_s: 1.0e-6
+  action_tolerance_k: 1.0e-6
+  missing_target_behavior: "Emit NaN residual and skip/reset dynamic state for that channel; never disprove H0_full."
+  imputed_history_behavior: "Mark DIAGNOSTIC_ONLY; never authorize hard hypothesis exclusion."
+  unsupported_logged_action_behavior: "Mark DIAGNOSTIC_ONLY; never authorize hard hypothesis exclusion."
+
+evaluation_metrics:
+  primary:
+    - clean_tune_false_alarm_rate_origin
+    - clean_tune_false_alarm_rate_window_balanced
+    - active_event_incremental_alarm_count
+    - active_event_fixture_detection_count
+    - active_event_exclusion_count
+    - correct_hypothesis_retention_rate
+    - h0_exclusion_rate
+    - abstention_rate
+    - common_any_supported_rate
+    - common_both_supported_rate
+  secondary:
+    - time_to_first_incremental_alarm_s
+    - post_event_only_exclusion_count
+    - max_consecutive_alarm_duration_steps
+    - mean_retained_hypothesis_count
+    - ambiguity_rate
+    - per_window_metrics
+    - leave_one_window_out_threshold_stability
+    - residual_masking_decomposition
+  static_vs_dynamic_comparators:
+    - A_h0_full_only
+    - B_static_all_eight
+    - C_frozen_dynamic_c09
+    - D_supplementary_methods_diagnostic_only
+    - E_oracle_correct_omission_offline_only
+
+tolerances_and_seeds:
+  numeric_atol_k: 1.0e-10
+  clock_tolerance_s: 1.0e-6
+  action_tolerance_k: 1.0e-6
+  synthetic_seed: 9090
+  deterministic_sort_order: true

@@ -67,7 +67,7 @@ Even with the affected sensor identified offline, omitting it improved condenser
 
 ## What remains open
 
-- **C09 — Mukesh.** Consistency monitor and hypothesis manager (`configs/c09.yaml`, `models/monitor.py`, `models/hypotheses.py`) replayed twice. [Results](paper/evidence/C09.md) show 65 H0 alarm origins and no clean exclusions across 4,560 origins. Gate B sign-off **PENDING**.
+- **C09 / C09A — Mukesh.** Consistency monitor and hypothesis manager (`configs/c09.yaml`, `models/monitor.py`, `models/hypotheses.py`) replayed twice. [C09 results](paper/evidence/C09.md) show 65 H0 alarm origins and no clean exclusions across 4,560 origins. Supplementary audit [C09A](paper/evidence/C09A.md) isolates autoregressive cancellation (92–99%) and heavy-tailed thresholds; diagnostic-only omit-one cross-prediction (`M2`) reaches 256/509 active incremental alarms (5/7 fixtures) at 45/4,560 clean alarms (0.99%). Gate B sign-off **PENDING**.
 - **C10 — Sanjay.** Assess interval calibration after the C09 review. The current split has nine clean calibration windows and no degraded ones. The plan requires 40 independent episodes per group.
 - **Control remains blocked.** Operating limits, an independent fallback, and upstream permissions remain unresolved. The 30 °C analysis is exploratory. Two tuning windows lacked common support throughout.
 

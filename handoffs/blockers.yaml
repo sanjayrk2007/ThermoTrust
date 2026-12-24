@@ -251,14 +251,22 @@ blockers:
     severity: HIGH
     status: OPEN
     owner: Mukesh
-    affected_checkpoints: [C09, C10]
+    affected_checkpoints: [C09, C09A, C10]
     review_milestone: M_C10
-    description: "Only 410/4560 clean H0 origins had valid exclusion evidence. All eight hypotheses remained retained."
-    evidence: [configs/c09.yaml, paper/evidence/C09.md, paper/gate_B_checklist.md]
-    resolution_criteria: "Review active-event detection, false exclusion and delayed exclusion under frozen rules."
-    proposed_resolution: "Run the paired fixture audit on existing C09 logs."
-    consequences_if_unresolved: "True-hypothesis retention alone cannot establish fault discrimination."
+    description: "C09A audit confirmed why frozen C09 yields 0/509 active incremental alarms and 0 exclusions (only 410/4,560 clean and 53/509 active H0 origins have VALID exclusion evidence): (1) autoregressive ARX cancellation absorbs 99.19% of Tcw_returnPipe offset and 92.21% of Tcw_supply frozen faults into forecasts; (2) heavy-tailed training regimes inflate pooled OOF thresholds (1.48x window-balanced median Q99; CUSUM Bonf=289.21 on Tchw_supply); (3) cross-target max_t masks condenser targets (Tchw_supply dominates 80/96 offset origins); (4) C09 scales use median(|r|) around zero rather than classical MAD (+11–21% wider). Diagnostic-only M2 omit-one cross-prediction achieves 45/4,560 clean alarms (0.99%) and 256/509 active incremental alarms (5/7 fixtures detected), but misses non-temperature Mchw dropout/spike and has no validated exclusion rule."
+    evidence: [configs/c09.yaml, configs/c09a_protocol.yaml, paper/evidence/C09.md, paper/evidence/C09A.md, paper/gate_B_checklist.md]
+    resolution_criteria: "Validated diagnostic-to-exclusion criterion covering both temperature and non-temperature sensors under Q3 shift, without relaxing fail-closed support checks."
+    proposed_resolution: "Keep frozen C09 as baseline; evaluate M2 cross-prediction strictly as diagnostic-only alongside support-stratified reporting (M5) in future methodology review."
+    consequences_if_unresolved: "True-hypothesis retention alone cannot establish fault discrimination or automated hypothesis exclusion."
     restricted_alternative: "Report diagnostic alarms and abstention only."
+
+c09a_review:
+  milestone: C09A_DIAGNOSTIC_AUDIT
+  empirical: EXPLORATORY_REAL_DEV
+  evidence: paper/evidence/C09A.md
+  updated: [BLK-016]
+  unchanged: [BLK-001, BLK-002, BLK-003, BLK-004, BLK-005, BLK-006, BLK-007, BLK-008, BLK-009, BLK-010, BLK-011, BLK-012, BLK-013, BLK-014, BLK-015]
+  focus: [BLK-001, BLK-005, BLK-014, BLK-015, BLK-016]
 
 c09_review:
   milestone: C09_GATE_B_PREP
