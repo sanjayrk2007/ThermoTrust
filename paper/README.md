@@ -60,7 +60,7 @@ This directory holds tracked, lightweight research documentation and run-level e
 
 ## C09A · Residual sensitivity & hypothesis discrimination audit (`EXPLORATORY_REAL_DEV`)
 
-[C09A evidence](evidence/C09A.md) (`configs/c09a_protocol.yaml`, `models/monitor_diagnostics.py`, `experiments/c09a_diagnostics.py`, `experiments/c09a_verify.py`, `tests/test_c09a.py`) compares frozen C09 (`M0`) against diagnostic-only alternatives (`M1`–`M5`) with exact bitwise reproducibility (`20/20` files matched). `BLK-016` remains **OPEN**; Gate A/controller/calibration remain **BLOCKED** and Gate B **PENDING**.
+[C09A evidence](evidence/C09A.md) (`configs/c09a_protocol.yaml`, `models/monitor_diagnostics.py`, `experiments/c09a_diagnostics.py`, `experiments/c09a_verify.py`, `tests/test_c09a.py`) compares frozen C09 (`M0`) against diagnostic-only alternatives (`M1`–`M5`) with exact bitwise reproducibility (`21/21` files matched on `c09a_corrected_01/02`). `BLK-016` remains **OPEN**; Gate A/controller/calibration remain **BLOCKED** and Gate B **PENDING**.
 
 ## C09 · Consistency monitor & hypothesis manager (`PASS_SYNTHETIC`)
 

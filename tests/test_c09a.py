@@ -27,9 +27,11 @@ from models.monitor import (
 from models.monitor_diagnostics import (
     DEFAULT_C09A_PROTOCOL,
     OMIT_ONE_CROSS_PREDICTOR,
+    analyze_m2_support_breakdown,
     analyze_residual_masking_for_fixture,
     analyze_temporal_detection_for_fixture,
     analyze_threshold_decomposition,
+    compute_independent_static_vs_dynamic,
     compute_oof_residual_bundle,
     derive_c09a_method_rules,
     evaluate_episode_diagnostics,
@@ -106,7 +108,7 @@ def test_synthetic_end_to_end_reproducibility_and_tamper_rejection(tmp_path: Pat
     assert comp["reproducible"] is True
     assert comp["evidence_tier"] == "SYNTHETIC_ONLY"
     assert comp["mismatches"] == []
-    assert comp["compared_files"] == 20  # 21 required files minus runtime.json
+    assert comp["compared_files"] == 21  # 22 required files minus runtime.json
 
     # Tamper with rules hash -> verifier must reject
     rm_path = run1 / "c09a_rules_manifest.json"
@@ -215,3 +217,191 @@ def test_temporal_detection_censoring_and_active_vs_post():
     assert res["m0_active_exclusions"] == 0
     assert res["m0_post_event_exclusions"] == 4
     assert res["m0_exclusion_only_after_event"] is True
+
+
+def test_independent_static_vs_dynamic_detects_divergence_and_unavailable():
+    contract, specs, _ = checked()
+    tune_eid = sorted(contract["episode_ids"]["tune"])[0]
+    tune_wid = specs[tune_eid]["source_window_id"]
+    base_t = float(specs[tune_eid]["start_time_s"])
+
+    # Build 2 synthetic origins; at origin 0 H0_full is excluded (retained=False) and was the only vetoer
+    # -> static all-8 has common_low=False, dynamic C09 retained has common_low=True!
+    reason_rows = []
+    origin_rows = []
+    for i in range(2):
+        os_ = base_t + (i + 3) * 300.0
+        ts_ = os_ + 300.0
+        for h in HYPOTHESES:
+            retained = not (i == 0 and h == "H0_full")
+            low_sup = False if (i == 0 and h == "H0_full") else True
+            high_sup = True if (i == 1) else False
+            reason_rows.append({
+                "episode_id": tune_eid,
+                "source_window_id": tune_wid,
+                "origin_s": os_,
+                "target_s": ts_,
+                "hypothesis": h,
+                "low_supported": low_sup,
+                "high_supported": high_sup,
+                "retained": retained,
+            })
+        origin_rows.append({
+            "episode_id": tune_eid,
+            "source_window_id": tune_wid,
+            "origin_s": os_,
+            "target_s": ts_,
+            "common_low_supported": True,
+            "common_high_supported": (i == 1),
+            "common_both_supported": (i == 1),
+            "common_any_supported": True,
+            "abstention_signal": False,
+            "h0_excluded": (i == 0),
+            "ambiguity": True,
+        })
+    res = compute_independent_static_vs_dynamic(
+        pd.DataFrame(origin_rows), pd.DataFrame(reason_rows), specs, [tune_eid], clean_h0_alarms=0
+    )
+    assert res["status"] == "VERIFIED_INDEPENDENT"
+    assert res["B_static_all_eight"]["common_low"] == 1
+    assert res["C_frozen_dynamic_c09"]["common_low"] == 2
+    assert res["delta_dynamic_minus_static"]["common_low"] == 1
+    assert res["C_frozen_dynamic_c09"]["h0_exclusions"] == 1
+
+    # Missing baseline must return UNAVAILABLE, never fabricated zeros
+    unavail = compute_independent_static_vs_dynamic(None, None, specs, [tune_eid], clean_h0_alarms=0)
+    assert unavail["status"] == "UNAVAILABLE"
+    assert unavail["B_static_all_eight"]["status"] == "UNAVAILABLE"
+    assert unavail["C_frozen_dynamic_c09"]["status"] == "UNAVAILABLE"
+
+
+def test_residual_masking_reduction_fraction_amplification_and_zero_denom():
+    def _mk(y_vals, p_vals):
+        data = {
+            "episode_id": ["e1"] * len(y_vals),
+            "source_window_id": ["w1"] * len(y_vals),
+            "origin_step_idx": list(range(2, 2 + len(y_vals))),
+            "origin_s": [i * 300.0 for i in range(2, 2 + len(y_vals))],
+            "target_s": [(i + 1) * 300.0 for i in range(2, 2 + len(y_vals))],
+            "m0_dominant_target": ["Tcw_returnPipe"] * len(y_vals),
+        }
+        for t in TARGETS:
+            data[f"yobs_{t}"] = list(y_vals)
+            data[f"pred_h0_{t}"] = list(p_vals)
+            data[f"res_h0_{t}"] = [y - p for y, p in zip(y_vals, p_vals)]
+            data[f"res_cross_{t}"] = [y - p for y, p in zip(y_vals, p_vals)]
+            data[f"z_abs_h0_{t}"] = [abs(y - p) for y, p in zip(y_vals, p_vals)]
+        return pd.DataFrame(data)
+
+    clean = _mk([300.0, 300.0, 300.0], [300.0, 300.0, 300.0])
+    # Amplification: dy_obs = +1.0, dy_pred = -0.5 -> dr = +1.5 -> 1 - 1.5/1.0 = -0.5
+    amp = _mk([301.0, 301.0, 301.0], [299.5, 299.5, 299.5])
+    fx = {
+        "fixture_id": "fx_amp",
+        "affected_sensor": "Tcw_returnPipe",
+        "transformation_type": "constant_offset",
+        "start_step": 2,
+        "end_step": 5,
+    }
+    res_amp = analyze_residual_masking_for_fixture(clean, amp, fx)
+    pt = res_amp["per_target"]["Tcw_returnPipe"]
+    assert pt["median_signed_delta_pred_over_delta_obs_ratio"] == pytest.approx(-0.5)
+    assert pt["abs_residual_reduction_fraction_1_minus_mean_abs_dr_over_mean_abs_dy_obs"] == pytest.approx(-0.5)
+    assert pt["abs_residual_reduction_n_paired"] == 3
+
+    # Zero denominator guard: dy_obs == 0 -> reduction fraction must be None
+    res_zero = analyze_residual_masking_for_fixture(clean, clean, fx)
+    pt_z = res_zero["per_target"]["Tcw_returnPipe"]
+    assert pt_z["abs_residual_reduction_fraction_1_minus_mean_abs_dr_over_mean_abs_dy_obs"] is None
+    assert pt_z["abs_residual_reduction_n_paired"] == 3
+
+
+def test_m2_support_breakdown_separates_raw_incremental_and_predictor_support():
+    clean = pd.DataFrame({
+        "episode_id": ["e1", "e1"],
+        "source_window_id": ["w1", "w1"],
+        "origin_step_idx": [10, 11],
+        "origin_s": [3000.0, 3300.0],
+        "target_s": [3300.0, 3600.0],
+        "m2_alarm": [True, False],
+        **{f"m2_flag_{t}": [t == "Tcw_supply", False] for t in TARGETS},
+    })
+    dirty = pd.DataFrame({
+        "fixture_id": ["fx1", "fx1"],
+        "is_active_window": [True, True],
+        "episode_id": ["e1", "e1"],
+        "source_window_id": ["w1", "w1"],
+        "origin_step_idx": [10, 11],
+        "origin_s": [3000.0, 3300.0],
+        "target_s": [3300.0, 3600.0],
+        "support_stratum": ["DIAGNOSTIC_ONLY_UNSUPPORTED", "DIAGNOSTIC_ONLY_UNSUPPORTED"],
+        "m2_alarm": [True, True],  # origin 10 is raw-only (clean was True); origin 11 is incremental
+        "m2_flag_Tcw_returnPipe": [False, True],
+        "m2_flag_Tcw_supply": [True, True],
+        "m2_flag_Tchw_supply": [False, False],
+        "m2_cross_evidence_availability_Tcw_returnPipe": ["VALID_SUPPORTED", "VALID_SUPPORTED"],
+        "m2_cross_evidence_availability_Tcw_supply": ["VALID_SUPPORTED", "DIAGNOSTIC_ONLY_UNSUPPORTED"],
+        "m2_cross_evidence_availability_Tchw_supply": ["VALID_SUPPORTED", "VALID_SUPPORTED"],
+    })
+    bd = analyze_m2_support_breakdown(clean, dirty)
+    ol = bd["aggregate"]["origin_level"]
+    pl = bd["aggregate"]["predictor_level"]
+    assert ol["raw_active_m2_alarm_origins"] == 2
+    assert ol["incremental_m2_alarm_origins"] == 1
+    assert ol["incremental_multiple_triggering_predictors_origins"] == 1
+    assert ol["incremental_at_least_one_triggering_predictor_supported_origins"] == 1
+    assert ol["incremental_all_triggering_predictors_supported_origins"] == 0
+    assert pl["incremental_total_triggers"] == 2
+    assert pl["incremental_by_predictor_support"]["VALID_SUPPORTED"] == 1
+    assert pl["incremental_by_predictor_support"]["DIAGNOSTIC_ONLY_UNSUPPORTED"] == 1
+
+
+def test_verifier_rejects_duplicate_missing_altered_boundary_and_bad_classification(tmp_path: Path):
+    import shutil
+
+    run_dir = tmp_path / "syn"
+    run_c09a(bank_dir=tmp_path / "missing_bank", baseline_dir=None, out_dir=run_dir, synthetic=True)
+    verify_single_run(run_dir)
+
+    # 1. Duplicate origin row
+    bad_dup = tmp_path / "bad_dup"
+    shutil.copytree(run_dir, bad_dup)
+    c_df = pd.read_csv(bad_dup / "clean_tune_diagnostics.csv")
+    pd.concat([c_df, c_df.iloc[[0]]], ignore_index=True).to_csv(bad_dup / "clean_tune_diagnostics.csv", index=False)
+    with pytest.raises(ValueError, match="Duplicate origin keys"):
+        verify_single_run(bad_dup)
+
+    # 2. Missing row
+    bad_miss = tmp_path / "bad_miss"
+    shutil.copytree(run_dir, bad_miss)
+    c_df.iloc[1:].to_csv(bad_miss / "clean_tune_diagnostics.csv", index=False)
+    with pytest.raises(ValueError, match="row count"):
+        verify_single_run(bad_miss)
+
+    # 3. Altered timing
+    bad_time = tmp_path / "bad_time"
+    shutil.copytree(run_dir, bad_time)
+    t_df = c_df.copy()
+    t_df.loc[0, "target_s"] = t_df.loc[0, "origin_s"] + 600.0
+    t_df.to_csv(bad_time / "clean_tune_diagnostics.csv", index=False)
+    with pytest.raises(ValueError, match="Altered forecast horizon"):
+        verify_single_run(bad_time)
+
+    # 4. Inconsistent fixture active-window boundary
+    bad_bnd = tmp_path / "bad_bnd"
+    shutil.copytree(run_dir, bad_bnd)
+    f_df = pd.read_csv(bad_bnd / "fixture_diagnostics.csv")
+    f_df.loc[0, "is_active_window"] = not bool(f_df.loc[0, "is_active_window"])
+    f_df.to_csv(bad_bnd / "fixture_diagnostics.csv", index=False)
+    with pytest.raises(ValueError, match="Inconsistent active-window boundary"):
+        verify_single_run(bad_bnd)
+
+    # 5. Incorrect detection classification
+    bad_cls = tmp_path / "bad_cls"
+    shutil.copytree(run_dir, bad_cls)
+    td_path = bad_cls / "temporal_detection.json"
+    td = json.loads(td_path.read_text(encoding="utf-8"))
+    td["fixtures"][0]["methods"]["M0_frozen_c09"]["active_detected"] = not td["fixtures"][0]["methods"]["M0_frozen_c09"]["active_detected"]
+    td_path.write_text(json.dumps(td), encoding="utf-8")
+    with pytest.raises(ValueError, match="classification/latency mismatch|Fixture detection count mismatch"):
+        verify_single_run(bad_cls)

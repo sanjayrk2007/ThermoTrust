@@ -636,12 +636,11 @@ def evaluate_episode_diagnostics(
         imp = x_h[non_mask].isna().any(axis=1).to_numpy(dtype=bool)
         had_imp[h] = imp
         preds[h] = bank[h].predict(x_h)
-        if h == "H0_full":
-            prep = bank[h].preprocessor
-            assert prep is not None
-            sup_m = support_models[h]
-            scaled_phys = prep.transform(x_h)[list(sup_m.phys_columns)].to_numpy(dtype=float)
-            log_sup[h], log_rsn[h] = _vectorized_support_flags(sup_m, scaled_phys, ~imp, logged_actions)
+        prep = bank[h].preprocessor
+        assert prep is not None
+        sup_m = support_models[h]
+        scaled_phys = prep.transform(x_h)[list(sup_m.phys_columns)].to_numpy(dtype=float)
+        log_sup[h], log_rsn[h] = _vectorized_support_flags(sup_m, scaled_phys, ~imp, logged_actions)
 
     # Observed target values & valid flags at target step k (3..n_rows-1) for pending forecast alignment:
     # NOTE: C09 evaluates residual at origin k (k=2..286) using pending forecast issued at k-1 predicting k!
@@ -677,6 +676,11 @@ def evaluate_episode_diagnostics(
     m0_had_imp = np.zeros(n_origins, dtype=bool)
     m0_log_rsn = ["PENDING_STARTUP"] * n_origins
 
+    m2_log_sup: dict[str, np.ndarray] = {t: np.zeros(n_origins, dtype=bool) for t in TARGETS}
+    m2_had_imp: dict[str, np.ndarray] = {t: np.zeros(n_origins, dtype=bool) for t in TARGETS}
+    m2_log_rsn: dict[str, list[str]] = {t: ["PENDING_STARTUP"] * n_origins for t in TARGETS}
+    m2_ev_avail: dict[str, list[str]] = {t: ["PENDING_STARTUP"] * n_origins for t in TARGETS}
+
     for o in range(1, n_origins):
         k = o + 2  # obs step evaluated at origin k
         p_idx = o - 1
@@ -687,6 +691,13 @@ def evaluate_episode_diagnostics(
         m0_log_rsn[o] = log_rsn["H0_full"][p_idx]
         any_valid = False
         for t in TARGETS:
+            hc = OMIT_ONE_CROSS_PREDICTOR[t]
+            c_ls = bool(log_sup[hc][p_idx])
+            c_imp = bool(had_imp[hc][p_idx])
+            m2_log_sup[t][o] = c_ls
+            m2_had_imp[t][o] = c_imp
+            m2_log_rsn[t][o] = log_rsn[hc][p_idx]
+
             if obs_ok[t][k]:
                 any_valid = True
                 yv = float(obs_val[t][k])
@@ -699,12 +710,20 @@ def evaluate_episode_diagnostics(
                 z_signed_h0[t][o] = r0 / sc0
                 z_abs_h0[t][o] = abs(r0) / sc0
 
-                hc = OMIT_ONE_CROSS_PREDICTOR[t]
                 yhc = float(preds[hc][t].iloc[p_idx])
                 pred_cross[t][o] = yhc
                 rc = yv - yhc
                 res_cross[t][o] = rc
                 z_abs_cross[t][o] = abs(rc) / float(c09a_rules.m2_scales_k[t])
+
+                if c_imp:
+                    m2_ev_avail[t][o] = "DIAGNOSTIC_ONLY_IMPUTED"
+                elif not c_ls:
+                    m2_ev_avail[t][o] = "DIAGNOSTIC_ONLY_UNSUPPORTED"
+                else:
+                    m2_ev_avail[t][o] = "VALID_SUPPORTED"
+            else:
+                m2_ev_avail[t][o] = "UNAVAILABLE_MISSING"
 
         if not any_valid:
             m0_avail[o] = "UNAVAILABLE_MISSING"
@@ -835,6 +854,10 @@ def evaluate_episode_diagnostics(
         data[f"z_abs_cross_{t}"] = z_abs_cross[t]
         data[f"m1_flag_{t}"] = m1_ch_flags[t]
         data[f"m2_flag_{t}"] = m2_ch_flags[t]
+        data[f"m2_cross_logged_supported_{t}"] = m2_log_sup[t]
+        data[f"m2_cross_had_imputed_history_{t}"] = m2_had_imp[t]
+        data[f"m2_cross_logged_support_reason_{t}"] = m2_log_rsn[t]
+        data[f"m2_cross_evidence_availability_{t}"] = m2_ev_avail[t]
         data[f"m3_ewma_{t}"] = m3_vals[t]
         data[f"m4_cusum_{t}"] = m4_smax[t]
 
@@ -904,23 +927,48 @@ def analyze_residual_masking_for_fixture(
                 "peak_z_dirty": float(sub_zd.max()) if len(sub_zd) else None,
             }
 
-        # Signed autoregressive cancellation ratio on active steps where dy_obs != 0
-        cancellation_ratio = None
+        # Signed ratio median(delta_pred / delta_obs) on active steps where |delta_obs| > 0
+        # NOTE: This is NOT directly a percentage of residual cancellation.
+        median_signed_ratio = None
+        median_signed_ratio_n = 0
+        abs_reduction_frac = None
+        abs_reduction_n = 0
+        abs_reduction_mean_dr = None
+        abs_reduction_mean_dy_obs = None
         if t == affected:
             sub_m = merged.loc[active]
-            nz = (sub_m[f"yobs_{t}"] - sub_m[f"yobs_{t}_clean"]).abs() > 1e-12
-            if nz.any():
-                d_obs_nz = (sub_m.loc[nz, f"yobs_{t}"] - sub_m.loc[nz, f"yobs_{t}_clean"]).to_numpy(dtype=float)
-                d_pred_nz = (sub_m.loc[nz, f"pred_h0_{t}"] - sub_m.loc[nz, f"pred_h0_{t}_clean"]).to_numpy(dtype=float)
-                valid_nz = np.isfinite(d_obs_nz) & np.isfinite(d_pred_nz)
-                if valid_nz.any():
-                    cancellation_ratio = float(np.median(d_pred_nz[valid_nz] / d_obs_nz[valid_nz]))
+            d_obs_arr = (sub_m[f"yobs_{t}"] - sub_m[f"yobs_{t}_clean"]).to_numpy(dtype=float)
+            d_pred_arr = (sub_m[f"pred_h0_{t}"] - sub_m[f"pred_h0_{t}_clean"]).to_numpy(dtype=float)
+            d_res_arr = (sub_m[f"res_h0_{t}"] - sub_m[f"res_h0_{t}_clean"]).to_numpy(dtype=float)
+
+            # Signed ratio subset: finite and |d_obs| > 1e-12
+            valid_nz = np.isfinite(d_obs_arr) & np.isfinite(d_pred_arr) & (np.abs(d_obs_arr) > 1e-12)
+            if valid_nz.any():
+                median_signed_ratio = float(np.median(d_pred_arr[valid_nz] / d_obs_arr[valid_nz]))
+                median_signed_ratio_n = int(valid_nz.sum())
+
+            # Separately named descriptive statistic: 1 - mean(|dr|) / mean(|dy_obs|)
+            # Computed over exactly aligned finite paired active observations; negative values preserved.
+            valid_pair = np.isfinite(d_obs_arr) & np.isfinite(d_res_arr)
+            if valid_pair.any():
+                abs_reduction_n = int(valid_pair.sum())
+                m_dr = float(np.mean(np.abs(d_res_arr[valid_pair])))
+                m_obs = float(np.mean(np.abs(d_obs_arr[valid_pair])))
+                abs_reduction_mean_dr = m_dr
+                abs_reduction_mean_dy_obs = m_obs
+                if m_obs > 0.0:
+                    abs_reduction_frac = float(1.0 - (m_dr / m_obs))
 
         per_target[t] = {
             "pre_event": _slice_stats(pre),
             "active": _slice_stats(active),
             "post_event": _slice_stats(post),
-            "median_pred_over_obs_change_ratio": cancellation_ratio,
+            "median_signed_delta_pred_over_delta_obs_ratio": median_signed_ratio,
+            "median_signed_delta_pred_over_delta_obs_n": median_signed_ratio_n,
+            "abs_residual_reduction_fraction_1_minus_mean_abs_dr_over_mean_abs_dy_obs": abs_reduction_frac,
+            "abs_residual_reduction_n_paired": abs_reduction_n,
+            "abs_residual_reduction_mean_abs_dr_k": abs_reduction_mean_dr,
+            "abs_residual_reduction_mean_abs_dy_obs_k": abs_reduction_mean_dy_obs,
         }
 
     # Check target masking: during active event, how often is affected temp target NOT dominant in H0 max_z?
@@ -1049,4 +1097,321 @@ def analyze_temporal_detection_for_fixture(
         "m0_first_exclusion_step": first_excl_step,
         "m0_exclusion_only_after_event": bool(act_excl == 0 and post_excl > 0),
         "methods": method_results,
+    }
+
+
+def _strict_bool_series(df: pd.DataFrame, col: str, label: str) -> pd.Series:
+    if col not in df.columns:
+        raise ValueError(f"Missing required boolean column {col!r} in {label}.")
+    ser = df[col]
+    if ser.isna().any():
+        raise ValueError(f"Null value encountered in boolean column {col!r} of {label}.")
+    if ser.dtype != bool:
+        raise ValueError(f"Non-boolean dtype {ser.dtype} in column {col!r} of {label}; expected bool.")
+    return ser
+
+
+def compute_independent_static_vs_dynamic(
+    baseline_origin_df: pd.DataFrame | None,
+    baseline_reason_df: pd.DataFrame | None,
+    specs: Mapping[str, Mapping[str, Any]],
+    expected_tune_episodes: Sequence[str],
+    *,
+    clean_h0_alarms: int | None = None,
+    horizon_s: float = 300.0,
+    clock_tol_s: float = 1e-6,
+) -> dict[str, Any]:
+    """Independently reconstruct B (static all-8) vs C (dynamic C09 retained) support.
+
+    Validates strict origin-key uniqueness, exact episode/window identity, exact
+    300 s forecast horizon, exact 8 hypotheses per origin, and strict boolean
+    dtypes. Never substitutes fabricated zero counts when baseline artifacts are
+    absent: returns ``status: "UNAVAILABLE"`` explicitly.
+    """
+    note = "Feature-space action support does NOT establish physical safety or constraint feasibility."
+    if baseline_origin_df is None or baseline_reason_df is None:
+        return {
+            "status": "UNAVAILABLE",
+            "reason": "Frozen C09 baseline origin/reason CSV artifacts not provided.",
+            "note": note,
+            "A_h0_full_only": {
+                "clean_tune_alarms": int(clean_h0_alarms) if clean_h0_alarms is not None else None,
+                "retained_hypotheses": 1,
+                "ambiguity_rate": 0.0,
+            },
+            "B_static_all_eight": {"status": "UNAVAILABLE"},
+            "C_frozen_dynamic_c09": {"status": "UNAVAILABLE"},
+            "delta_dynamic_minus_static": {"status": "UNAVAILABLE"},
+            "D_supplementary_methods": "DIAGNOSTIC_ONLY — no validated exclusion rule; dynamic decision counts intentionally withheld.",
+            "E_oracle_correct_omission_offline_only": {
+                "note": "Offline upper-bound diagnostic only; assumes unknown runtime fault identity (see BLK-015).",
+                "retained_hypotheses": 1,
+            },
+        }
+
+    keys = ["episode_id", "source_window_id", "origin_s", "target_s"]
+    orig = baseline_origin_df.copy()
+    reasons = baseline_reason_df.copy()
+
+    for label, df in (("baseline_origin_df", orig), ("baseline_reason_df", reasons)):
+        missing_cols = [c for c in keys if c not in df.columns]
+        if missing_cols:
+            raise ValueError(f"{label} missing required key columns: {missing_cols}")
+        if df[keys].isna().any().any():
+            raise ValueError(f"{label} contains null values in key columns.")
+        dt = df["target_s"].astype(float) - df["origin_s"].astype(float)
+        if not np.allclose(dt.to_numpy(dtype=float), horizon_s, rtol=0.0, atol=clock_tol_s):
+            raise ValueError(f"{label} violates exact {horizon_s} s horizon alignment.")
+        ep_map = df["episode_id"].astype(str).map(lambda e: str(specs[e]["source_window_id"]) if e in specs else None)
+        if ep_map.isna().any() or not (ep_map == df["source_window_id"].astype(str)).all():
+            raise ValueError(f"{label} has episode/source_window_id mismatch against frozen C05 specs.")
+
+    if orig.duplicated(keys).any():
+        raise ValueError("Duplicate origin keys detected in baseline_origin_df.")
+    if reasons.duplicated(keys + ["hypothesis"]).any():
+        raise ValueError("Duplicate (origin, hypothesis) keys detected in baseline_reason_df.")
+
+    exp_eps = set(str(e) for e in expected_tune_episodes)
+    if set(orig["episode_id"].astype(str).unique()) != exp_eps:
+        raise ValueError("baseline_origin_df episode membership does not match expected tune episodes.")
+
+    if "hypothesis" not in reasons.columns or not reasons["hypothesis"].isin(HYPOTHESES).all():
+        raise ValueError("baseline_reason_df contains unknown or missing hypothesis identifiers.")
+    if len(reasons) != len(orig) * len(HYPOTHESES):
+        raise ValueError(
+            f"Incomplete hypothesis rows: expected {len(orig) * len(HYPOTHESES)}, got {len(reasons)}."
+        )
+
+    for col in (
+        "common_low_supported",
+        "common_high_supported",
+        "common_both_supported",
+        "common_any_supported",
+        "abstention_signal",
+        "h0_excluded",
+        "ambiguity",
+    ):
+        _strict_bool_series(orig, col, "baseline_origin_df")
+    for col in ("low_supported", "high_supported", "retained"):
+        _strict_bool_series(reasons, col, "baseline_reason_df")
+
+    o_idx = orig.set_index(keys).sort_index()
+    grp = reasons.groupby(keys, sort=True)
+    if not grp.size().eq(len(HYPOTHESES)).all() or not grp.size().index.equals(o_idx.index):
+        raise ValueError("Origin and reason key sets disagree or do not contain all 8 hypotheses per origin.")
+
+    # B. Static all-8 intersection (ignores dynamic retained flags)
+    static_low = grp["low_supported"].all()
+    static_high = grp["high_supported"].all()
+    static_both = static_low & static_high
+    static_any = static_low | static_high
+    static_neither = ~static_any
+
+    # C. Dynamic frozen C09 intersection (unanimous across retained==True only; empty retained fails closed)
+    n_retained = grp["retained"].sum()
+    active = reasons["retained"]
+    dyn_low = n_retained.gt(0) & reasons.assign(ok=(~active) | reasons["low_supported"]).groupby(keys, sort=True)["ok"].all()
+    dyn_high = n_retained.gt(0) & reasons.assign(ok=(~active) | reasons["high_supported"]).groupby(keys, sort=True)["ok"].all()
+    dyn_both = dyn_low & dyn_high
+    dyn_any = dyn_low | dyn_high
+    dyn_neither = ~dyn_any
+    dyn_h0_excl = ~reasons.loc[reasons["hypothesis"] == "H0_full"].set_index(keys)["retained"].reindex(o_idx.index)
+
+    # Cross-check reconstructed dynamic flags against baseline_origin_df
+    for col, ser in (
+        ("common_low_supported", dyn_low),
+        ("common_high_supported", dyn_high),
+        ("common_both_supported", dyn_both),
+        ("common_any_supported", dyn_any),
+        ("abstention_signal", dyn_neither),
+        ("h0_excluded", dyn_h0_excl),
+    ):
+        if not o_idx[col].equals(ser.reindex(o_idx.index)):
+            raise ValueError(f"Reconstructed dynamic C09 column {col!r} disagrees with baseline_origin_df.")
+
+    n_orig = int(len(o_idx))
+    b_counts = {
+        "n_origins": n_orig,
+        "common_low": int(static_low.sum()),
+        "common_high": int(static_high.sum()),
+        "common_both": int(static_both.sum()),
+        "common_any": int(static_any.sum()),
+        "common_neither": int(static_neither.sum()),
+        "abstention": int(static_neither.sum()),
+        "mean_retained_hypotheses": float(len(HYPOTHESES)),
+        "ambiguity_rate": 1.0,
+    }
+    c_counts = {
+        "n_origins": n_orig,
+        "common_low": int(dyn_low.sum()),
+        "common_high": int(dyn_high.sum()),
+        "common_both": int(dyn_both.sum()),
+        "common_any": int(dyn_any.sum()),
+        "common_neither": int(dyn_neither.sum()),
+        "abstention": int(dyn_neither.sum()),
+        "no_retained_hypothesis": int(n_retained.eq(0).sum()),
+        "mean_retained_hypotheses": float(n_retained.mean()),
+        "ambiguity_rate": float(n_retained.gt(1).mean()),
+        "h0_exclusions": int(dyn_h0_excl.sum()),
+    }
+    deltas = {
+        k: c_counts[k] - b_counts[k]
+        for k in ("common_low", "common_high", "common_both", "common_any", "common_neither", "abstention")
+    }
+    deltas["mean_retained_hypotheses"] = c_counts["mean_retained_hypotheses"] - b_counts["mean_retained_hypotheses"]
+    deltas["ambiguity_rate"] = c_counts["ambiguity_rate"] - b_counts["ambiguity_rate"]
+
+    return {
+        "status": "VERIFIED_INDEPENDENT",
+        "note": note,
+        "A_h0_full_only": {
+            "clean_tune_alarms": int(clean_h0_alarms) if clean_h0_alarms is not None else None,
+            "retained_hypotheses": 1,
+            "ambiguity_rate": 0.0,
+        },
+        "B_static_all_eight": b_counts,
+        "C_frozen_dynamic_c09": c_counts,
+        "delta_dynamic_minus_static": deltas,
+        "D_supplementary_methods": "DIAGNOSTIC_ONLY — no validated exclusion rule; dynamic decision counts intentionally withheld.",
+        "E_oracle_correct_omission_offline_only": {
+            "note": "Offline upper-bound diagnostic only; assumes unknown runtime fault identity (see BLK-015).",
+            "retained_hypotheses": 1,
+        },
+    }
+
+
+def analyze_m2_support_breakdown(
+    clean_df: pd.DataFrame,
+    fixture_df: pd.DataFrame,
+) -> dict[str, Any]:
+    """FIX 2 — Predictor-specific M2 support breakdown separating raw vs incremental alarms.
+
+    Reports both origin-level counts and predictor-level (target-level) counts,
+    comparing H0_full support stratification against the actual triggering
+    omit-one cross-predictor's own training-only support and imputation flags.
+    """
+    keys = ["episode_id", "source_window_id", "origin_step_idx", "origin_s", "target_s"]
+    active = fixture_df.loc[fixture_df["is_active_window"].astype(bool)].copy()
+    paired = active.merge(clean_df, on=keys, suffixes=("", "_clean"), validate="m:1")
+    if len(paired) != len(active):
+        raise ValueError("Incomplete pairing in analyze_m2_support_breakdown.")
+
+    def _summarize_slice(sub: pd.DataFrame) -> dict[str, Any]:
+        # Origin-level raw active vs paired incremental M2 alarms
+        raw_mask = sub["m2_alarm"].astype(bool)
+        inc_origin_mask = sub["m2_alarm"].astype(bool) & (~sub["m2_alarm_clean"].astype(bool))
+        inc_df = sub.loc[inc_origin_mask]
+        raw_df = sub.loc[raw_mask]
+
+        def _origin_h0_strata(df_s: pd.DataFrame) -> dict[str, int]:
+            return {
+                "VALID_SUPPORTED": int((df_s["support_stratum"] == "VALID_SUPPORTED").sum()),
+                "DIAGNOSTIC_ONLY_UNSUPPORTED": int((df_s["support_stratum"] == "DIAGNOSTIC_ONLY_UNSUPPORTED").sum()),
+                "DIAGNOSTIC_ONLY_IMPUTED": int((df_s["support_stratum"] == "DIAGNOSTIC_ONLY_IMPUTED").sum()),
+                "UNAVAILABLE": int((df_s["support_stratum"] == "UNAVAILABLE").sum()),
+            }
+
+        # For each incremental M2 alarm origin, inspect every triggering target (m2_flag_{t} & ~clean)
+        pred_strata = {
+            "VALID_SUPPORTED": 0,
+            "DIAGNOSTIC_ONLY_UNSUPPORTED": 0,
+            "DIAGNOSTIC_ONLY_IMPUTED": 0,
+            "UNAVAILABLE_MISSING": 0,
+        }
+        raw_pred_strata = {
+            "VALID_SUPPORTED": 0,
+            "DIAGNOSTIC_ONLY_UNSUPPORTED": 0,
+            "DIAGNOSTIC_ONLY_IMPUTED": 0,
+            "UNAVAILABLE_MISSING": 0,
+        }
+        per_target: dict[str, dict[str, Any]] = {}
+        for t in TARGETS:
+            t_raw = sub[f"m2_flag_{t}"].astype(bool)
+            t_inc = sub[f"m2_flag_{t}"].astype(bool) & (~sub[f"m2_flag_{t}_clean"].astype(bool))
+            av_col = f"m2_cross_evidence_availability_{t}"
+            t_inc_counts = {
+                k: int((t_inc & (sub[av_col] == k)).sum()) for k in pred_strata
+            }
+            t_raw_counts = {
+                k: int((t_raw & (sub[av_col] == k)).sum()) for k in raw_pred_strata
+            }
+            for k in pred_strata:
+                pred_strata[k] += t_inc_counts[k]
+                raw_pred_strata[k] += t_raw_counts[k]
+            per_target[t] = {
+                "cross_predictor": OMIT_ONE_CROSS_PREDICTOR[t],
+                "raw_active_triggers": int(t_raw.sum()),
+                "raw_active_by_predictor_support": t_raw_counts,
+                "incremental_triggers": int(t_inc.sum()),
+                "incremental_by_predictor_support": t_inc_counts,
+            }
+
+        # Origin-level aggregation across triggering predictors on incremental M2 alarm origins
+        all_sup = 0
+        any_sup = 0
+        all_unsup = 0
+        any_imp = 0
+        any_unavail = 0
+        single_trig = 0
+        multi_trig = 0
+        for _, row in inc_df.iterrows():
+            trig_states = [
+                str(row[f"m2_cross_evidence_availability_{t}"])
+                for t in TARGETS
+                if bool(row[f"m2_flag_{t}"]) and (not bool(row[f"m2_flag_{t}_clean"]))
+            ]
+            if not trig_states:
+                continue
+            if len(trig_states) == 1:
+                single_trig += 1
+            else:
+                multi_trig += 1
+            if all(s == "VALID_SUPPORTED" for s in trig_states):
+                all_sup += 1
+            if any(s == "VALID_SUPPORTED" for s in trig_states):
+                any_sup += 1
+            if all(s == "DIAGNOSTIC_ONLY_UNSUPPORTED" for s in trig_states):
+                all_unsup += 1
+            if any(s == "DIAGNOSTIC_ONLY_IMPUTED" for s in trig_states):
+                any_imp += 1
+            if any(s == "UNAVAILABLE_MISSING" for s in trig_states):
+                any_unavail += 1
+
+        return {
+            "active_origins": int(len(sub)),
+            "origin_level": {
+                "raw_active_m2_alarm_origins": int(raw_mask.sum()),
+                "raw_active_by_h0_stratum": _origin_h0_strata(raw_df),
+                "incremental_m2_alarm_origins": int(inc_origin_mask.sum()),
+                "incremental_by_h0_stratum": _origin_h0_strata(inc_df),
+                "incremental_single_triggering_predictor_origins": single_trig,
+                "incremental_multiple_triggering_predictors_origins": multi_trig,
+                "incremental_all_triggering_predictors_supported_origins": all_sup,
+                "incremental_at_least_one_triggering_predictor_supported_origins": any_sup,
+                "incremental_all_triggering_predictors_unsupported_origins": all_unsup,
+                "incremental_any_triggering_predictor_imputed_origins": any_imp,
+                "incremental_any_triggering_predictor_unavailable_origins": any_unavail,
+            },
+            "predictor_level": {
+                "raw_active_total_triggers": int(sum(raw_pred_strata.values())),
+                "raw_active_by_predictor_support": raw_pred_strata,
+                "incremental_total_triggers": int(sum(pred_strata.values())),
+                "incremental_by_predictor_support": pred_strata,
+            },
+            "per_target": per_target,
+        }
+
+    per_fixture: dict[str, Any] = {}
+    for fid, g in paired.groupby("fixture_id", sort=True):
+        per_fixture[str(fid)] = _summarize_slice(g)
+
+    return {
+        "definition_note": (
+            "Separates raw active M2 alarms from paired incremental alarms (dirty AND NOT clean). "
+            "Compares historical H0_full support stratification against the actual triggering "
+            "omit-one cross-predictor's own training-only support and imputation flags. "
+            "Diagnostic-only: M2 does not authorize hypothesis exclusion."
+        ),
+        "aggregate": _summarize_slice(paired),
+        "per_fixture": per_fixture,
     }

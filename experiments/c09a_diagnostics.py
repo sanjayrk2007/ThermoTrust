@@ -39,9 +39,11 @@ from models.monitor import (
 from models.monitor_diagnostics import (
     DEFAULT_C09A_PROTOCOL,
     OMIT_ONE_CROSS_PREDICTOR,
+    analyze_m2_support_breakdown,
     analyze_residual_masking_for_fixture,
     analyze_temporal_detection_for_fixture,
     analyze_threshold_decomposition,
+    compute_independent_static_vs_dynamic,
     compute_oof_residual_bundle,
     derive_c09a_method_rules,
     evaluate_episode_diagnostics,
@@ -256,19 +258,25 @@ def generate_figures(
     # 7. Hypothesis retention comparison (mean retained count across static/dynamic/oracle)
     fig = Figure(figsize=(8, 4.2), constrained_layout=True)
     ax = fig.add_subplot(1, 1, 1)
-    comp_labels = ["H0 only", "Static All-8", "Frozen C09", "Oracle Omission\n(offline)"]
-    comp_vals = [
-        1.0,
-        8.0,
-        float(static_vs_dyn["C_frozen_dynamic_c09"]["mean_retained_hypotheses"]),
-        1.0,
-    ]
-    bars = ax.bar(comp_labels, comp_vals, color=["#64748b", "#2563eb", "#0d9488", "#94a3b8"])
-    ax.set_ylim(0, 9.2)
-    ax.set_ylabel("Mean retained hypotheses per origin")
-    ax.set_title("Hypothesis Retention (Clean Tune, n=4,560)")
-    for b, v in zip(bars, comp_vals):
-        ax.text(b.get_x() + b.get_width() / 2, v + 0.15, f"{v:.2f}", ha="center", fontsize=8)
+    if static_vs_dyn.get("status") == "VERIFIED_INDEPENDENT":
+        comp_labels = ["H0 only", "Static All-8", "Frozen C09", "Oracle Omission\n(offline)"]
+        comp_vals = [
+            1.0,
+            8.0,
+            float(static_vs_dyn["C_frozen_dynamic_c09"]["mean_retained_hypotheses"]),
+            1.0,
+        ]
+        bars = ax.bar(comp_labels, comp_vals, color=["#64748b", "#2563eb", "#0d9488", "#94a3b8"])
+        ax.set_ylim(0, 9.2)
+        ax.set_ylabel("Mean retained hypotheses per origin")
+        ax.set_title("Hypothesis Retention (Clean Tune, n=4,560)")
+        for b, v in zip(bars, comp_vals):
+            ax.text(b.get_x() + b.get_width() / 2, v + 0.15, f"{v:.2f}", ha="center", fontsize=8)
+    else:
+        ax.text(0.5, 0.5, "UNAVAILABLE\n(Frozen C09 baseline origin/reason CSVs not provided)", ha="center", va="center", fontsize=10)
+        ax.set_xticks([])
+        ax.set_yticks([])
+        ax.set_title("Hypothesis Retention (Clean Tune, n=4,560)")
     p = fig_dir / "fig7_hypothesis_retention.svg"
     _save_svg(fig, p)
     created.append(p.name)
@@ -296,19 +304,25 @@ def generate_figures(
     # 9. Static vs dynamic action availability
     fig = Figure(figsize=(8.5, 4.3), constrained_layout=True)
     ax = fig.add_subplot(1, 1, 1)
-    cats = ["Common Low", "Common High", "Both", "At Least One", "Abstention"]
-    keys = ["common_low", "common_high", "common_both", "common_any", "abstention"]
-    b_vals = [static_vs_dyn["B_static_all_eight"][k] for k in keys]
-    c_dyn = [static_vs_dyn["C_frozen_dynamic_c09"][k] for k in keys]
-    x = np.arange(len(cats))
-    w = 0.36
-    ax.bar(x - w / 2, b_vals, width=w, color="#3b82f6", label="B · Static All-8")
-    ax.bar(x + w / 2, c_dyn, width=w, color="#0d9488", label="C · Frozen Dynamic C09")
-    ax.set_xticks(x)
-    ax.set_xticklabels(cats, fontsize=8)
-    ax.set_ylabel("Origins (of 4,560)")
-    ax.set_title("Action Support Availability: Static All-8 vs Frozen C09")
-    ax.legend(fontsize=8)
+    if static_vs_dyn.get("status") == "VERIFIED_INDEPENDENT":
+        cats = ["Common Low", "Common High", "Both", "At Least One", "Abstention"]
+        keys = ["common_low", "common_high", "common_both", "common_any", "abstention"]
+        b_vals = [static_vs_dyn["B_static_all_eight"][k] for k in keys]
+        c_dyn = [static_vs_dyn["C_frozen_dynamic_c09"][k] for k in keys]
+        x = np.arange(len(cats))
+        w = 0.36
+        ax.bar(x - w / 2, b_vals, width=w, color="#3b82f6", label="B · Static All-8")
+        ax.bar(x + w / 2, c_dyn, width=w, color="#0d9488", label="C · Frozen Dynamic C09")
+        ax.set_xticks(x)
+        ax.set_xticklabels(cats, fontsize=8)
+        ax.set_ylabel("Origins (of 4,560)")
+        ax.set_title("Action Support Availability: Static All-8 vs Frozen C09")
+        ax.legend(fontsize=8)
+    else:
+        ax.text(0.5, 0.5, "UNAVAILABLE\n(Frozen C09 baseline origin/reason CSVs not provided)", ha="center", va="center", fontsize=10)
+        ax.set_xticks([])
+        ax.set_yticks([])
+        ax.set_title("Action Support Availability: Static All-8 vs Frozen C09")
     p = fig_dir / "fig9_static_vs_dynamic_availability.svg"
     _save_svg(fig, p)
     created.append(p.name)
@@ -605,53 +619,21 @@ def run_c09a(
         support_elig["clean_tune_baseline_all_hypotheses_availability"] = by_h_elig
     _write_strict_json(out_dir / "support_eligibility.json", support_elig)
 
-    # Static vs dynamic comparison
-    if baseline_origin_df is not None:
-        b_common_low = int(baseline_origin_df["common_low_supported"].sum())
-        b_common_high = int(baseline_origin_df["common_high_supported"].sum())
-        b_common_both = int(baseline_origin_df["common_both_supported"].sum())
-        b_common_any = int(baseline_origin_df["common_any_supported"].sum())
-        b_abst = int(baseline_origin_df["abstention_signal"].sum())
-        b_mean_ret = float(baseline_origin_df["retained_count"].mean())
-        b_ambig = float(baseline_origin_df["ambiguity"].mean())
-        b_h0_excl = int(baseline_origin_df["h0_excluded"].sum())
-    else:
-        b_common_low = b_common_high = b_common_both = b_common_any = b_abst = b_h0_excl = 0
-        b_mean_ret = 8.0
-        b_ambig = 1.0
+    # FIX 2: Predictor-specific M2 support breakdown (raw active vs paired incremental)
+    _log_stage(t0, "Diagnostic D2: predictor-specific M2 support breakdown")
+    m2_sup_bd = analyze_m2_support_breakdown(clean_df, fixture_df)
+    _write_strict_json(out_dir / "m2_support_breakdown.json", m2_sup_bd)
 
-    static_vs_dyn = {
-        "note": "Feature-space action support does NOT establish physical safety or constraint feasibility.",
-        "A_h0_full_only": {
-            "clean_tune_alarms": int(clean_df["m0_alarm"].sum()),
-            "retained_hypotheses": 1,
-            "ambiguity_rate": 0.0,
-        },
-        "B_static_all_eight": {
-            "common_low": b_common_low,
-            "common_high": b_common_high,
-            "common_both": b_common_both,
-            "common_any": b_common_any,
-            "abstention": b_abst,
-            "mean_retained_hypotheses": 8.0,
-            "ambiguity_rate": 1.0,
-        },
-        "C_frozen_dynamic_c09": {
-            "common_low": b_common_low,
-            "common_high": b_common_high,
-            "common_both": b_common_both,
-            "common_any": b_common_any,
-            "abstention": b_abst,
-            "mean_retained_hypotheses": b_mean_ret,
-            "ambiguity_rate": b_ambig,
-            "h0_exclusions": b_h0_excl,
-        },
-        "D_supplementary_methods": "DIAGNOSTIC_ONLY — no validated exclusion rule; dynamic decision counts intentionally withheld.",
-        "E_oracle_correct_omission_offline_only": {
-            "note": "Offline upper-bound diagnostic only; assumes unknown runtime fault identity (see BLK-015).",
-            "retained_hypotheses": 1,
-        },
-    }
+    # FIX 1: Independent static vs dynamic comparison (never fabricates zero counts)
+    static_vs_dyn = compute_independent_static_vs_dynamic(
+        baseline_origin_df,
+        baseline_reason_df,
+        specs,
+        sorted(tune_specs),
+        clean_h0_alarms=int(clean_df["m0_alarm"].sum()),
+        horizon_s=float(c09_cfg["communication_interval_s"]),
+        clock_tol_s=float(c09_cfg["residual_monitor"]["clock_tolerance_s"]),
+    )
     _write_strict_json(out_dir / "static_vs_dynamic.json", static_vs_dyn)
 
     # Generate all 9 reproducible SVG figures

@@ -20,8 +20,8 @@ governance:
 
 real_replay:
   status: REAL_REPLAY_VERIFIED
-  runs: [artifacts/c09a_real_01, artifacts/c09a_real_02]
-  compared_files: 20
+  runs: [artifacts/c09a_corrected_01, artifacts/c09a_corrected_02]
+  compared_files: 21
   mismatches: []
   reproducible: true
   clean_tune_origins: 4560
@@ -33,9 +33,22 @@ real_replay:
 key_findings:
   scale_estimator_distinction: "C09 implements 1.4826 * median_w(median_i(|r_i|)) around zero, NOT classical MAD around the median (+11.2% to +21.4% wider)."
   threshold_exact_reconstruction_diff: 0.0
-  autoregressive_cancellation_median:
-    qf_c06_offset_tune_03_Tcw_returnPipe: 0.9919425698184569
-    qf_c06_frozen_tune_05_Tcw_supply: 0.9220746540913787
+  static_vs_dynamic_verified_independent:
+    common_low: 2312
+    common_high: 795
+    common_both: 785
+    common_any: 2322
+    common_neither: 2238
+    delta_dynamic_minus_static: 0
+  residual_masking_signed_ratio_median:
+    qf_c06_offset_tune_03_Tcw_returnPipe: {ratio: 0.9919425698184569, n: 96}
+    qf_c06_frozen_tune_05_Tcw_supply: {ratio: 0.9220746540913787, n: 72}
+  abs_residual_reduction_fraction:
+    qf_c06_offset_tune_03_Tcw_returnPipe: {fraction: 0.9713979418501992, mean_abs_dr_k: 0.07150514537450192, mean_abs_dy_obs_k: 2.5, n: 96}
+    qf_c06_frozen_tune_05_Tcw_supply: {fraction: 0.5631710655615101, mean_abs_dr_k: 0.5707328985933423, mean_abs_dy_obs_k: 1.3065363889573287, n: 72}
+  m2_predictor_specific_support:
+    origin_level_incremental: {total: 256, single_trig: 210, multi_trig: 46, all_sup: 48, any_sup: 48, all_unsup: 204, any_imp: 4, any_unavail: 0}
+    predictor_level_incremental: {total_triggers: 305, valid_supported: 49, unsupported: 252, imputed: 4, unavailable: 0}
   methods_summary:
     M0_frozen_c09: {clean_alarms: 65, active_incremental: 0, fixtures_detected: 0, active_exclusions: 0}
     M1_channel_specific: {clean_alarms: 45, active_incremental: 1, fixtures_detected: 1, role: diagnostic_only}
@@ -46,14 +59,14 @@ key_findings:
   non_temperature_gap: "M2 missed dropout_tune_01 (Mchw) and spike_tune_06 (Mchw) because non-temperature sensors are not predicted targets in C08."
 
 commands:
-  real_run_1: "python -m experiments.c09a_diagnostics --bank artifacts/c08_real_01 --baseline artifacts/c09_review_JW3Jt6/run1 --out artifacts/c09a_real_01"
-  real_run_2: "python -m experiments.c09a_diagnostics --bank artifacts/c08_real_01 --baseline artifacts/c09_review_JW3Jt6/run1 --out artifacts/c09a_real_02"
-  real_verify: "python -m experiments.c09a_verify artifacts/c09a_real_01 artifacts/c09a_real_02"
+  real_run_1: "python -m experiments.c09a_diagnostics --bank artifacts/c08_real_01 --baseline artifacts/c09_review_JW3Jt6/run1 --out artifacts/c09a_corrected_01"
+  real_run_2: "python -m experiments.c09a_diagnostics --bank artifacts/c08_real_01 --baseline artifacts/c09_review_JW3Jt6/run1 --out artifacts/c09a_corrected_02"
+  real_verify: "python -m experiments.c09a_verify artifacts/c09a_corrected_01 artifacts/c09a_corrected_02"
 
 tracked_sha256:
   configs/c09a_protocol.yaml: ee86e45354327d874149a13f6318256618c511c4f0336fba6f25b43cd6a18a44
-  models/monitor_diagnostics.py: 8abbbea72e5e79707dfb67a6db8fbb18b71502ea49a988f4f826dda0561f0a46
-  experiments/c09a_diagnostics.py: 9bb9db550a7a3fd0d09a6d49d55e46c8e061273d4d8f42dcd05385e8b24dccca
-  experiments/c09a_verify.py: 4465346691d173112fbb58e141fdf98f9ff7de367e6c234810afba2413efab97
-  tests/test_c09a.py: 1c9df22cc6abe5ed49279482f1e6201a3199fc1357d0b8e434f2210d4d7d9d3c
-  paper/evidence/C09A.md: 2a1375e0a1f11a6724c18a1c7df3b7ebbdcf0331ee71c1f98fa27200aa205be6
+  models/monitor_diagnostics.py: 72ca83949a96a189df6e33527be44767f3db5c1dbe631191645ed580f5324227
+  experiments/c09a_diagnostics.py: ee9102dad331202092db59dde945639cf0c282fac92abda1c0dcf3120151980f
+  experiments/c09a_verify.py: b94f0c707f9974ca58f4410c6f45d729549a5a2e944482850e927eb7b1b735dd
+  tests/test_c09a.py: a7009ff8d1332e4239beca9ce30e442f654818e3d1f159fcc6765318587fb647
+  paper/evidence/C09A.md: d5e88c9a8395ccbb1f01b6a55801c000a51df6612e9438b90a6ddf99f403ac19
