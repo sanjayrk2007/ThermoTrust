@@ -1,55 +1,112 @@
 # ThermoTrust
 
-Ambiguity-aware autonomous recovery of data centre chilled-water cooling plants under untrusted sensor telemetry.
+**Can a data center make a justified cooling decision before it knows which sensor is unreliable?**
 
-## Gate A feasibility reassessment (pre-C08)
+Imagine the water returning from a chiller suddenly looks warmer. The plant may be heating up, or a sensor may be drifting. ThermoTrust asks which conclusions still hold when we consider both explanations.
 
-Run `.venv/bin/python -m experiments.gate_a_feasibility --out artifacts/gate_a_audit_01` to reproduce the 8-hypothesis support audit, common-action intersection (`785/4,560` both, `2,322/4,560` at-least-one), calibration shortfall, temperature sensitivity, and failure accounting under [configs/gate_a_protocol.yaml](configs/gate_a_protocol.yaml). See [paper/gate_A_reassessment.md](paper/gate_A_reassessment.md) and [paper/evidence/gate_A_feasibility.md](paper/evidence/gate_A_feasibility.md). Suite passes **115 tests**. Gate A remains **BLOCKED**; **Route B** recommended for exploratory `C08`.
+[Results](#what-we-found) · [Run a demo](#run-a-demo) · [Research evidence](paper/README.md) · [Open questions](paper/blocker_registry.md) · [Team handoff](HANDOFF.md)
 
-## C07A supplementary physics-informed audit
+> **Research status · C08 verified on simulator data.** C09 will test which sensor explanations remain plausible. Gate A is blocked. The project does not operate a cooling plant or certify safe actions.
 
-Run `.venv/bin/python -m experiments.c07a_physics --out artifacts/c07a_real_01` to compare `M0` (persistence), `M1` (C07 Ridge), `M2a` (+14 physics features), and `M2b` (+4 action interactions) under the predeclared protocol [configs/c07a_physics.yaml](configs/c07a_physics.yaml). Both `M2a` and `M2b` underperform `M1` on Q3 tune MAE and amplify sensor corruption (`2×–3×`); `M3` grey-box is `NOT_FEASIBLE_WITH_CURRENT_OBSERVABLES`. See [C07A evidence](paper/evidence/C07A.md) and [C07A handoff](handoffs/C07A.yaml). Suite passes **96 tests**.
+## How it works
 
-## C07 full-channel action predictor
+```mermaid
+flowchart TD
+  A["7 cooling sensor channels<br/>plus the commanded setpoint"] --> B["H0 · Use all channels"]
+  A --> C["7 alternatives<br/>Leave out one sensor and its history"]
+  B --> D["C08 · Forecast 3 water temperatures<br/>5 minutes ahead"]
+  C --> D
+  D --> E["Check data support for two setpoints<br/>12.8 °C and 13.0 °C"]
+  E --> F["C09 · Which explanations remain plausible?"]
+  F -.-> G["Later research · Calibrate uncertainty<br/>and check shared constraints"]
+  G -.-> H["Is there a justified option<br/>or should the system abstain?"]
+  classDef measured fill:#d6f5ed,stroke:#087e71,color:#103e38
+  classDef next fill:#fff1c2,stroke:#be7800,color:#633800
+  classDef future fill:#e8eefa,stroke:#65779a,color:#243b63
+  class A,B,C,D,E measured
+  class F next
+  class G,H future
+```
 
-Run `.venv/bin/python -m experiments.c07_train --out artifacts/c07_real_01` to fit the full-channel (`H0_full`) Ridge/ARX predictor (`models/predictor.py`) strictly on verified C04 `train` data (`26` windows / `52` trajectories) and evaluate on `tune` (`8` windows / `16` trajectories; `0` calibration/`fresh_reserved` CSVs opened). See [C07 evidence](paper/evidence/C07.md) and [C07 handoff](handoffs/C07.yaml). Suite passes **83 tests**. Gate A remains **BLOCKED**, upstream permission **UNCONFIRMED**, and final evaluation **PENDING**.
+Each model makes a forecast under a different assumption about sensor reliability. At C08 we kept all eight assumptions. **Support** means the training data contain sufficiently similar conditions for a candidate setpoint under the frozen statistical checks. A supported candidate still needs uncertainty bounds and operating limits before anyone can judge its safety.
 
-## C06 baseline, evaluator, quality fixtures and exploratory diagnostics
+## What we found
 
-Run `python -m recovery.nominal --synthetic --out artifacts/c06_premerge/nominal_demo --overwrite` for the deterministic 288-step B0 nominal baseline demo (`recovery/nominal.py`), `python -m experiments.scoring --batch-dir artifacts/c06_premerge/nominal_demo/run_a` for independent offline evaluation (`experiments/scoring.py`), `python -m models.quality_fixtures --verify-manifest` to check [development observation-quality fixtures](data/quality_manifest.yaml), and `python -m experiments.c06_diagnostics --synthetic` (or `--real` locally with verified C04 train/tune artifacts) for exploratory 300 s persistence and temporal-shift diagnostics (`experiments/c06_diagnostics.py`). See [C06 evidence](paper/evidence/C06.md) and [C06 handoff](handoffs/C06.yaml). Suite passes **74 tests**. Real Alpha FMU B0 execution remains pending scope reconciliation; Gate A remains **BLOCKED**, upstream permission **UNCONFIRMED**, and final evaluation **PENDING**.
+Across **4,560 forecast times** in 16 tuning episodes from eight source windows, every model returned a forecast. At nearly half of those times, neither candidate had support across all eight models.
 
-## C05 development pipeline
+```mermaid
+pie showData
+  title Setpoints supported across all eight models
+  "Both" : 785
+  "Only 12.8 °C" : 1527
+  "Only 13.0 °C" : 10
+  "Neither" : 2238
+```
 
-Run `python -m experiments.c05_split` to validate [grouped splits](data/splits.yaml), `python -m pytest -q` for regression checks (63 passed), and `python -m experiments.c05_support` for the local multivariate support audit (completed; gitignored `artifacts/c05/support.json`). [Causal features](models/features.py) use observations only. See the [evidence](paper/evidence/C05.md), [support report](paper/evidence/C05_support.md) and [handoff](handoffs/C05.yaml). Severe Q3 shift confirmed (`H0_full` calibration support `16/5,130`); Gate A remains **BLOCKED**, upstream permission **UNCONFIRMED**, and final evaluation **PENDING**.
+| At a forecast time | Count | Share |
+|---|---:|---:|
+| Both setpoints supported | 785 | 17.21% |
+| Exactly one supported | 1,537 | 33.71% |
+| Neither supported | 2,238 | 49.08% |
 
-## Repository Layout
+**Why forecast accuracy alone can mislead.** Leaving out condenser flow raised mean absolute error for condenser return by only **0.96%**. Yet the number of times both setpoints had support fell from **1,060 to 785** when comparing the full model with the flow-omission model. Its statistical distance cutoff shrank. The team is investigating how sensitive this result is to the support method.
 
-- `plant/adapter.py` — FMPy FMI 2.0 co-simulation adapter (`AlphaFMUAdapter`) with `reset()`, `observe()`, `step()`, and separate `evaluator_snapshot()`. Verifies SHA-256 checksums of upstream inputs before extracting or loading the FMU.
-- `data/alpha_resources.json` — Pinned `AlphaDataCenterCooling` revision, verified FMU schema metadata, communication interval (`300.0 s`), and SHA-256 checksums for required upstream inputs.
-- `data/sensors.yaml` — C02 runtime channel inventory, independence/correlation audit, and omit-one exclusion rules.
-- `models/c02_pilot.py` — Causally aligned ARX/Ridge subset forecasting and per-action/per-subset evaluation (`observations/*.csv` only).
-- `experiments/c01_smoke.py` — Minimal smoke test: 300 s warm-up followed by three 300 s steps.
-- `experiments/c01_pilot.py` — C01 mechanical-mode pilot: 4 fresh-reset episodes × 288 measured steps (2 nominal replays + 2 paired setpoint runs).
-- `experiments/c02_pilot.py` — C02 second-machine C01 replay comparison, energy-balance audit, and disjoint omit-one Ridge forecasts.
-- `experiments/generate.py` — C04 deterministic action-varied trajectory generator and support diagnostics (CLI: `--alpha`, `--manifest`, `--out`, `--preflight`, `--dry-run`, `--synthetic`, `--seed`).
-- `data/episode_manifest.yaml` — C04 source-window provenance and deterministic episode manifest (historical pilot, excluded from C05 inputs).
-- `tests/test_c02.py`, `tests/test_c03.py`, `tests/test_c04.py` — Unit tests for C02–C04 (`42 passed`).
-- `handoffs/C01.yaml`, `handoffs/C02.yaml`, `handoffs/C03.yaml`, `handoffs/C04.yaml` — Machine-readable checkpoint manifests.
-- `HANDOFF.md` — Human-readable checkpoint handoff and verification instructions for the next owner.
-- `upstream/` *(gitignored, local only)* — Local pinned clone of `AlphaDataCenterCooling` (FMU binary and CSV inputs).
-- `artifacts/` *(gitignored, local only)* — Local trajectories, private evaluator truth, and runtime logs.
+### What happens when a temperature sensor is left out?
 
-> **Do not commit** `upstream/`, raw trajectories, FMU binaries, or private evaluator outputs (`artifacts/`).
+Mean absolute error in kelvin, lower is better. Persistence repeats the most recent reading and requires access to that sensor.
 
-## Environment (C01 Verified)
+| Forecast target | Persistence | All sensors | Target sensor omitted |
+|---|---:|---:|---:|
+| Condenser return | **0.229** | 0.264 | 0.310 |
+| Condenser supply | **0.158** | 0.205 | 0.286 |
+| Chilled-water supply | 0.108 | **0.057** | 0.109 |
 
-- **Host / container**: Apple Silicon running Linux x86-64 Docker (`linux/amd64`)
-- **Virtual environment**: `.venv-linux` (Python `3.12`)
-- **Key pinned packages** (from `requirements.txt`): `FMPy==0.3.26`, `numpy==2.5.5`
-- **Pinned upstream source**: `AlphaDataCenterCooling` revision `1f4a704cd8ff8c3f2679fd88b1d30bdec04275d2` (`version.txt`: `0.1.0-dev`)
-- **FMU interface**: FMI `2.0` Co-Simulation (`CVODE`, `guid: {d25686e7-542d-4b21-be68-f2c54355ed3e}`, communication interval `300.0 s`, `98` Real + `6` Boolean inputs = `104`, `86` Real outputs). Uses recorded `Head_required` from `Resources/Initialization_actions.csv` (does not load `Resources/mlp.pth`).
+Even with the affected sensor identified offline, omitting it improved condenser-return error in only **4 of 7** intentional tuning corruptions. This small experiment motivates testing how to handle ambiguity. It does not establish a general recovery rate.
 
-## Setup (Linux x86-64 Docker)
+[Full C08 results](paper/evidence/C08.md) · [Physics feature comparison](paper/evidence/C07A_diagnostics.md) · [Support analysis](paper/evidence/gate_A_feasibility.md)
+
+## What remains open
+
+- **C09 — Mukesh.** Test consistency rules and measure how often they falsely exclude a plausible explanation or raise a false alarm.
+- **C10 — Sanjay.** Assess interval calibration after the C09 review. The current split has nine clean calibration windows and no degraded ones. The plan requires 40 independent episodes per group.
+- **Control remains blocked.** Operating limits, an independent fallback, and upstream permissions remain unresolved. The 30 °C analysis is exploratory. Two tuning windows lacked common support throughout.
+
+[Gate A reassessment](paper/gate_A_reassessment.md) · [Blocker registry](handoffs/blockers.yaml) · [C08 handoff](handoffs/C08.yaml)
+
+## Run a demo
+
+From the repository root, use a fresh Python 3.12 environment. The synthetic demo exercises the software without Alpha FMU files. The base requirements alone do not include every development package.
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install numpy pandas scipy scikit-learn matplotlib PyYAML pytest
+python -m experiments.c08_train --synthetic --out artifacts/c08_demo_01
+python -m experiments.c08_train --synthetic --out artifacts/c08_demo_02
+python -m experiments.c08_verify artifacts/c08_demo_01 artifacts/c08_demo_02 --synthetic
+```
+
+Use fresh output directories each time. Look for `differences: []` in the JSON and open the eight SVGs in `artifacts/c08_demo_01/figures/`. Synthetic results test repeatability only.
+
+<details>
+<summary>Reproduce the C08 simulator-data analysis with existing local artifacts</summary>
+
+Use the original C04 verification report and resumed batch with the approved train/tune observations. Keep the original hashes intact. These files are excluded from Git. The verifier checks C07 and Gate A references. Leave calibration, reserved and excluded observations unopened.
+
+```bash
+python -m experiments.c08_train --out artifacts/c08_check_01
+python -m experiments.c08_train --out artifacts/c08_check_02
+python -m experiments.c08_verify artifacts/c08_check_01 artifacts/c08_check_02
+```
+
+The two recorded runs matched on 32 deterministic files. Runtime metadata varies.
+
+</details>
+
+<details>
+<summary>Earlier Alpha FMU setup and C01–C04 replay commands</summary>
+
+### Linux x86-64 Docker
 
 1. Place a local clone of `AlphaDataCenterCooling` at `upstream/alpha` and check out the pinned revision:
 
@@ -90,7 +147,7 @@ python -m pytest -q
 python -m experiments.c02_pilot --c01-dir artifacts/c01 --alpha upstream/alpha --out artifacts/c02
 ```
 
-### 4. C04 Deterministic Trajectory Generator & Diagnostics (`IN_PROGRESS`)
+### 4. C04 Deterministic Trajectory Generator & Diagnostics
 
 ```bash
 # Preflight manifest + upstream checksum verification + source-window scan (no FMU run)
@@ -100,31 +157,23 @@ python -m experiments.c02_pilot --c01-dir artifacts/c01 --alpha upstream/alpha -
 .venv/bin/python -m experiments.generate --manifest data/episode_manifest.yaml --dry-run --seed 42
 
 # Synthetic software validation on macOS (NOT Alpha FMU evidence)
-.venv/bin/python -m experiments.generate --manifest data/episode_manifest.yaml --out artifacts/c04_synthetic --synthetic --seed 42 --overwrite
+.venv/bin/python -m experiments.generate --manifest data/episode_manifest.yaml --out artifacts/c04_synthetic --synthetic --seed 42
 
-# Full unit & regression suite (42 passed)
+# Full unit & regression suite
 .venv/bin/python -m pytest -q
 ```
 
 Real Alpha FMU execution inside Linux amd64 Docker additionally requires explicit `--authorize-alpha-dev` because Gate A remains `BLOCKED` and upstream permission remains `UNCONFIRMED`.
 
-## Current Status Summary (C05 development / Gate A `BLOCKED`)
+</details>
 
-| Check | Status |
+## Explore the repository
+
+| Question | Start here |
 |---|---|
-| Technical validation (smoke + 4×288 pilot, FMI `0` / `fmi2OK` on all steps) | **PASS** |
-| Nominal replay determinism (`nominal_1` vs `nominal_2`, max abs diff across all 86 outputs) | **0.0** (exact match) |
-| Second-machine replay (Mukesh covering slot 02 on Windows 11 x64 `win64/CVODE.dll`) | **PASS** (`5.4e-11 K` agreement) |
-| Sensor inventory (`data/sensors.yaml`) & omit-one Ridge pilot (`C02`) | **PASS** (exploratory; weak subsets flagged) |
-| Gate A (`C03`) | **BLOCKED** (`0/285` Day 9 common actions; flow shift; insufficient calibration) |
-| C04 infrastructure, real pilot & pilot reproducibility (`12/12` ep, `3,456` `fmi2OK` steps) | **PASS** (exploratory; `C04` `IN_PROGRESS`) |
-| C04 expanded collection (`data/episode_manifest_expanded.yaml`, `89` ok + `7` failed + `0` pending = `96`) | **PARTIAL_AUDITED** (`43` complete pairs / `86` paired / `3` unpaired) |
-| C05 grouped development split, regression tests and official support audit | **PASS** (63 tests; `H0_full` cal support `16/5,130`, severe Q3 shift) |
-| C04 expanded reproducibility | **NOT_RUN** |
-| Upstream `AlphaDataCenterCooling` reuse/redistribution permission | **UNCONFIRMED** (no `LICENSE` file in upstream) |
+| What can each model observe? | [Sensor map](data/sensors.yaml) · [Feature construction](models/features.py) |
+| How were data generated and split? | [C04 evidence](paper/evidence/C04.md) · [C05 split](data/splits.yaml) |
+| How do we simulate sensor problems? | [Quality fixtures](data/quality_manifest.yaml) |
+| How does the predictor bank work? | [Models](models/subsets.py) · [Training](experiments/c08_train.py) · [Verification](experiments/c08_verify.py) |
+| Where are the research notes? | [Experimental log](paper/raw_materials/experimental_log.md) · [Paper workspace](paper/README.md) |
 
-See [HANDOFF.md](HANDOFF.md), [handoffs/C01.yaml](handoffs/C01.yaml), and [handoffs/C02.yaml](handoffs/C02.yaml) for full timings, signed window responses, forecasting metrics, and SHA-256 checksums.
-
-## C08 · Exploratory forecasting (`REAL_VERIFIED`)
-
-See [post-execution audit](paper/evidence/C08.md) and [handoff](handoffs/C08.yaml). The eight-member M1 bank is verified on real C04 `train`/`tune` (`52`/`16` episodes, `32/32` deterministic SHA-256 match, max diff `5.551115123125783e-17 K`, `0` calibration/`fresh_reserved`/excluded CSVs opened). Note: `requirements.txt` pins the FMPy base stack; C08 additionally requires `matplotlib`, `pandas`, `scipy`, `scikit-learn`, `PyYAML`, and `pytest`. Gate A, controller readiness, and calibration readiness remain **`BLOCKED`**.
