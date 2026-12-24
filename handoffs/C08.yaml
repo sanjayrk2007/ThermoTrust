@@ -6,7 +6,7 @@ base_sha: f561dd3af0840292686cde94cc188238102dccf2
 reviewed_commit: 5a8f71f
 next_checkpoint: C09
 next_owner: Mukesh
-next_condition: PR #7 merge review complete; preserve all 8 hypotheses, zero-support windows, and oracle-only caveat
+next_condition: "Start C09 after PR #7 is reviewed and merged. Preserve all 8 hypotheses and zero-support windows. Use correct omission only as an offline oracle."
 implementation_status: SOFTWARE_VERIFIED
 empirical_status: REAL_VERIFIED
 baseline_passed: 118
