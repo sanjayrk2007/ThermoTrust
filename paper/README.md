@@ -58,6 +58,10 @@ This directory holds tracked, lightweight research documentation and run-level e
 | Upstream reuse permission | **UNCONFIRMED** (verified no `LICENSE` file in `upstream/alpha`) |
 | V3.1 handbook | Reconciled locally via `Trust_Beyond_Authentication_Sequential_Handbook_V3_1.docx` (not committed to Git) |
 
+## C09 · Consistency monitor & hypothesis manager (`PASS_SYNTHETIC`)
+
+[C09 evidence](evidence/C09.md) and [Gate B checklist](gate_B_checklist.md) cover `configs/c09.yaml`, `models/monitor.py`, `models/hypotheses.py`, `experiments/c09_monitor.py`, `experiments/c09_verify.py`, and `tests/test_c09.py`. Real C04/C08 audit (`artifacts/c09_real_01`) remains `PENDING_SANJAY_LOCAL_EXECUTION`; Gate A, controller readiness, calibration, and Gate B sign-off remain **BLOCKED/PENDING**.
+
 ## C08 · Forecasting audit (`REAL_VERIFIED`)
 
 [C08 evidence](evidence/C08.md) documents the verified real-data eight-member omit-one audit (`32/32` deterministic SHA-256 match, max diff `5.551115123125783e-17 K`), negative findings, radius-contraction flow veto, corruption robustness, and `M_C08` blocker updates. Keep all generated files private under `artifacts/`.

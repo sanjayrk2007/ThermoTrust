@@ -67,7 +67,7 @@ Even with the affected sensor identified offline, omitting it improved condenser
 
 ## What remains open
 
-- **C09 — Mukesh.** Test consistency rules and measure how often they falsely exclude a plausible explanation or raise a false alarm.
+- **C09 — Mukesh.** Consistency monitor and hypothesis manager (`configs/c09.yaml`, `models/monitor.py`, `models/hypotheses.py`) software-verified synthetically; real `c08_real_01` audit pending Sanjay's local run. Gate B sign-off **PENDING**.
 - **C10 — Sanjay.** Assess interval calibration after the C09 review. The current split has nine clean calibration windows and no degraded ones. The plan requires 40 independent episodes per group.
 - **Control remains blocked.** Operating limits, an independent fallback, and upstream permissions remain unresolved. The 30 °C analysis is exploratory. Two tuning windows lacked common support throughout.
 
@@ -175,5 +175,6 @@ Real Alpha FMU execution inside Linux amd64 Docker additionally requires explici
 | How were data generated and split? | [C04 evidence](paper/evidence/C04.md) · [C05 split](data/splits.yaml) |
 | How do we simulate sensor problems? | [Quality fixtures](data/quality_manifest.yaml) |
 | How does the predictor bank work? | [Models](models/subsets.py) · [Training](experiments/c08_train.py) · [Verification](experiments/c08_verify.py) |
+| How are consistency rules & hypotheses monitored? | [Monitor](models/monitor.py) · [Hypotheses](models/hypotheses.py) · [C09 audit](experiments/c09_monitor.py) · [Gate B](paper/gate_B_checklist.md) |
 | Where are the research notes? | [Experimental log](paper/raw_materials/experimental_log.md) · [Paper workspace](paper/README.md) |
 

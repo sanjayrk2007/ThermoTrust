@@ -1,3 +1,22 @@
+## C09 · Consistency monitor & hypothesis manager (`SOFTWARE_VERIFIED`; real audit `PENDING_SANJAY_LOCAL_EXECUTION`)
+
+See [C09 handoff](handoffs/C09.yaml), [C09 evidence](paper/evidence/C09.md), [Gate B checklist](paper/gate_B_checklist.md), and [blocker registry](paper/blocker_registry.md). Implemented on `slot-02-mukesh` (from `f71ec4d` / PR #7 `88a89a27`):
+- [configs/c09.yaml](configs/c09.yaml) (`sha256: d9a560cfea4eeb2e06255d55d21e07a4cc503032b6fbd9630b79e4a8d1fa89a7`), [models/monitor.py](models/monitor.py), and [models/hypotheses.py](models/hypotheses.py): Strictly causal 300 s consistency comparisons (y_obs at t vs t-300 s prediction under actual logged command), 5-fold grouped OOF training rules, suspect-channel exclusion (excluding omitted target residuals and dependent physics checks), observable-only gating (`DIAGNOSTIC_ONLY` on unvalidated imputation or unsupported logged actions; missingness never disproves `H0`), explicit plausibility states (`PLAUSIBLE_SUPPORTED`, `PLAUSIBLE_UNSUPPORTED`, `UNCERTAIN`, `INCOMPATIBLE`), fail-closed unanimous candidate support, and explicit abstention (`NO_RETAINED_HYPOTHESIS` / `NO_COMMON_SUPPORTED_ACTION`) preserving all 8 C08 hypotheses (`control_authorized: false`, `calibrated_bounds_claimed: false`).
+- [experiments/c09_monitor.py](experiments/c09_monitor.py) and [experiments/c09_verify.py](experiments/c09_verify.py): Synthetic validation `artifacts/c09_synthetic_01` vs `artifacts/c09_synthetic_02` matched bitwise across 11 outputs (`4,560` tune origins, `2,850` fixture origins, `0/14,820` train and `0/4,560` tune false alarms/exclusions, `100%` post-onset true retention on all 10 C06 fixtures, `BLK-014`/`BLK-015` preserved, `BLK-016` logged). Real C04/C08 artifacts (`artifacts/c08_real_01`) are absent locally on Mukesh's machine.
+
+Verify on Sanjay's Mac with real verified C04/C08 artifacts (or `--synthetic` elsewhere):
+
+```bash
+python -m experiments.c09_monitor --bank artifacts/c08_real_01 --out artifacts/c09_real_01
+python -m experiments.c09_monitor --bank artifacts/c08_real_01 --out artifacts/c09_real_02
+python -m experiments.c09_verify artifacts/c09_real_01 artifacts/c09_real_02
+python -m pytest -q
+```
+
+Gate A **`BLOCKED`**, controller readiness **`BLOCKED`**, calibration readiness **`BLOCKED`**, upstream permission **`UNCONFIRMED`**, final evaluation **`PENDING`**, Gate B sign-off **`PENDING`**. Review C09 PR before advancing to C10.
+
+---
+
 ## C08 · Real-data audit COMPLETE (`REAL_VERIFIED`; PR #7 awaiting merge review)
 
 See [C08](handoffs/C08.yaml), [post-execution audit](paper/evidence/C08.md), and [blocker registry](paper/blocker_registry.md). Sanjay executed `artifacts/c08_real_01` (`31.48 s`) and `artifacts/c08_real_02` (`29.44 s`) against verified C04 train/tune data (`52`/`16` episodes, `0` calibration/`fresh_reserved`/excluded CSVs opened). All 32 deterministic outputs match bitwise (excluding `runtime.json`); max independent metric diff `5.551115123125783e-17 K`; exact C07 `H0_full` and Gate A support (`785` both / `2,322` any / `2,238` neither) reproduced. Key negative findings: own-target omission degrades MAE (`Tcw_returnPipe` `+17.52%`, `Tcw_supply` `+39.56%`, `Tchw_supply` `+90.73%`), `H_omit_VolumeFlowRate_cw` drives 25.94% both-action support loss via pure distance-only radius collapse (`-43.4%` LOW / `-38.8%` HIGH), oracle-correct omission improves `5/9` degraded fixtures (`4/7` tune corruptions), and wrong omission spikes error up to `+0.8059 K`. Removed deprecated `float_precision="round_trip"` in `experiments/c08_verify.py` (bitwise identical on pandas `3.1.2`, warning test added). Gate A **`BLOCKED`** (`Criterion 5 = PARTIAL`), controller readiness **`BLOCKED`**, calibration readiness **`BLOCKED`**, upstream permission **`UNCONFIRMED`**, final evaluation **`PENDING`**. Note: `requirements.txt` does not list `matplotlib`, `pandas`, `scipy`, `scikit-learn`, `PyYAML`, or `pytest`. Defer Mukesh's `C09` start until PR #7 is reviewed and merged.

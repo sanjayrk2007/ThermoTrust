@@ -1,5 +1,9 @@
 # ThermoTrust — Idea Summary (Sparse Draft)
 
+## Current question · C09
+
+At each five-minute observation `t`, which explanations among `{H0_full, H_omit_*}` remain plausible under frozen training-derived (`5`-fold grouped OOF) residual consistency rules without falsely discarding the true explanation, and which candidate setpoints `{285.95, 286.15} K` retain unanimous support? C09 ([configs/c09.yaml](../../configs/c09.yaml), [models/monitor.py](../../models/monitor.py), [models/hypotheses.py](../../models/hypotheses.py)) implements strictly causal 300 s comparisons, suspect-channel exclusion (including target residuals `t == omitted(h)` and dependent physics checks), observable-only gating (`DIAGNOSTIC_ONLY` when logged actions lack support or history was imputed), four explicit plausibility states, and fail-closed unanimous intersections with explicit abstention (`NO_RETAINED_HYPOTHESIS` / `NO_COMMON_SUPPORTED_ACTION`). Synthetic verification passes deterministically (`0%` false alarms/exclusions on clean train/tune; `100%` post-onset true retention across all 10 C06 fixtures; `BLK-014`/`BLK-015` preserved); real-data execution on `artifacts/c08_real_01` is `PENDING_SANJAY_LOCAL_EXECUTION`. Gate A, controller readiness, and calibration remain **BLOCKED**.
+
 ## Current status · Pre-C08 Gate A Reassessment
 
 Under the proposed operational refinement (*multi-hypothesis retention vs single fault diagnosis*), the 8-hypothesis conservative tune intersection (`n=4,560`, `0` calibration opened) yields `785` both-supported (`17.21%`) and `2,322` at-least-one-supported (`50.92%`) origins, with `H_omit_VolumeFlowRate_cw` as dominant unique vetoer (`+251` both LOO). Calibration remains infeasible under the 40-window/group minimum (`9/40` clean, `0/40` degraded). Gate A remains **BLOCKED**; **Route B** (restricted decision-support research) is recommended after `C08`.

@@ -1,0 +1,124 @@
+checkpoint: C09
+previous_checkpoint: C08
+owner: Mukesh
+reviewer: Sanjay
+branch: slot-02-mukesh
+base_sha: "f71ec4d"
+pr7_merge_sha: "88a89a27d995df500f6dad88ee0485fbdf2e0918"
+next_checkpoint: C10
+next_owner: Sanjay
+next_condition: "Sanjay reviews C09 PR and runs c09_monitor/c09_verify against private local artifacts/c08_real_01 on Mac before C10 calibration."
+mentor: Prof. T. S. Pradeep Kumar
+sign_off: PENDING
+
+implementation_status: SOFTWARE_VERIFIED
+empirical_status: PENDING_SANJAY_LOCAL_EXECUTION
+baseline_passed: 142
+c09_suite: {passed: 12, failed: 0}
+gate_a_status: BLOCKED
+gate_b_checklist: paper/gate_B_checklist.md
+gate_b_sign_off: PENDING
+controller_research_readiness: BLOCKED
+statistical_calibration_readiness: BLOCKED
+upstream_permission: UNCONFIRMED
+final_evaluation: PENDING
+statistical_independence_verified: false
+calibration:
+  coverage: 0.95
+  minimum_independent_per_group: 40
+
+frozen_c08_bank_contract:
+  model_family: ridge_arx_linear
+  alpha: 0.1
+  horizon_s: 300
+  targets: [Tcw_returnPipe, Tcw_supply, Tchw_supply]
+  actions_k: [285.95, 286.15]
+  hypotheses: 8
+  split_sha256: "1f66d1d4d15a12d04f132982491c16e680535eaf2f7821345414d5451cc69201"
+  quality_sha256: "7869ca2d878919386f4cb9b69cf5f5092779d962a929a41e87b8a4147af174db"
+  c08_config_sha256: "cd2df867a013cbbb1023ad23511a18f18bde8314771145aed4c5dba5a5aa222e"
+  config_sha256: "d9a560cfea4eeb2e06255d55d21e07a4cc503032b6fbd9630b79e4a8d1fa89a7"
+
+frozen_api_for_sanjay:
+  monitor_module: models/monitor.py
+  monitor_classes_functions:
+    - load_c09_config
+    - ActionSupportModel
+    - TrainDerivedRules
+    - derive_training_rules
+    - evaluate_physics_checks
+    - CausalConsistencyMonitor
+    - run_causal_episode_monitor
+  hypothesis_module: models/hypotheses.py
+  hypothesis_classes_constants:
+    - HYPOTHESES
+    - PLAUSIBILITY_STATUSES
+    - EVIDENCE_AVAILABILITIES
+    - MANAGER_OUTCOMES
+    - HypothesisEvidence
+    - HypothesisOriginRecord
+    - HypothesisManagerDecision
+    - HypothesisManager
+  cli_modules:
+    - experiments/c09_monitor.py
+    - experiments/c09_verify.py
+
+commands:
+  synthetic_run_1: "python -m experiments.c09_monitor --synthetic --bank artifacts/c09_synthetic_01/synthetic_c08_bank --out artifacts/c09_synthetic_01 --overwrite"
+  synthetic_run_2: "python -m experiments.c09_monitor --synthetic --bank artifacts/c09_synthetic_01/synthetic_c08_bank --out artifacts/c09_synthetic_02 --overwrite"
+  synthetic_verify: "python -m experiments.c09_verify artifacts/c09_synthetic_01 artifacts/c09_synthetic_02"
+  real_run_1: "python -m experiments.c09_monitor --bank artifacts/c08_real_01 --out artifacts/c09_real_01"
+  real_run_2: "python -m experiments.c09_monitor --bank artifacts/c08_real_01 --out artifacts/c09_real_02"
+  real_verify: "python -m experiments.c09_verify artifacts/c09_real_01 artifacts/c09_real_02"
+  tests: "python -m pytest -q"
+
+synthetic_replay:
+  status: PASS
+  tier: SYNTHETIC_ONLY
+  runs: [artifacts/c09_synthetic_01, artifacts/c09_synthetic_02]
+  rules_sha256: "41a6d184a3f3fbcf8def00ef0952f021a290fc8fb8ad7ad30a16c3aaf1e88ce7"
+  deterministic_outputs_matched: 11
+  mismatches: []
+  clean_train_origins: 14820
+  clean_tune_origins: 4560
+  clean_train_false_alarms: 0
+  clean_tune_false_alarms: 0
+  clean_train_h0_exclusions: 0
+  clean_tune_h0_exclusions: 0
+  fixture_origins_total: 2850
+  fixture_pre_event_matches_clean: 10
+  fixture_post_onset_true_retained_rate: 1.0
+  static_vs_dynamic_tune_delta: {common_low: 0, common_high: 0, common_both: 0, common_any: 0}
+  calibration_files_opened: 0
+  fresh_reserved_files_opened: 0
+  excluded_files_opened: 0
+  environment:
+    os: Windows_11_x64
+    python: "3.12.5"
+    numpy: "2.5.5"
+    pandas: "3.1.2"
+    scikit_learn: "1.10.0"
+    scipy: "1.18.1"
+    PyYAML: "6.0.5"
+    matplotlib: "3.11.2"
+
+real_replay:
+  status: PENDING_SANJAY_LOCAL_EXECUTION
+  reason: "Private local C04/C08 artifacts (artifacts/c04_expanded_01_resumed, artifacts/c08_real_01) are absent on Mukesh's machine."
+
+blocker_review:
+  milestone: C09_GATE_B_PREP
+  added: [BLK-016]
+  preserved: [BLK-001, BLK-002, BLK-003, BLK-004, BLK-005, BLK-006, BLK-007, BLK-008, BLK-009, BLK-010, BLK-011, BLK-012, BLK-013, BLK-014, BLK-015]
+  registry: paper/blocker_registry.md
+  evidence: paper/evidence/C09.md
+
+tracked_sha256:
+  configs/c09.yaml: "d9a560cfea4eeb2e06255d55d21e07a4cc503032b6fbd9630b79e4a8d1fa89a7"
+  models/monitor.py: "542a69296af9dbfe44cf164d7efd7553839e7073af1218bef3c3b154f8937414"
+  models/hypotheses.py: "efee53b0194ee5ffdb375ee8407dc0cae3d594e738de73c66c4027314ad67185"
+  experiments/c09_monitor.py: "9858802c574d5a8cbdc597fb6e224006b28f0ef87ad4195c129317a39d3920bc"
+  experiments/c09_verify.py: "d49d1b92301f85c2d92d37763cf506326172211073974171a25b43033e7e4ddc"
+  tests/test_c09.py: "86892878fcb3646c9b8ed05da2ebfa6d472c6c9407b537156279497b693dfb61"
+  paper/gate_B_checklist.md: "482d36500dd54444cdc675a871f8659268675cb5f99df44ad897409981005dca"
+  paper/evidence/C09.md: "903219712bb1d583473d94e640f12af8c809a32ea570b8d01de65dc4539f0e44"

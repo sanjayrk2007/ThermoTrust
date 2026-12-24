@@ -1,0 +1,83 @@
+checkpoint: C09
+schema_version: "1.0"
+model_family: ridge_arx_linear
+alpha: 0.1
+fit_intercept: true
+horizon_s: 300
+communication_interval_s: 300
+targets: [Tcw_returnPipe, Tcw_supply, Tchw_supply]
+actions_k: [285.95, 286.15]
+hypotheses:
+  - H0_full
+  - H_omit_Tchw_supply
+  - H_omit_Tcw_supply
+  - H_omit_Tcw_returnPipe
+  - H_omit_VolumeFlowRate_cw
+  - H_omit_Twb_outside
+  - H_omit_Mchw
+  - H_omit_Tchw_r
+
+frozen_contracts:
+  split_sha256: 1f66d1d4d15a12d04f132982491c16e680535eaf2f7821345414d5451cc69201
+  splits_file_sha256: eda4a50c57ccfdf2174139d990fe7167f1ea84a08964027ef2d2a35eef98bd66
+  quality_sha256: 7869ca2d878919386f4cb9b69cf5f5092779d962a929a41e87b8a4147af174db
+  c08_config_sha256: cd2df867a013cbbb1023ad23511a18f18bde8314771145aed4c5dba5a5aa222e
+  fit_split: train
+  evaluate_split: tune
+  forbidden_splits: [calibration, fresh_reserved, historical_reference]
+
+prior_exposure_note: >
+  The 8 tuning source windows (16 episodes, 4,560 origins) were previously
+  inspected during C05-C08. All C09 rule-derivation statistics use the 26 train
+  windows only (grouped out-of-fold by source_window_id); tuning-set metrics are
+  exploratory development audits and calibration/fresh_reserved splits remain unopened.
+
+residual_monitor:
+  residual_convention: observed_minus_predicted_k
+  oof_grouping: source_window_id
+  oof_folds: 5
+  scale_estimator: oof_window_balanced_mad
+  mad_to_sigma_factor: 1.4826
+  min_scale_k: 0.01
+  alarm_oof_quantile: 0.99
+  min_normalized_alarm: 4.0
+  exclusion_oof_quantile: 0.995
+  exclusion_safety_multiplier: 2.0
+  min_normalized_exclusion: 8.0
+  persistence_steps: 3
+  require_logged_support_for_exclusion: true
+  require_non_imputed_history_for_exclusion: true
+  allow_h0_missingness_exclusion: false
+  reset_on_episode_boundary: true
+  reset_on_timestamp_gap: true
+  clock_tolerance_s: 1.0e-6
+  action_tolerance_k: 1.0e-6
+
+physics_checks:
+  enable_diagnostics: true
+  validated_for_exclusion: false
+  chilled_tracking_tolerance_k: 0.50
+  condenser_delta_t_tolerance_k: 0.25
+  energy_balance_min_q_chw_w: 100000.0
+  energy_balance_ratio_bounds: [0.50, 2.00]
+  no_hardcoded_safety_limit_c: true
+
+hypothesis_manager:
+  initial_hypotheses:
+    - H0_full
+    - H_omit_Tchw_supply
+    - H_omit_Tcw_supply
+    - H_omit_Tcw_returnPipe
+    - H_omit_VolumeFlowRate_cw
+    - H_omit_Twb_outside
+    - H_omit_Mchw
+    - H_omit_Tchw_r
+  fixed_suspect_within_episode: true
+  unknown_support_fails_closed: true
+  empty_retained_intersection_abstains: true
+  diagnostic_support_mask_only: true
+  control_authorized: false
+  calibrated_bounds_claimed: false
+
+synthetic_seed: 909
+numeric_atol_k: 1.0e-10
