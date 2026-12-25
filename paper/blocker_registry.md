@@ -56,3 +56,7 @@ Real development replay matched on 11 outputs. H0 alarmed at 65/4,560 clean orig
 ## C10 · Calibration feasibility
 
 [Offline API and evidence](evidence/C10.md). BLK-004 remains open. Nine clean source windows yield rank ten. No degraded calibration windows are available. Sparse groups abstain. The synthetic arithmetic checks establish no empirical coverage.
+
+## C11 · Synthetic common-action review
+
+All 17 prior dispositions are unchanged. BLK-001/002 still limit support. BLK-004 rules out empirical bounds, BLK-007 leaves limits unapproved and BLK-008 leaves independent fallback unresolved. BLK-017 remains OPEN because dynamic hydraulic divergence persists. [Synthetic equivalence](evidence/C11.md) resolves no empirical blocker. No new defect established.

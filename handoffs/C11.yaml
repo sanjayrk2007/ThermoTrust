@@ -1,0 +1,100 @@
+checkpoint: C11
+owner: Sameer
+branch: slot-03-sameer
+base_sha: 5661edf252797b9424e0b4dc86e465a26ba22a1c
+predecessors:
+- C10
+- C10A
+next_checkpoint: C12
+next_owner: Mukesh
+next_condition: Verify checksums and replay synthetic examples after integration.
+  Empirical use remains blocked.
+evidence: paper/evidence/C11.md
+evidence_tier: SYNTHETIC_ONLY
+software: VERIFIED_SYNTHETIC_ONLY
+gate_a_status: BLOCKED
+gate_b_status: PENDING
+empirical_calibration: BLOCKED
+controller_readiness: BLOCKED
+control_authorized: false
+upstream_permission: UNCONFIRMED
+final_evaluation: PENDING
+mentor_signoff: PENDING
+statistical_independence_verified: false
+blk_017_status: OPEN
+baseline_head_mode: recorded_head
+c09a_m2: DIAGNOSTIC_ONLY
+coverage_target: 0.95
+minimum_independent_per_group: 40
+available_upper_bound:
+  clean: 9
+  degraded: 0
+  chronological_clean: 27
+sparse_policy: ABSTAIN
+pooled_fallback: false
+horizon_s: 300
+actions_k:
+- 285.95
+- 286.15
+targets:
+- Tcw_returnPipe
+- Tcw_supply
+- Tchw_supply
+cost: synthetic_dimensionless_effort_plus_switch
+tie_order:
+- minimum_cost
+- previous_if_eligible
+- frozen_order
+commands:
+- python -m pytest -q
+- python -m pytest -q tests/test_c10.py tests/test_c11.py
+- python -m experiments.c11_optimize --synthetic --seed 42 --out artifacts/c11_synthetic_01
+- python -m experiments.c11_optimize --synthetic --seed 42 --out artifacts/c11_synthetic_02
+- python -m experiments.c11_verify --run artifacts/c11_synthetic_01 --compare artifacts/c11_synthetic_02
+regression:
+  baseline: 206 passed in 854.66s (0:14:14)
+  expanded: 220 passed in 757.57s (0:12:37)
+  focused: 27 passed in 14.65s
+  failed: 0
+  skipped: 0
+synthetic_replay:
+  seed: 42
+  case_count: 1016
+  deterministic_files: 13
+  manifest_sha256: 9d26c45053bf8627a8b6a5c65677f45c19cc26f8c436c6d4b32ebd3235d3d5ed
+  sha256_mismatches: []
+  equivalence:
+    authorized_commands: 0
+    compared: 1015
+    mismatches: 0
+    randomized: 1000
+    unsupported_or_unavailable: 0
+  agreement:
+    cases: 1016
+    complete: 548
+    distribution:
+      '0.0': 583
+      '0.5': 252
+      '1.0': 181
+    empty_union: 16
+    status:
+      ABSTAIN: 583
+      RECOMMEND: 433
+predecessor_sha256:
+  configs/plant.yaml: be620e0fcbde3989700583308616c1b9e9a3357ea248123c946ef076237d93f6
+  data/splits.yaml: eda4a50c57ccfdf2174139d990fe7167f1ea84a08964027ef2d2a35eef98bd66
+  experiments/c10_calibrate.py: c46080480f43ab4cdfc52d92bc93a25abe68068c7a71aff7929d29bc4f0a1bb3
+  handoffs/C10.yaml: 8e15a9d7308d8f59edf2941166a2c1d0c5fd3a16378fe17045c74e71c998ca9e
+  handoffs/C10A.yaml: fd9d373d43dbef147f39aced2a3d6dd28c157ee972ba24972631510f31ac7d05
+  models/calibration.py: 5f1dce9414644baaaf43867280934287d23953c14e98269ec5b429da9579d9ae
+  models/features.py: a9eb80266ea0e8d15bed48ce30778f67b2dda3e4083896a095b63da66cb5f53b
+  models/hypotheses.py: efee53b0194ee5ffdb375ee8407dc0cae3d594e738de73c66c4027314ad67185
+  models/predictor.py: 9675dbedb9e6e531511e2d6d4952b09e315de71deaaa388259a4d97f3d3a29b9
+tracked_sha256:
+  configs/cost.yaml: d57800f731f773610bbfb1b2f1ec34787d4f3b0e722ecb82bddcb56e49ea9be3
+  recovery/gate.py: 210402e56fe1932bfc53401e2be17a47700cf26f95186c690f522509ae7c72f8
+  recovery/agreement.py: 746e4f733a3d75538e24e0a241377edaf288838e543f872993dad54c521762e7
+  experiments/c11_optimize.py: ec66effccba74cff4a13ed2df54efcac48ae5493ffd6fb2f1b701a32bd55b00a
+  experiments/c11_verify.py: f19e0137ec4190b811c3af6948ad75bf2e8a94587d82946d4a807f41a26db651
+  tests/test_c11.py: fccbed3412ba5e6ce91814af74819e3a4d3144af15fc6d2b59c46bb0a0708a81
+  paper/evidence/C11.md: 6765fe46abb4334f70e411a8d402e00646e61b8bd561a0389e8966403030a434

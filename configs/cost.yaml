@@ -1,0 +1,5 @@
+# Synthetic dimensionless effort, no measured or forecast energy.
+# Lower chilled-water setpoint receives one unit of normalized effort.
+evidence_tier: SYNTHETIC_ONLY
+effort_weight: 1.0
+switch_weight: 0.25

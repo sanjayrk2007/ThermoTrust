@@ -70,9 +70,20 @@ Even with the affected sensor identified offline, omitting it improved condenser
 - **C09 / C09A — Mukesh.** Consistency monitor and hypothesis manager (`configs/c09.yaml`, `models/monitor.py`, `models/hypotheses.py`) replayed twice. [C09 results](paper/evidence/C09.md) show 65 H0 alarm origins and no clean exclusions across 4,560 origins. Supplementary audit [C09A](paper/evidence/C09A.md) isolates ARX feedback (mean `|Δr|` reduction 97.14% offset / 56.32% frozen; signed `Δŷ/Δy` 0.9919 / 0.9221) and heavy-tailed thresholds; diagnostic-only omit-one cross-prediction (`M2`) reaches 256/509 active incremental origins (305 predictor-level triggers; 5/7 fixtures) at 45/4,560 clean alarms (0.99%). Gate B sign-off **PENDING**.
 - **C10 — Sanjay.** [Offline calibration API and feasibility audit](paper/evidence/C10.md) **COMPLETE**; empirical calibration remains **`BLOCKED`** (`ABSTAIN`). The current split has nine clean calibration windows and no degraded ones (plan requires 40 independent episodes per group).
 - **C10A — Sanjay.** [Exploratory hydraulic audit](paper/evidence/C10A.md) **COMPLETE** (`24/24` real FMU episodes × 2 bitwise-identical runs, `0` FMI warnings, `0` MLP OOD). **`BLK-017` `OPEN`**: `dynamic_head` diverges sharply from frozen `recorded_head` (`Tcw_returnPipe` wb MAE `2.0287 K` all 6 windows; `0.5221 K` excluding `exp_chi5_6804300`). `recorded_head` stays the frozen baseline; `C11` is **`READY_FOR_SYNTHETIC_IMPLEMENTATION_ONLY`**.
+- **C11 — Sameer.** [Common-action screening](paper/evidence/C11.md) uses C09 retention and grouped C10 bounds. Synthetic checks covered 1,016 cases. Empirical screening remains blocked. [C12 handover](handoffs/C11.yaml).
 - **Control remains blocked.** Operating limits, an independent fallback, and upstream permissions remain unresolved. The 30 °C analysis is exploratory. Two tuning windows lacked common support throughout.
 
 [Gate A reassessment](paper/gate_A_reassessment.md) · [Blocker registry](handoffs/blockers.yaml) · [C08 handoff](handoffs/C08.yaml)
+
+## C11 · Synthetic common-action replay
+
+Use the Python environment below. Run from the repository root with fresh output paths. All recommendations are offline. No FMU or observation CSVs are needed.
+
+```bash
+python -m experiments.c11_optimize --synthetic --seed 42 --out artifacts/c11_synthetic_01
+python -m experiments.c11_optimize --synthetic --seed 42 --out artifacts/c11_synthetic_02
+python -m experiments.c11_verify --run artifacts/c11_synthetic_01 --compare artifacts/c11_synthetic_02
+```
 
 ## Run a demo
 

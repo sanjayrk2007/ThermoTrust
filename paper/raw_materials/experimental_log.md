@@ -195,3 +195,7 @@ Executed two bitwise-identical corrected real-data runs (`artifacts/c09a_correct
 ## C10A · Exploratory hydraulic audit (`COMPLETE`)
 
 [Evidence](../evidence/C10A.md) · [Handoff](../../handoffs/C10A.yaml). `BLK-017` **`OPEN` — divergence confirmed**. Real Linux `amd64` pilot (`c10a_pilot_real_01`/`02`, `24/24` each, `6,912` steps, `0` warn, `0` OOD, bitwise identical `mismatches: []`; batch `270.23 s = 11.26 s/ep` and `273.78 s = 11.41 s/ep` incl. overhead; episode-only `10.37` / `10.51 s/ep`). `AB_nominal` `Tcw_returnPipe` wb MAE **`2.0287 K`** all 6 (`0.5221 K` without `exp_chi5_6804300`, max `21.42 K`). Exhaustive 300 s grid (`experiments/c10a_feasibility.py`, SHA-256 `41835242...`): `13,059` unused starts, `58` variable-offset, `38` tied optimal fixed offsets (`65400 s` & `65700 s`), `18` after-tune, `27` chronological incl. `9` cal (`shortfall 13` clean). Retain `recorded_head` baseline; `C10 software: COMPLETE`, `C10 empirical calibration: BLOCKED`, `Gate A: BLOCKED`, `Gate B: PENDING`, `C11: READY_FOR_SYNTHETIC_IMPLEMENTATION_ONLY`.
+
+## C11 · Synthetic common-action screening
+
+Sameer, base 5661edf. Two seed-42 runs, 16 named plus 1,000 randomized cases each. All 13 deterministic outputs matched. 433 offline recommendations, 583 abstentions and zero authorized commands. Real grouped calibration remains BLOCKED. [Evidence and commands](../evidence/C11.md).

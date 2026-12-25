@@ -83,3 +83,7 @@ Real-data verification confirms multi-hypothesis omission is an honest *diagnost
 ## C10 / C10A closeout
 
 `C10 software: COMPLETE` · `C10 empirical calibration: BLOCKED` · `C10A exploratory hydraulic audit: COMPLETE` · `BLK-017: OPEN — divergence confirmed` · `Gate A: BLOCKED` · `Gate B: PENDING` · `C11: READY_FOR_SYNTHETIC_IMPLEMENTATION_ONLY` · `Final evaluation: PENDING` · `Upstream permission: UNCONFIRMED`. [C10](../evidence/C10.md) · [C10A](../evidence/C10A.md). Retain `recorded_head` as the frozen experimental baseline; do not mix recorded and dynamic evidence indiscriminately.
+
+## C11 · Synthetic common-action screening
+
+An ambiguous sensor diagnosis can still admit a shared box-feasible action in constructed examples. The set agreement ratio needs an evidence-completeness flag. Equivalence to outer-envelope screening follows directly from shared limits. Neither the ratio nor the proxy ranking establishes safety, energy savings or empirical coverage. [Evidence](../evidence/C11.md).

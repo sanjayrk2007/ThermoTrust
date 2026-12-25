@@ -77,3 +77,7 @@ This directory holds tracked, lightweight research documentation and run-level e
 ## C10A · Exploratory hydraulic audit (`COMPLETE`)
 
 [C10A evidence](evidence/C10A.md) (`plant/hydraulic_head.py`, `experiments/c10a_hydraulic_pilot.py`, `experiments/c10a_hydraulic_verify.py`, `experiments/c10a_full_analysis.py`, `experiments/c10a_feasibility.py`, `tests/test_c10a_hydraulic.py`). `BLK-017` **`OPEN`** (divergence confirmed: `Tcw_returnPipe` wb MAE `2.0287 K` all 6, `0.5221 K` excl. `CHI05`). `recorded_head` stays frozen baseline. `C11`: **`READY_FOR_SYNTHETIC_IMPLEMENTATION_ONLY`**.
+
+## C11 · Synthetic common-action screening
+
+[Methods, hand examples and replay](evidence/C11.md) · [Machine-readable record](../handoffs/C11.yaml). The six SVG panels are regenerated under each ignored run directory. Report the grouped-calibration abstention and the synthetic software results separately.

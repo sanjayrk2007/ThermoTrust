@@ -1,3 +1,18 @@
+## C11 · Synthetic common-action optimizer · Sameer → Mukesh (C12)
+
+[Handoff](handoffs/C11.yaml) · [Method, checks and limits](paper/evidence/C11.md) · [Cost proxy](configs/cost.yaml). Gate A BLOCKED, Gate B PENDING, controller and empirical calibration BLOCKED. BLK-017 OPEN. Keep recorded_head frozen. C09A M2 remains diagnostic only. Upstream permission UNCONFIRMED. Final evaluation PENDING.
+
+Use a clean checkout, install the README demo dependencies and run the following from the repository root.
+
+```bash
+python -m pytest -q tests/test_c10.py tests/test_c11.py
+python -m experiments.c11_optimize --synthetic --seed 42 --out artifacts/c11_synthetic_01
+python -m experiments.c11_optimize --synthetic --seed 42 --out artifacts/c11_synthetic_02
+python -m experiments.c11_verify --run artifacts/c11_synthetic_01 --compare artifacts/c11_synthetic_02
+```
+
+Review all 13 deterministic outputs. Never reuse existing directories. Mukesh should synchronize his existing branch after integration, verify tracked hashes and exercise only synthetic C12 interfaces pending approval and sufficient independent grouped calibration. Record null selections, missing evidence, agreement completeness and actual logged action matching. No plant command or fallback is authorized.
+
 ## C10/C10A Final Closeout (`C11: READY_FOR_SYNTHETIC_IMPLEMENTATION_ONLY`)
 
 - **C10 software**: **`COMPLETE`** · **C10 empirical calibration**: **`BLOCKED`** (`ABSTAIN`)
