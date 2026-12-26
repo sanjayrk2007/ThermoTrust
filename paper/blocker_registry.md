@@ -71,3 +71,10 @@ All 17 prior blocker dispositions (`BLK-001`–`BLK-017`) remain unchanged under
 BLK-008 remains open. Recorded schedule continuity cannot establish safe
 recovery. Local C12 runs reproduced each other, with unexplained C08 bank
 and aggregate freeze hash differences from the C12 handoff.
+
+## C14 · Conventional comparator review
+
+[Matched synthetic replay](evidence/C14.md) leaves BLK-001 through BLK-017
+unchanged. B4's pooled intervals cannot fit the synthetic condenser boxes.
+B1 and B3 coincided on clean synthetic tuning episodes. Neither observation
+resolves empirical calibration, limits, independent fallback or model drift.

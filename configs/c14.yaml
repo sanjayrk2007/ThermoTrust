@@ -1,0 +1,22 @@
+checkpoint: C14
+evidence_tier: SYNTHETIC_ONLY
+control_authorized: false
+policies:
+  B1: residual_alarm
+  B2: point_cost
+  B3: three_tier
+  B4: pooled_interval
+hypothesis: H0_full
+actions_k: [285.95, 286.15]
+limits_k:
+  Tcw_returnPipe: [298, 302]
+  Tcw_supply: [293, 297]
+  Tchw_supply: [284, 288]
+alarm_z: 4.0
+critical_z: 8.0
+timing:
+  operator_delay_steps: 2
+  recovery_steps: 2
+  normal_steps: 2
+seed: 42
+tuning_trials: 0

@@ -1,3 +1,27 @@
+## C14 · Conventional comparators · Sameer → Mukesh (C15)
+
+[Handoff](handoffs/C14.yaml) · [Results and limitations](paper/evidence/C14.md) ·
+[Policy settings](configs/c14.yaml). **SYNTHETIC_ONLY**. Gate A, empirical
+calibration and control remain **BLOCKED**. Gate B and final evaluation
+remain **PENDING**. The C13 cross-machine freeze discrepancy remains open.
+
+Use a fresh output path for each run. Reuse verified C12 synthetic directories
+if present, or generate both using the C13 instructions below.
+
+```bash
+python -m pytest -q
+for n in 01 02; do
+  python -m experiments.c14_validate --synthetic --c12 "artifacts/c12_synthetic_$n" --out "artifacts/c14_synthetic_$n"
+  python -m experiments.c14_verify --run "artifacts/c14_synthetic_$n" --c12 "artifacts/c12_synthetic_$n"
+done
+diff -rq artifacts/c14_synthetic_01 artifacts/c14_synthetic_02
+```
+
+Mukesh should use the same timing, costs, support checks and synthetic boxes
+for C15. Keep B4's complete abstention visible and B1/B3's matched behavior
+separate from their warning fixtures. Resolve the B5 literature adaptation
+with the mentor before claiming a faithful comparison. No real control.
+
 ## C13 · Synthetic fallback and re-entry · Sameer covering Sanjay → Sameer (C14)
 
 [Handoff](handoffs/C13.yaml) · [Evidence and drift review](paper/evidence/C13.md).

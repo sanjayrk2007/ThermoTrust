@@ -96,7 +96,14 @@ class Recovery:
         except (KeyError, TypeError, ValueError, AttributeError):
             reason = "INVALID"
 
+        candidate = decision.selected_action_k if reason in ("FULL", "PARTIAL") else None
+        return self._advance(reason, candidate)
+
+    def _advance(self, reason: str, candidate: float | None) -> Outcome:
+        """Shared persistence after each policy has screened its own evidence."""
         alert = reason not in ("FULL", "PARTIAL")
+        if not alert and candidate not in ACTIONS:
+            reason, alert = "INVALID", True
         if alert:
             self.mode = "ESCALATED"
             self.delay = self.timing.operator_delay_steps
@@ -120,4 +127,4 @@ class Recovery:
 
         backup = self.mode == "ESCALATED"
         return Outcome(self.mode, reason, alert, backup,
-                       None if backup else decision.selected_action_k, self.delay, self.streak)
+                       None if backup else candidate, self.delay, self.streak)

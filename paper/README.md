@@ -90,3 +90,8 @@ This directory holds tracked, lightweight research documentation and run-level e
 
 [Transition rules, synthetic traces and predecessor drift](evidence/C13.md)
 cover software behavior only. The backup remains unapproved.
+
+## C14 · Conventional comparators
+
+[B1–B4 synthetic evidence](evidence/C14.md) includes matched screen and
+persistence counts, B4 interval infeasibility and zero tuning trials.

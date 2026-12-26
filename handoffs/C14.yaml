@@ -1,0 +1,136 @@
+checkpoint: C14
+branch: slot-03-sameer
+owner: Sameer
+base_commit: d7c34b9edc391b1cd863914145ad17af051b16e0
+previous_checkpoint: C13
+next_checkpoint: C15
+next_owner: Mukesh
+next_condition: Synthetic B5-B7 development only. Keep empirical and controller blocks. Obtain mentor
+  review of B5 literature adaptation.
+evidence: paper/evidence/C14.md
+evidence_tier: SYNTHETIC_ONLY
+control_authorized: false
+software: VERIFIED_SYNTHETIC_ONLY
+governance:
+  gate_a_status: BLOCKED
+  gate_b_status: PENDING
+  controller_readiness: BLOCKED
+  empirical_calibration: BLOCKED
+  approved_fallback: false
+  upstream_permission: UNCONFIRMED
+  final_evaluation: PENDING
+  mentor_signoff: PENDING
+  statistical_independence_verified: false
+  blk_017_status: OPEN
+  baseline_hydraulic_mode: recorded_head
+  c09a_m2_role: DIAGNOSTIC_ONLY
+  recalibration_allowed: false
+  calibrated_bounds_claimed: false
+predecessor:
+  c13_source_hashes_at_base: 6
+  c13_replay_hashes_matched: 3
+  c12_local_freeze: d39b3624e50cee738d58936465ee68b44242cf46e5149a760703131c49dee0f0
+  cross_machine_artifact_identity: UNRESOLVED
+design:
+  tuning_trials: 0
+  fixture_seed_base: 808
+  synthetic_calibration_seed: 42
+  policies:
+  - B1
+  - B2
+  - B3
+  - B4
+  episodes: 16
+  source_windows: 8
+  history_rows: 3
+  steps_per_episode: 288
+  origins_per_episode: 285
+  interval_s: 300
+  pooled_count: 40
+  pooled_half_widths_k:
+  - 10.68222938610594
+  - 9.32196208787991
+  - 0.5740287489746508
+results:
+  B1:
+    alerts: 3120
+    backup: 3709
+    high: 532
+    low: 319
+    modes:
+      CONSERVATIVE: 518
+      ESCALATED: 3709
+      NORMAL: 333
+    origins: 4560
+    screens:
+      ACCEPT: 1440
+      LIMIT: 2544
+      MISSING_RESIDUAL: 53
+      UNSUPPORTED: 523
+  B2:
+    alerts: 3106
+    backup: 3675
+    high: 725
+    low: 160
+    modes:
+      CONSERVATIVE: 529
+      ESCALATED: 3675
+      NORMAL: 356
+    origins: 4560
+    screens:
+      ACCEPT: 1454
+      LIMIT: 2583
+      UNSUPPORTED: 523
+  B3:
+    alerts: 3120
+    backup: 3709
+    high: 532
+    low: 319
+    modes:
+      CONSERVATIVE: 518
+      ESCALATED: 3709
+      NORMAL: 333
+    origins: 4560
+    screens:
+      ACCEPT: 1440
+      LIMIT: 2544
+      MISSING_RESIDUAL: 53
+      UNSUPPORTED: 523
+  B4:
+    alerts: 4560
+    backup: 4560
+    high: 0
+    low: 0
+    modes:
+      ESCALATED: 4560
+    origins: 4560
+    screens:
+      LIMIT: 4037
+      UNSUPPORTED: 523
+verification:
+  replays: 2
+  verified_policy_decisions_per_run: 18240
+  deterministic_files: 2
+  mismatches: []
+  grid_cases: 392
+  c14_tests_passed: 20
+  focused_suite_passed: 55
+commands:
+- python -m pytest -q
+- python -m experiments.c14_validate --synthetic --c12 artifacts/c12_synthetic_01 --out artifacts/c14_synthetic_01
+- python -m experiments.c14_verify --run artifacts/c14_synthetic_01 --c12 artifacts/c12_synthetic_01
+- diff -rq artifacts/c14_synthetic_01 artifacts/c14_synthetic_02
+output_sha256:
+  summary.json: 3739456c1e7a00cf5b4bed815fac8c4355c4bb3447e0b5d0119a0d3b457aee7e
+  trace.jsonl: 83954aa564c342bac726238a5bd57db8614f7f5b65c1932b7865ecdeb50fcf84
+tracked_sha256:
+  configs/c14.yaml: d0fa37473eb42b7af428dfcc531f233468baa1912b4395a79752d9bb3b8b2542
+  recovery/baselines.py: 0ee490d8ca53b02a9156b1e9f9f386f8e9931a3fe2b35fa305fe100472c37e9f
+  recovery/state_machine.py: dd957ace553700fa686fbe722360d4e8726902f7bc3c66d3b86f9d25f015060f
+  experiments/c14_validate.py: ca6a67e12edcb92f514be5495cd7bcd6ecef3bc02a2e6dff07182d77fceba368
+  experiments/c14_verify.py: 934094947e869625f375094941991119e8e5763a87c37e7eb6ccc2db33ed9b6c
+  tests/test_c14.py: fd235e92c118ce6311c3fb109b758d632e01e16ca970dae516c8054e937dd755
+  paper/evidence/C14.md: cfbbaea3ea4bfad47b73e947cf15eee8a61a1218d7af78f09b0a6c8c1676cd01
+  handoffs/C13.yaml: ca1e23ab7c31702ab924ba21e63cb35418540ba31965f283d28e291fa3b6d723
+regression_passed: 259
+unique_tests_passed: 279

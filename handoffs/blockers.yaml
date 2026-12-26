@@ -340,3 +340,15 @@ c13_review:
   controller_readiness: BLOCKED
   approved_fallback: false
   blk_017_status: OPEN
+
+c14_review:
+  checkpoint: C14
+  evidence: paper/evidence/C14.md
+  tier: SYNTHETIC_ONLY
+  reviewed: BLK-001 through BLK-017
+  dispositions_changed: []
+  finding: Synthetic pooled half-widths exceed both condenser box radii. B4 abstained on all 4560 origins.
+  controller_readiness: BLOCKED
+  empirical_calibration: BLOCKED
+  approved_fallback: false
+  blk_017_status: OPEN
