@@ -1,3 +1,24 @@
+## C15 · Strong & equivalence comparators · Mukesh → Sanjay (C16)
+
+[Handoff](handoffs/C15.yaml) · [Evidence](paper/evidence/C15.md) · [Baselines](paper/baselines.md) · [Config](configs/c15.yaml) · [Strong module](recovery/strong.py). **`SYNTHETIC_ONLY`**. Gate A **`BLOCKED`**, Gate B **`PENDING`**, empirical calibration / approved fallback / controller readiness **`BLOCKED`**, `b5_literature_adaptation_review` **`PENDING`**, `BLK-017` **`OPEN`** (`recorded_head` frozen), `C09A M2` **`DIAGNOSTIC_ONLY`**, upstream permission **`UNCONFIRMED`**, final evaluation **`PENDING`**.
+
+From the repository root using verified C12 synthetic runs:
+
+```bash
+python -m pytest -q tests/test_c15.py
+python -m experiments.c15_validate --synthetic --c12 artifacts/c12_synthetic_01 --out artifacts/c15_synthetic_01
+python -m experiments.c15_validate --synthetic --c12 artifacts/c12_synthetic_01 --out artifacts/c15_synthetic_02
+python -m experiments.c15_verify --run artifacts/c15_synthetic_01 --c12 artifacts/c12_synthetic_01 --compare artifacts/c15_synthetic_02
+```
+
+- Verified **`59,280`** active policy decisions per replay across clean synthetic `tune` (`16` eps / `8` windows / `4,560` origins) and C06 fixtures (`10` eps / `10` windows / `2,850` origins) for **`B0`–`B7` + `Proposed`** (`0` tuning trials, `control_authorized: false`, `mismatches: []`).
+- **`B6 == Proposed`** equivalence verified across all `7,410 / 7,410` origins (`0` mismatches; clean tune `76` shadow high / `4,484` backup; fixtures `62` high / `2,788` backup).
+- **`B4` & `B7` pooled calibration**: `4,560/4,560` tune and `2,850/2,850` fixture abstentions/escalations (`pooled_quantile = 8.136149`).
+- **`B5` single-hypothesis adaptation**: selects `H_omit_Tcw_returnPipe` at `2,919/4,560` (`64.01%`) tune origins and `1,414/2,850` (`49.61%`) fixture origins (`645` tune / `405` fixture shadow selections) — illustrates single-hypothesis residual-masking hazard (`BLK-015`/`BLK-016`); mentor review **`PENDING`**.
+- **Predecessor parity**: Clean tune `B1`–`B4` matched C14 handoff counts identically on Windows despite the un-reconciled cross-machine macOS C08 serialization hash difference.
+
+Sanjay (`C16`) may design closed-loop integration (`experiments/run.py`) strictly in `SYNTHETIC_ONLY` until `M_C15` blockers (`BLK-004`, `BLK-017`) and `B5` mentor review are resolved.
+
 ## C14 · Conventional comparators · Sameer → Mukesh (C15)
 
 [Handoff](handoffs/C14.yaml) · [Results and limitations](paper/evidence/C14.md) ·

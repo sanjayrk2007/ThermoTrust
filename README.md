@@ -74,6 +74,7 @@ Even with the affected sensor identified offline, omitting it improved condenser
 - **C12 — Mukesh.** [Forecast-to-decision contract validation](paper/evidence/C12.md) freezes upstream hashes and checks C08–C11 end-to-end on synthetic tune (`4,560` origins) and C06 fixture (`2,850` origins) replays with separate factual coverage and `100%` abstention on the 9-window blocked comparator. [C13 handover](handoffs/C12.yaml).
 - **C13 — Sameer covering Sanjay.** [Shadow fallback and re-entry](paper/evidence/C13.md) exercised 288 synthetic steps with zero overrides. Independent safety fallback remains unapproved.
 - **C14 — Sameer.** [Four conventional comparators](paper/evidence/C14.md) replayed 4,560 matched synthetic origins each. B4 abstained throughout. No commands were issued.
+- **C15 — Mukesh.** [Strong and equivalence comparators (`B5`–`B7` + `Proposed`)](paper/evidence/C15.md) verified all 9 matched policies across `59,280` synthetic decisions (`B6 == Proposed` with `0` mismatches, pooled `B4`/`B7` `100%` abstention, `B5` mentor literature review `PENDING`; [baseline catalog](paper/baselines.md), [C16 handover](handoffs/C15.yaml)).
 - **Control remains blocked.** Operating limits, an independent fallback, and upstream permissions remain unresolved. The 30 °C analysis is exploratory. Two tuning windows lacked common support throughout.
 
 [Gate A reassessment](paper/gate_A_reassessment.md) · [Blocker registry](handoffs/blockers.yaml) · [C08 handoff](handoffs/C08.yaml)

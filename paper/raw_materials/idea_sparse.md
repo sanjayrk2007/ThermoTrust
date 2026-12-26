@@ -91,3 +91,7 @@ An ambiguous sensor diagnosis can still admit a shared box-feasible action in co
 ## C12 · Forecast-to-decision contract validation (`SYNTHETIC_ONLY`)
 
 Connecting frozen C08 predictors, C09 8-hypothesis retention, C10 grouped conformal intervals (40-window synthetic contract bank vs 9-window blocked comparator), and C11 unanimous box screening in end-to-end synthetic replay shows `80.92%` clean tune and `81.79%` C06-fixture abstention alongside `100%` abstention on the 9-window blocked comparator, while preserving incomplete windows and logged-action separation without claiming empirical coverage or control authority. [Evidence](../evidence/C12.md).
+
+## C15 · Matched 9-policy comparator synthesis (`SYNTHETIC_ONLY`)
+
+Under identical synthetic conditions (`0` tuning trials, shared `Recovery(2,2,2)` persistence), `B6` outer-envelope screening matches `Proposed` identically (`0/7,410` mismatches), pooled comparators (`B4`, `B7`) abstain throughout under `8.1361 K` half-width inflation, and single-hypothesis `B5` increases apparent selections (`645` vs `76` tune) primarily by picking `H_omit_Tcw_returnPipe` (`64.01%`) without unanimous consensus (`PENDING` mentor review). [Evidence](../evidence/C15.md).

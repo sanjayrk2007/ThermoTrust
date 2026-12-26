@@ -95,3 +95,7 @@ cover software behavior only. The backup remains unapproved.
 
 [B1–B4 synthetic evidence](evidence/C14.md) includes matched screen and
 persistence counts, B4 interval infeasibility and zero tuning trials.
+
+## C15 · Strong & equivalence comparators (`B5`–`B7` + `Proposed`)
+
+[C15 evidence](evidence/C15.md) · [Baseline catalog](baselines.md) · [Machine-readable record](../handoffs/C15.yaml) (`configs/c15.yaml`, `recovery/strong.py`, `experiments/c15_validate.py`, `experiments/c15_verify.py`, `tests/test_c15.py`). Verified `59,280` matched synthetic decisions (`0` `B6` vs `Proposed` mismatches), `100%` pooled `B4`/`B7` abstention, and single-hypothesis `B5` adaptation hazard (`PENDING` mentor review). `M_C15` keeps `BLK-004`, `BLK-017`, and all empirical/control gates **`BLOCKED`**.

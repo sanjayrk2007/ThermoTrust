@@ -78,3 +78,7 @@ and aggregate freeze hash differences from the C12 handoff.
 unchanged. B4's pooled intervals cannot fit the synthetic condenser boxes.
 B1 and B3 coincided on clean synthetic tuning episodes. Neither observation
 resolves empirical calibration, limits, independent fallback or model drift.
+
+## C15 & `M_C15` · Strong/equivalence comparators & calibration milestone
+
+[C15 evidence](evidence/C15.md) and [baseline catalog](baselines.md) verify all nine matched synthetic policies (`B0`–`B7` + `Proposed`, `59,280` decisions, `0` `B6` vs `Proposed` mismatches). `M_C15` calibration review leaves `BLK-001`–`BLK-017` unchanged: `BLK-004` (`9/40` clean, `0/40` degraded real calibration deficit, non-exchangeable Q3 shift) and `BLK-017` (`recorded_head` divergence) stay **`OPEN`**. Both pooled comparators (`B4`, `B7`) abstain throughout; `B5` stays **`PENDING`** mentor review of literature adaptation. Gate A, empirical calibration, approved fallback, and controller readiness remain **`BLOCKED`**.

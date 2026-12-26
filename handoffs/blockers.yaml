@@ -352,3 +352,22 @@ c14_review:
   empirical_calibration: BLOCKED
   approved_fallback: false
   blk_017_status: OPEN
+
+m_c15_review:
+  milestone: M_C15
+  checkpoint: C15
+  evidence: paper/evidence/C15.md
+  baselines_doc: paper/baselines.md
+  tier: SYNTHETIC_ONLY
+  reviewed: BLK-001 through BLK-017
+  dispositions_changed: []
+  new_entries: []
+  finding: "9-policy synthetic suite (B0-B7 + Proposed) verified across 59,280 decisions with 0 B6/Proposed mismatches. Pooled B4/B7 both abstain 4,560/4,560. B5 favors H_omit_Tcw_returnPipe (2,919/4,560 tune) due to residual masking (BLK-015/BLK-016) and stays PENDING mentor literature review. BLK-004 calibration deficit (9/40 clean, 0/40 degraded) and BLK-017 hydraulic divergence remain OPEN."
+  gate_a_status: BLOCKED
+  gate_b_status: PENDING
+  controller_readiness: BLOCKED
+  empirical_calibration: BLOCKED
+  approved_fallback: false
+  b5_literature_adaptation_review: PENDING
+  blk_017_status: OPEN
+  baseline: recorded_head

@@ -1,0 +1,35 @@
+checkpoint: C15
+evidence_tier: SYNTHETIC_ONLY
+control_authorized: false
+b5_literature_adaptation_review: PENDING
+policies:
+  B5: selected_hypothesis_adaptation
+  B6: outer_envelope_equivalent
+  B7: pooled_subset_gate
+  Proposed: unanimous_grouped_gate
+conventional_policies: [B1, B2, B3, B4]
+nominal_baseline: B0
+actions_k: [285.95, 286.15]
+limits_k:
+  Tcw_returnPipe: [298, 302]
+  Tcw_supply: [293, 297]
+  Tchw_supply: [284, 288]
+timing:
+  operator_delay_steps: 2
+  recovery_steps: 2
+  normal_steps: 2
+b5_selection_rule:
+  candidate_set: retained_hypotheses
+  prefer_valid_availability: true
+  residual_tie_atol: 1.0e-12
+  tie_break_order: [H0_full, canonical_hypotheses]
+  use_grouped_intervals: true
+b6_rule:
+  mode: grouped
+  require_all_retained_complete: true
+b7_rule:
+  mode: pooled
+  require_all_retained_complete: true
+  require_subset_support: true
+seed: 42
+tuning_trials: 0
