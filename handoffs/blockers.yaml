@@ -311,3 +311,20 @@ c11_review:
   controller_readiness: BLOCKED
   blk_017_status: OPEN
   baseline: recorded_head
+
+c12_review:
+  checkpoint: C12
+  evidence: paper/evidence/C12.md
+  tier: SYNTHETIC_ONLY
+  focus: [BLK-001, BLK-002, BLK-004, BLK-007, BLK-008, BLK-016, BLK-017]
+  dispositions_changed: []
+  new_entries: []
+  gate_a_status: BLOCKED
+  gate_b_status: PENDING
+  empirical_calibration: BLOCKED
+  controller_readiness: BLOCKED
+  upstream_permission: UNCONFIRMED
+  final_evaluation: PENDING
+  blk_017_status: OPEN
+  baseline: recorded_head
+  c09a_m2_role: DIAGNOSTIC_ONLY

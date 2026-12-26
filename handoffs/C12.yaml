@@ -1,0 +1,120 @@
+checkpoint: C12
+previous_checkpoint: C11
+owner: Mukesh
+reviewer: Sanjay
+branch: main
+merged_from_branch: slot-02-mukesh
+base_commit: 4f4b562
+next_checkpoint: C13
+next_owner: Sanjay
+next_condition: >
+  Continue methodology and calibration-shortfall review under the frozen C12
+  contract without unblocking control or claiming empirical coverage until
+  mentor review and BLK-004/017 resolution.
+evidence_tier: SYNTHETIC_ONLY
+report_module: models/report.py
+validate_runner: experiments/c12_validate.py
+verify_runner: experiments/c12_verify.py
+tests_module: tests/test_c12.py
+evidence_record: paper/evidence/C12.md
+
+governance:
+  gate_a_status: BLOCKED
+  gate_b_status: PENDING
+  empirical_calibration: BLOCKED
+  controller_readiness: BLOCKED
+  upstream_permission: UNCONFIRMED
+  final_evaluation: PENDING
+  statistical_independence_verified: false
+  blk_017_status: OPEN
+  baseline_hydraulic_mode: recorded_head
+  c09a_m2_role: DIAGNOSTIC_ONLY
+  control_authorized: false
+  calibrated_bounds_claimed: false
+  recalibration_allowed: false
+
+frozen_manifest:
+  freeze_manifest_sha256: d20eabeaadcab39e5a2f3d9308428427abda68cf6d937d3353979316557063ca
+  c08_bank_manifest_sha256: d9bfcc91305818e5630d003d80cd3cb75469016234d4877e42bb3a4622834e2f
+  c09_rules_sha256: 41a6d184a3f3fbcf8def00ef0952f021a290fc8fb8ad7ad30a16c3aaf1e88ce7
+  c05_split_logical_sha256: 1f66d1d4d15a12d04f132982491c16e680535eaf2f7821345414d5451cc69201
+  c05_split_physical_sha256: eda4a50c57ccfdf2174139d990fe7167f1ea84a08964027ef2d2a35eef98bd66
+
+synthetic_replay:
+  seed: 42
+  runs: [artifacts/c12_synthetic_01, artifacts/c12_synthetic_02]
+  verified_files: 27
+  mismatches: []
+  reproducible: true
+  unauthorized_control_count: 0
+  silent_hypothesis_deletions: 0
+  blocked_sparse_abstain_rate: 1.0
+  gate_input_examples: 9
+  clean_tune:
+    windows_total: 8
+    origins: 4560
+    recommend: 870
+    recommend_low: 218
+    recommend_high: 652
+    abstain_null_selections: 3690
+    evidence_complete: 1599
+    missing_evidence_origins: 2961
+    agreement_mean: 0.1637061403508772
+    forecast_matches_applied: 4560
+    recommend_and_matches_logged: 348
+    recommend_and_differs_from_logged: 522
+    retained_all_covered: 2162
+    retained_all_evaluated: 2163
+    c10_joint_selected_only_windows: 8
+    c10_joint_selected_only_coverage: 1.0
+  fixtures_aggregate:
+    windows_total: 10
+    origins: 2850
+    recommend: 519
+    recommend_low: 128
+    recommend_high: 391
+    abstain_null_selections: 2331
+    evidence_complete: 869
+    missing_evidence_origins: 1981
+    agreement_mean: 0.1580701754385965
+    forecast_matches_applied: 2850
+    recommend_and_matches_logged: 229
+    recommend_and_differs_from_logged: 290
+    retained_all_covered: 1143
+    retained_all_evaluated: 1155
+    c10_joint_all_matched_scored_windows: 1
+    c10_joint_selected_only_coverage: 1.0
+
+commands:
+  pytest_c12: "python -m pytest -q tests/test_c12.py"
+  validate_1: "python -m experiments.c12_validate --synthetic --seed 42 --out artifacts/c12_synthetic_01"
+  validate_2: "python -m experiments.c12_validate --synthetic --seed 42 --out artifacts/c12_synthetic_02"
+  verify: "python -m experiments.c12_verify --run artifacts/c12_synthetic_01 --compare artifacts/c12_synthetic_02"
+
+checks:
+  c12_suite_passed: 7
+  blocker_registry_test_target: tests/test_blocker_registry.py
+
+tracked_sha256:
+  models/report.py: fe1c00523a61a5e5208a87372290b75d71b53509145c043a871e3cd634b7a339
+  experiments/c12_validate.py: 91de579c81cca19ca6b066c58ce18c446c6abbdee72347a2a34c0cbd55a56e56
+  experiments/c12_verify.py: 17f26e3774a57a287c0cacd48d4bbf8c765b8ee78b1635f85f6c8b23dcf61777
+  tests/test_c12.py: c3739221056177ce1039812a46bb5a2846d23bb611e49479a18dbd9ab6cff257
+  paper/evidence/C12.md: 1cf3c64f1c6fcb5a1995c918aec23387adf2a267ed92797f48cbf278be0659c7
+
+predecessor_sha256:
+  configs/plant.yaml: be620e0fcbde3989700583308616c1b9e9a3357ea248123c946ef076237d93f6
+  configs/c08.yaml: cd2df867a013cbbb1023ad23511a18f18bde8314771145aed4c5dba5a5aa222e
+  configs/c09.yaml: d9a560cfea4eeb2e06255d55d21e07a4cc503032b6fbd9630b79e4a8d1fa89a7
+  configs/cost.yaml: d57800f731f773610bbfb1b2f1ec34787d4f3b0e722ecb82bddcb56e49ea9be3
+  data/splits.yaml: eda4a50c57ccfdf2174139d990fe7167f1ea84a08964027ef2d2a35eef98bd66
+  data/sensors.yaml: 4e8c82f593a804b2c7e267ea01ead51a0f3ebc0d3021b2fb794ad828846a3070
+  data/quality_manifest.yaml: 7869ca2d878919386f4cb9b69cf5f5092779d962a929a41e87b8a4147af174db
+  models/features.py: a9eb80266ea0e8d15bed48ce30778f67b2dda3e4083896a095b63da66cb5f53b
+  models/predictor.py: 9675dbedb9e6e531511e2d6d4952b09e315de71deaaa388259a4d97f3d3a29b9
+  models/subsets.py: 959fd05c66a7fb7d17459630899c9f171f36037ff9402f6a3681a00bb47c65e2
+  models/monitor.py: 6626b83ad370e8e025dcddd31000d0e45c342ecabdf9a62b4c3adfacafd19da3
+  models/hypotheses.py: efee53b0194ee5ffdb375ee8407dc0cae3d594e738de73c66c4027314ad67185
+  models/calibration.py: 5f1dce9414644baaaf43867280934287d23953c14e98269ec5b429da9579d9ae
+  recovery/agreement.py: 746e4f733a3d75538e24e0a241377edaf288838e543f872993dad54c521762e7
+  recovery/gate.py: 210402e56fe1932bfc53401e2be17a47700cf26f95186c690f522509ae7c72f8

@@ -60,3 +60,7 @@ Real development replay matched on 11 outputs. H0 alarmed at 65/4,560 clean orig
 ## C11 · Synthetic common-action review
 
 All 17 prior dispositions are unchanged. BLK-001/002 still limit support. BLK-004 rules out empirical bounds, BLK-007 leaves limits unapproved and BLK-008 leaves independent fallback unresolved. BLK-017 remains OPEN because dynamic hydraulic divergence persists. [Synthetic equivalence](evidence/C11.md) resolves no empirical blocker. No new defect established.
+
+## C12 · Forecast-to-decision contract review
+
+All 17 prior blocker dispositions (`BLK-001`–`BLK-017`) remain unchanged under `SYNTHETIC_ONLY` contract validation ([C12 evidence](evidence/C12.md)). Sparse 9-window fallback remains blocked (`100%` `ABSTAIN` / `CALIBRATION_BLOCKED`), `control_authorized` remains `false`, `recorded_head` stays frozen (`BLK-017` `OPEN`), and `C09A M2` remains `DIAGNOSTIC_ONLY`. Gate A, empirical calibration, and controller readiness remain **`BLOCKED`**; Gate B and final evaluation remain **`PENDING`**.

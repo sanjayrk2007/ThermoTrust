@@ -81,3 +81,7 @@ This directory holds tracked, lightweight research documentation and run-level e
 ## C11 · Synthetic common-action screening
 
 [Methods, hand examples and replay](evidence/C11.md) · [Machine-readable record](../handoffs/C11.yaml). The six SVG panels are regenerated under each ignored run directory. Report the grouped-calibration abstention and the synthetic software results separately.
+
+## C12 · Synthetic forecast-to-decision contract
+
+[Freeze manifest, worked gate examples and contract replay](evidence/C12.md) · [Machine-readable record](../handoffs/C12.yaml) (`models/report.py`, `experiments/c12_validate.py`, `experiments/c12_verify.py`, `tests/test_c12.py`, `7 passed`). Verified `27` deterministic files (`SYNTHETIC_ONLY`), `0` silent hypothesis deletions, `0` unauthorized commands, and `100%` `ABSTAIN` on the 9-window sparse comparator while keeping `Gate A = BLOCKED`, `calibration = BLOCKED`, and `BLK-017 = OPEN`.

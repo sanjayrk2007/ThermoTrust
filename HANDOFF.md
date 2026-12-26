@@ -1,3 +1,22 @@
+## C12 · Forecast-to-decision contract validation · Mukesh → Sanjay (C13)
+
+[Handoff](handoffs/C12.yaml) · [Method, freeze manifest and contract audit](paper/evidence/C12.md) · [Report module](models/report.py). Gate A **`BLOCKED`**, Gate B **`PENDING`**, controller readiness and empirical calibration **`BLOCKED`**. `BLK-017` **`OPEN`** (`recorded_head` stays frozen baseline). `C09A M2` remains **`DIAGNOSTIC_ONLY`**. Upstream permission **`UNCONFIRMED`**. Final evaluation **`PENDING`**. Statistical independence **`false`**.
+
+Run from the repository root with fresh output directories (`SYNTHETIC_ONLY`, 0 real FMU calls, 0 calibration/`fresh_reserved` CSVs opened):
+
+```bash
+python -m pytest -q tests/test_c12.py
+python -m experiments.c12_validate --synthetic --seed 42 --out artifacts/c12_synthetic_01
+python -m experiments.c12_validate --synthetic --seed 42 --out artifacts/c12_synthetic_02
+python -m experiments.c12_verify --run artifacts/c12_synthetic_01 --compare artifacts/c12_synthetic_02
+```
+
+Verified **`27`** deterministic files across two independent runs (`mismatches: []`, `reproducible: true`, `unauthorized_control_count: 0`, `freeze_manifest_sha256: d20eabeaadcab39e5a2f3d9308428427abda68cf6d937d3353979316557063ca`):
+- **Clean tune (`8` windows, `4,560` origins)**: `870` `RECOMMEND` (`218` low / `652` high), `3,690` `ABSTAIN` (`80.92%`), `2,961` missing-evidence origins, agreement `D` mean `0.1637` (`623` exact `1.0` / `247` `0.5` / `3,690` `0.0`), `0` silent hypothesis deletions, `348` recommend-matches-logged / `522` differs (`4,560` forecast==applied), and `4,560/4,560` `ABSTAIN` on the 9-window blocked comparator. Factual logged-action `c10_joint_all_matched`: `17,571` evaluated / `429` abstained / `8/8` incomplete windows preserved (`joint_coverage: null`); `c10_joint_selected_only`: `2,784` evaluated / `1.0` coverage.
+- **C06 fixtures (`10` windows, `2,850` origins)**: `519` `RECOMMEND` (`128` low / `391` high), `2,331` `ABSTAIN` (`81.79%`), `1,981` missing-evidence origins, agreement `D` mean `0.1581`, `0` silent hypothesis deletions, `229` matches-logged / `290` differs, `2,850/2,850` `ABSTAIN` on the blocked comparator, factual retained coverage `1,143/1,155` (`98.96%`).
+
+Sanjay (`C13`) continues methodology/blocker review under these frozen contracts without unblocking control or claiming empirical coverage until mentor sign-off and `BLK-004`/`BLK-017` resolution.
+
 ## C11 · Synthetic common-action optimizer · Sameer → Mukesh (C12)
 
 [Handoff](handoffs/C11.yaml) · [Method, checks and limits](paper/evidence/C11.md) · [Cost proxy](configs/cost.yaml). Gate A BLOCKED, Gate B PENDING, controller and empirical calibration BLOCKED. BLK-017 OPEN. Keep recorded_head frozen. C09A M2 remains diagnostic only. Upstream permission UNCONFIRMED. Final evaluation PENDING.

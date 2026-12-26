@@ -199,3 +199,7 @@ Executed two bitwise-identical corrected real-data runs (`artifacts/c09a_correct
 ## C11 · Synthetic common-action screening
 
 Sameer, base 5661edf. Two seed-42 runs, 16 named plus 1,000 randomized cases each. All 13 deterministic outputs matched. 433 offline recommendations, 583 abstentions and zero authorized commands. Real grouped calibration remains BLOCKED. [Evidence and commands](../evidence/C11.md).
+
+## C12 · Synthetic forecast-to-decision contract validation (`SYNTHETIC_ONLY`)
+
+Mukesh, base `4f4b562` (`main`). Wired frozen C08 + C09 + C10 (40-window synthetic contract bank vs 9-window blocked comparator) + C11 gate (`models/report.py`, `experiments/c12_validate.py`, `experiments/c12_verify.py`, `tests/test_c12.py`, `7` passed). Two `seed=42` replays matched across `27` deterministic files (`mismatches: []`, `freeze_manifest_sha256: d20eabeaadcab39e5a2f3d9308428427abda68cf6d937d3353979316557063ca`, `unauthorized_control_count: 0`): clean tune `870/4,560` recommend (`3,690` abstain, mean `D=0.1637`, `348` matches-logged); C06 fixtures `519/2,850` recommend (`2,331` abstain, mean `D=0.1581`, `229` matches-logged); `100%` blocked-bank `ABSTAIN`; factual evaluation preserved separately (`8/8` tune incomplete windows retained in `c10_joint_all_matched`, `2,784` selected-only `1.0`). Real calibration, Gate A, and controller readiness remain **`BLOCKED`**. [Evidence](../evidence/C12.md).
