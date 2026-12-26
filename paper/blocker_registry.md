@@ -64,3 +64,10 @@ All 17 prior dispositions are unchanged. BLK-001/002 still limit support. BLK-00
 ## C12 · Forecast-to-decision contract review
 
 All 17 prior blocker dispositions (`BLK-001`–`BLK-017`) remain unchanged under `SYNTHETIC_ONLY` contract validation ([C12 evidence](evidence/C12.md)). Sparse 9-window fallback remains blocked (`100%` `ABSTAIN` / `CALIBRATION_BLOCKED`), `control_authorized` remains `false`, `recorded_head` stays frozen (`BLK-017` `OPEN`), and `C09A M2` remains `DIAGNOSTIC_ONLY`. Gate A, empirical calibration, and controller readiness remain **`BLOCKED`**; Gate B and final evaluation remain **`PENDING`**.
+
+## C13 · Synthetic backup review
+
+[Shadow replay](evidence/C13.md) leaves BLK-001 through BLK-017 unchanged.
+BLK-008 remains open. Recorded schedule continuity cannot establish safe
+recovery. Local C12 runs reproduced each other, with unexplained C08 bank
+and aggregate freeze hash differences from the C12 handoff.

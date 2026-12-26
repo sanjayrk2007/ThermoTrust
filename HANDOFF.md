@@ -1,3 +1,27 @@
+## C13 · Synthetic fallback and re-entry · Sameer covering Sanjay → Sameer (C14)
+
+[Handoff](handoffs/C13.yaml) · [Evidence and drift review](paper/evidence/C13.md).
+Gate A, empirical calibration, approved backup and controller readiness remain
+**BLOCKED**. Gate B and final evaluation stay **PENDING**. Only synthetic
+comparator development may proceed. No shadow candidate is an actuator command.
+
+From the repository root with fresh output paths, run the following.
+
+```bash
+python -m pytest -q
+for n in 01 02; do
+  python -m experiments.c12_validate --synthetic --seed 42 --out "artifacts/c12_synthetic_$n"
+  python -m experiments.c13_validate --synthetic --c12 "artifacts/c12_synthetic_$n" --out "artifacts/c13_verified_$n"
+done
+python -m experiments.c12_verify --run artifacts/c12_synthetic_01 --compare artifacts/c12_synthetic_02
+diff -rq artifacts/c13_verified_01 artifacts/c13_verified_02
+```
+
+Check summary.json for predecessor hash mismatches. Local C08 bank and
+aggregate freeze hashes differed from Mukesh's handoff. Preserve that handoff.
+C14 should reuse the same schedule, delay and persistence for matched B1–B4
+comparisons. Do not fabricate gate evidence for policies with different inputs.
+
 ## C12 · Forecast-to-decision contract validation · Mukesh → Sanjay (C13)
 
 [Handoff](handoffs/C12.yaml) · [Method, freeze manifest and contract audit](paper/evidence/C12.md) · [Report module](models/report.py). Gate A **`BLOCKED`**, Gate B **`PENDING`**, controller readiness and empirical calibration **`BLOCKED`**. `BLK-017` **`OPEN`** (`recorded_head` stays frozen baseline). `C09A M2` remains **`DIAGNOSTIC_ONLY`**. Upstream permission **`UNCONFIRMED`**. Final evaluation **`PENDING`**. Statistical independence **`false`**.

@@ -328,3 +328,15 @@ c12_review:
   blk_017_status: OPEN
   baseline: recorded_head
   c09a_m2_role: DIAGNOSTIC_ONLY
+
+c13_review:
+  checkpoint: C13
+  evidence: paper/evidence/C13.md
+  tier: SYNTHETIC_ONLY
+  reviewed: BLK-001 through BLK-017
+  dispositions_changed: []
+  finding: Local C08 bank and C12 freeze hashes differ from C12 handoff. Compare artifacts before claiming equivalence.
+  empirical_calibration: BLOCKED
+  controller_readiness: BLOCKED
+  approved_fallback: false
+  blk_017_status: OPEN

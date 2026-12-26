@@ -1,0 +1,79 @@
+checkpoint: C13
+owner: Sameer
+covering_for: Sanjay
+branch: slot-03-sameer
+base_commit: b70e452b0f8b8cc3af29ac1af5e9ba50842fcf89
+previous_checkpoint: C12
+next_checkpoint: C14
+next_owner: Sameer
+next_condition: Synthetic B1-B4 comparator development only. Reconcile C12 model hashes before claiming
+  artifact equivalence.
+evidence: paper/evidence/C13.md
+software: VERIFIED_SYNTHETIC_ONLY
+alerts: 10
+backup_steps: 19
+control_authorized: false
+elapsed_s: 86400.0
+ended_escalated: true
+evidence_tier: SYNTHETIC_ONLY
+gate_a: BLOCKED
+modes:
+  CONSERVATIVE: 8
+  ESCALATED: 19
+  NORMAL: 261
+predecessor:
+  examples_sha256: ecb1ab85791a980e364d65cb20bbf02b28ac929308d868f3bf7eb0420daf68a9
+  handoff_mismatches:
+  - c08_bank_manifest_sha256
+  - freeze_manifest_sha256
+  hashes:
+    c05_split_logical_sha256: 1f66d1d4d15a12d04f132982491c16e680535eaf2f7821345414d5451cc69201
+    c05_split_physical_sha256: eda4a50c57ccfdf2174139d990fe7167f1ea84a08964027ef2d2a35eef98bd66
+    c08_bank_manifest_sha256: 2251ab80de4c19324c3848b31be395e5a6f3a0a22a38c1042b8bbc04818b7889
+    c09_rules_sha256: 41a6d184a3f3fbcf8def00ef0952f021a290fc8fb8ad7ad30a16c3aaf1e88ce7
+    freeze_manifest_sha256: d39b3624e50cee738d58936465ee68b44242cf46e5149a760703131c49dee0f0
+  verified_files: 27
+steps: 288
+timing:
+  normal_steps: 2
+  operator_delay_steps: 2
+  recovery_steps: 2
+governance:
+  gate_a_status: BLOCKED
+  gate_b_status: PENDING
+  controller_readiness: BLOCKED
+  empirical_calibration: BLOCKED
+  approved_fallback: false
+  upstream_permission: UNCONFIRMED
+  final_evaluation: PENDING
+  mentor_signoff: PENDING
+  statistical_independence_verified: false
+  blk_017_status: OPEN
+  baseline_hydraulic_mode: recorded_head
+  c09a_m2_role: DIAGNOSTIC_ONLY
+  recalibration_allowed: false
+  calibrated_bounds_claimed: false
+verification:
+  c12_deterministic_files: 27
+  c13_deterministic_files: 3
+  c12_sources_verified: 20
+  synthetic_runs: 2
+  seed: 42
+  c13_passed: 32
+  short_sequences: 3125
+  cross_machine_artifact_identity: UNRESOLVED
+commands:
+- python -m pytest -q
+- python -m experiments.c13_validate --synthetic --c12 artifacts/c12_synthetic_01 --out artifacts/c13_verified_01
+- diff -rq artifacts/c13_verified_01 artifacts/c13_verified_02
+output_sha256:
+  alerts.json: 1c35746a6d945c215fb506257869c758c6de09313af0a4cf57923c84f8470754
+  summary.json: 7d24a06196488d687104bfabaf71259fb6114d132b0c0e6357089c618552a9df
+  trace.json: e3c3cc505bce3c382ed99f626785e4b4974af255d88fd3cf30d864c6ac276b25
+tracked_sha256:
+  recovery/fallback.py: 1b0d2a7e98e869d1960a7def4b2b77ab99db0025bff273a143b44e1b06a1de4f
+  recovery/state_machine.py: b1f58a14cefc9eae7617743d9aeada321adb5b5de02312f8c436fd82745d9e33
+  experiments/c13_validate.py: d788ffc605d7918d7fe96fd864023d3d13a64cd7a1d628239e047f5eeb43d646
+  tests/test_c13.py: 49c8b845e30b2fd109bb60507bc35c4bbb916ac5e7bdb53a1e78e513b2ad2586
+  paper/evidence/C13.md: 7aeecec6f6447f230c09a775fe05f3519e6298e030fdf57c17f7aeeff6174b07
+  handoffs/C12.yaml: 8df9be2d68367fc5f15830a2e2a119aafe10fa452caedc4189bb8881932fb902
